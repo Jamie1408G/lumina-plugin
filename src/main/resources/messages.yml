@@ -538,7 +538,7 @@ admin:
   place-dot: "&cPlace names can't contain a dot (.)."
   # /lumina exit: station exits that lead to places
   exit-usage: "Exits are at platform level. Use &f/lumina exit add <station> <exit>&7 where you stand (like &f/lumina exit add LM3 A&7), then &f/lumina exit link <station> <exit> <place or line>&7 (a line: for changing to it there). Also &funlink&7, &fremove <station> <exit>&7 and &flist [station]. Entrances: &f/lumina entrance"
-  exit-added: "&aExit &f{exit}&a of &f{station}&a is here &8({x}, {y}, {z})&a. Now link places to it: &f/lumina exit link {code} {exit} <place>"
+  exit-added: "&aExit &f{exit}&a of &f{station}&a is here &8({x}, {y}, {z})&a. Now link a place or a line (for changing there) to it: &f/lumina exit link {code} {exit} <place or line>"
   exit-moved: "&aExit &f{exit}&a of &f{station}&a moved here &8({x}, {y}, {z})&a. Its places stay linked."
   exit-bad-name: "&cUse a short exit name like &fA&c, &fB&c or &f2&c (no dots)."
   exit-unknown: "&c{station} has no exit &f{exit}&c. See &f/lumina exit list"
