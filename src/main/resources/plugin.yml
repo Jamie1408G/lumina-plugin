@@ -74,6 +74,9 @@ permissions:
       lumina.admin.update: true
       lumina.admin.lag: true
       lumina.property.bypass: true
+  lumina.gate.bypass:
+    description: Walk through faregate lanes any way (also shut ones). Not even ops have it unless given.
+    default: false
   lumina.admin.reload:
     description: Reload Lumina configs
     default: op

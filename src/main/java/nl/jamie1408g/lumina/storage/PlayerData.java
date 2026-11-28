@@ -32,6 +32,8 @@ public final class PlayerData {
     private long workMinutes;
 
     private int trips;
+    /** How often this player got the incomplete-trip fine (skipping a gate); after enough it gets big. */
+    private int gateFines;
     private long distance;
     private boolean walkthroughSeen;
     private boolean xaeroWaypoints;
@@ -112,6 +114,14 @@ public final class PlayerData {
 
     public int trips() {
         return trips;
+    }
+
+    public int gateFines() {
+        return gateFines;
+    }
+
+    public void setGateFines(int gateFines) {
+        this.gateFines = Math.max(0, gateFines);
     }
 
     public void setTrips(int trips) {

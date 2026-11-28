@@ -128,6 +128,11 @@ fares:
   max: 6.00
   # Charged when a trip has no way in or no way out through a gate.
   incomplete-trip-fare: 6.00
+  # Skipping the gates again and again: after this many of those fines, every next one is this much.
+  # /lumina trips <player> shows the count; /lumina trips <player> forgive sets it back to 0.
+  abuse:
+    after-fines: 10
+    fine: 200.00
   # Entering and leaving at the same station within this time is free.
   same-station-grace-minutes: 5
   # LumiCoins needed to go in through a gate.

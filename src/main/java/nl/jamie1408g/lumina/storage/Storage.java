@@ -133,6 +133,7 @@ public final class Storage {
                 data.setPeriodMinutes(s.getInt("period-minutes"));
                 data.setWorkMinutes(s.getLong("work-minutes"));
                 data.setTrips(s.getInt("trips"));
+                data.setGateFines(s.getInt("gate-fines"));
                 data.setDistance(s.getLong("distance"));
                 data.setWalkthroughSeen(s.getBoolean("walkthrough-seen"));
                 data.setXaeroWaypoints(s.getBoolean("xaero-waypoints"));
@@ -260,6 +261,7 @@ public final class Storage {
             playerYaml.set(base + "period-minutes", data.periodMinutes());
             playerYaml.set(base + "work-minutes", data.workMinutes());
             playerYaml.set(base + "trips", data.trips());
+            playerYaml.set(base + "gate-fines", data.gateFines() == 0 ? null : data.gateFines());
             playerYaml.set(base + "distance", data.distance());
             playerYaml.set(base + "walkthrough-seen", data.walkthroughSeen() ? true : null);
             playerYaml.set(base + "xaero-waypoints", data.xaeroWaypoints() ? true : null);

@@ -23,7 +23,9 @@ import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Transformation;
 import org.joml.AxisAngle4f;
 import org.joml.Vector3f;
@@ -44,6 +46,12 @@ import java.util.UUID;
  * someone walks up to it (steps onto the block in front of it, facing it); clicking it works too.
  * The same tap-in/tap-out rules as the sign gates apply, paid from LumiCoins. Accepted: every light
  * turns green and the flaps retract. Refused: everything turns red.
+ *
+ * One-way gates (in or out) are only used from their entry end: only that end has a card reader, the
+ * signs at the other end show red, and tapping from the other side is refused. Nobody gets through a
+ * lane the wrong way: crossing it is undone unless the gate is open for that direction (so not while
+ * it's shut, not against the person it opened for), and an ender pearl or chorus fruit across a lane
+ * is cancelled. Spectators and players with lumina.gate.bypass are let through.
  */
 public final class ModelGateManager implements Listener {
 
@@ -63,12 +71,19 @@ public final class ModelGateManager implements Listener {
     public static final String TAG = "lumina_gate";
     private static final int FLAP_TICKS = 6;
     private static final long RED_TICKS = 30;
+    /** Stands in for a part a gate doesn't have (the exit-end reader of a one-way gate). */
+    static final UUID NONE = new UUID(0L, 0L);
+    public static final String BYPASS = "lumina.gate.bypass";
 
     private final LuminaPlugin plugin;
     private final File file;
     private final List<Gate> gates = new ArrayList<>();
     private final Map<String, Long> openUntil = new HashMap<>();
     private final Map<String, Long> redUntil = new HashMap<>();
+    /** Which side an open gate was opened from (-1: its -z end, +1: its +z end): the only way through. */
+    private final Map<String, Integer> openSide = new HashMap<>();
+    /** When each player was last told "no entry this way" (not every move). */
+    private final Map<UUID, Long> toldWrongWay = new HashMap<>();
 
     /** Walking up: the block in front of each end of a gate, to that gate and which end (-1 or +1). */
     private record Approach(Gate gate, int side) {}
@@ -77,6 +92,7 @@ public final class ModelGateManager implements Listener {
     private final Map<UUID, String> lastGate = new HashMap<>();
     private final Map<UUID, Long> lastGateTime = new HashMap<>();
     private boolean walkUp = true;
+    private BukkitTask tidyTask;
 
     public ModelGateManager(LuminaPlugin plugin) {
         this.plugin = plugin;
@@ -115,6 +131,9 @@ public final class ModelGateManager implements Listener {
         }
         walkUp = plugin.getConfig().getBoolean("faregates.open-when-walking-up", true);
         reindex();
+        if (tidyTask == null) {
+            tidyTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tidyOneWayGates, 100L, 100L);
+        }
     }
 
     public void save() {
@@ -177,6 +196,7 @@ public final class ModelGateManager implements Listener {
             return "modelgate.not-empty";
         }
         Gate gate = build(w, x, y, z, yaw, station.key(), mode);
+        lights(gate, null);
         low.setType(Material.BARRIER, false);
         high.setType(Material.BARRIER, false);
         gates.add(gate);
@@ -187,10 +207,16 @@ public final class ModelGateManager implements Listener {
 
     private Gate build(World w, int x, int y, int z, float yaw, String stationKey, FaregateListener.Mode mode) {
         Location base = new Location(w, x + 0.5, y, z + 0.5, yaw, 0f);
+        boolean oneWay = mode != FaregateListener.Mode.BOTH;
         List<UUID> ids = new ArrayList<>();
         for (GateModel.Part part : GateModel.PARTS) {
+            if (oneWay && GateModel.twoWayOnly(part)) {
+                ids.add(NONE); // no reader at the end it isn't used from
+                continue;
+            }
+            String material = oneWay && GateModel.exitEndSign(part) ? GateModel.NO : part.material();
             BlockDisplay d = w.spawn(base, BlockDisplay.class, e -> {
-                e.setBlock(Material.valueOf(part.material()).createBlockData());
+                e.setBlock(Material.valueOf(material).createBlockData());
                 e.setTransformation(transform(part));
                 if (part.glow()) {
                     e.setBrightness(new Display.Brightness(15, 15));
@@ -200,7 +226,11 @@ public final class ModelGateManager implements Listener {
             ids.add(d.getUniqueId());
         }
         List<UUID> hits = new ArrayList<>();
-        for (GateModel.Hitbox h : GateModel.HITBOXES) {
+        for (int hi = 0; hi < GateModel.HITBOXES.size(); hi++) {
+            GateModel.Hitbox h = GateModel.HITBOXES.get(hi);
+            if (oneWay && hi == GateModel.EXIT_READER_HITBOX) {
+                continue;
+            }
             double[] off = GateModel.toWorld(h.x(), h.z(), yaw);
             Location at = new Location(w, x + 0.5 + off[0], y + h.y(), z + 0.5 + off[1]);
             Interaction hit = w.spawn(at, Interaction.class, i -> {
@@ -214,9 +244,57 @@ public final class ModelGateManager implements Listener {
         return new Gate(w.getName(), x, y, z, yaw, stationKey, mode, ids, hits, GateModel.VERSION);
     }
 
+    /**
+     * Gates placed before one-way gates lost their exit-end reader: takes it off (and turns the signs
+     * at that end red) once the gate's entities are loaded. Every few seconds; nothing else changes.
+     */
+    public void tidyOneWayGates() {
+        boolean changed = false;
+        for (int gi = 0; gi < gates.size(); gi++) {
+            Gate g = gates.get(gi);
+            if (g.mode() == FaregateListener.Mode.BOTH || g.model() != GateModel.VERSION) {
+                continue;
+            }
+            List<UUID> parts = new ArrayList<>(g.parts());
+            List<UUID> hits = new ArrayList<>(g.hitboxes());
+            boolean tidied = false;
+            for (int i = 0; i < GateModel.PARTS.size() && i < parts.size(); i++) {
+                if (GateModel.twoWayOnly(GateModel.PARTS.get(i)) && !NONE.equals(parts.get(i))) {
+                    Entity e = Bukkit.getEntity(parts.get(i));
+                    if (e != null) {
+                        e.remove();
+                        parts.set(i, NONE);
+                        tidied = true;
+                    }
+                }
+            }
+            if (hits.size() > GateModel.EXIT_READER_HITBOX) {
+                Entity e = Bukkit.getEntity(hits.get(GateModel.EXIT_READER_HITBOX));
+                if (e != null) {
+                    e.remove();
+                    hits.remove(GateModel.EXIT_READER_HITBOX);
+                    tidied = true;
+                }
+            }
+            if (tidied) {
+                Gate fresh = new Gate(g.world(), g.x(), g.y(), g.z(), g.yaw(), g.stationKey(), g.mode(), parts, hits, g.model());
+                gates.set(gi, fresh);
+                if (!openUntil.containsKey(g.id()) && !redUntil.containsKey(g.id())) {
+                    lights(fresh, null);
+                }
+                changed = true;
+            }
+        }
+        if (changed) {
+            reindex();
+            save();
+        }
+    }
+
     /** Removes a gate: its entities and barrier blocks. */
     public void remove(Gate g) {
         openUntil.remove(g.id());
+        openSide.remove(g.id());
         redUntil.remove(g.id());
         for (UUID u : g.parts()) {
             kill(u);
@@ -251,6 +329,7 @@ public final class ModelGateManager implements Listener {
                 continue;
             }
             openUntil.remove(g.id());
+            openSide.remove(g.id());
             for (UUID u : g.parts()) {
                 kill(u);
             }
@@ -259,6 +338,7 @@ public final class ModelGateManager implements Listener {
             }
             Gate fresh = build(w, g.x(), g.y(), g.z(), g.yaw(), g.stationKey(), g.mode());
             barrier(w, fresh, true);
+            lights(fresh, null);
             gates.set(gates.indexOf(g), fresh);
             reindex();
             done++;
@@ -269,7 +349,7 @@ public final class ModelGateManager implements Listener {
 
     private static boolean loaded(Gate g) {
         for (UUID u : g.parts()) {
-            if (Bukkit.getEntity(u) != null) {
+            if (!NONE.equals(u) && Bukkit.getEntity(u) != null) {
                 return true;
             }
         }
@@ -435,6 +515,7 @@ public final class ModelGateManager implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         lastGate.remove(event.getPlayer().getUniqueId());
         lastGateTime.remove(event.getPlayer().getUniqueId());
+        toldWrongWay.remove(event.getPlayer().getUniqueId());
     }
 
     private void tap(Player player, Gate g) {
@@ -445,10 +526,25 @@ public final class ModelGateManager implements Listener {
             refuse(g);
             return;
         }
+        int side = sideOf(g, player.getLocation());
+        if (g.mode() != FaregateListener.Mode.BOTH && side > 0) {
+            // A one-way gate, tapped from the end it isn't used from.
+            plugin.msg().actionBar(player, "gate.wrong-side-bar");
+            plugin.gates().playDeny(player);
+            refuse(g);
+            return;
+        }
+        Integer from = openSide.get(g.id());
+        if (from != null && from != side && openUntil.containsKey(g.id())) {
+            // Open for someone coming the other way: wait (nothing is charged).
+            plugin.msg().actionBar(player, "gate.busy-bar");
+            plugin.gates().playDeny(player);
+            return;
+        }
         plugin.gates().useGate(player, station, g.mode(), new FaregateListener.GateHandle() {
             @Override
             public void open() {
-                ModelGateManager.this.open(g);
+                ModelGateManager.this.open(g, side);
             }
 
             @Override
@@ -460,9 +556,24 @@ public final class ModelGateManager implements Listener {
 
     // ------------------------------------------------------------ animation
 
+    /**
+     * Which end of the gate a spot is at: -1 (its -z end, where one-way gates are used from) or +1.
+     * In the middle of the lane: the end they're looking away from.
+     */
+    static int sideOf(Gate g, Location l) {
+        double[] local = GateModel.toLocal(l.getX() - (g.x() + 0.5), l.getZ() - (g.z() + 0.5), g.yaw());
+        if (Math.abs(local[1]) >= 0.2) {
+            return local[1] < 0 ? -1 : 1;
+        }
+        org.bukkit.util.Vector look = l.getDirection();
+        double[] lookLocal = GateModel.toLocal(look.getX(), look.getZ(), g.yaw());
+        return lookLocal[1] >= 0 ? -1 : 1;
+    }
+
     /** Retracts the flaps, clears the lane, turns the lights green; shuts once the lane is clear. */
-    public void open(Gate g) {
+    public void open(Gate g, int fromSide) {
         long ticks = plugin.gates().openTicks();
+        openSide.put(g.id(), fromSide);
         openUntil.put(g.id(), System.currentTimeMillis() + ticks * 50L);
         redUntil.remove(g.id());
         World w = Bukkit.getWorld(g.world());
@@ -508,6 +619,7 @@ public final class ModelGateManager implements Listener {
 
     private void shut(Gate g) {
         openUntil.remove(g.id());
+        openSide.remove(g.id());
         World w = Bukkit.getWorld(g.world());
         if (w != null) {
             barrier(w, g, true);
@@ -568,19 +680,120 @@ public final class ModelGateManager implements Listener {
         }
     }
 
-    /** Sets every light to a colour, or back to its own colour (null). */
+    /**
+     * Sets every light to a colour, or back to its own colour (null). The exit-end signs of a one-way
+     * gate always stay red: no entry from that end.
+     */
     private static void lights(Gate g, String material) {
         if (g.model() != GateModel.VERSION) {
             return;
         }
+        boolean oneWay = g.mode() != FaregateListener.Mode.BOTH;
         for (int i = 0; i < GateModel.PARTS.size() && i < g.parts().size(); i++) {
             GateModel.Part part = GateModel.PARTS.get(i);
-            if (part.kind() != GateModel.Kind.LIGHT) {
+            if (part.kind() != GateModel.Kind.LIGHT || NONE.equals(g.parts().get(i))) {
                 continue;
             }
+            String colour = oneWay && GateModel.exitEndSign(part) ? GateModel.NO
+                    : material == null ? part.material() : material;
             if (Bukkit.getEntity(g.parts().get(i)) instanceof BlockDisplay d) {
-                d.setBlock(Material.valueOf(material == null ? part.material() : material).createBlockData());
+                d.setBlock(Material.valueOf(colour).createBlockData());
             }
+        }
+    }
+
+    // ------------------------------------------------------------ nobody through the wrong way
+
+    /**
+     * Walking (or being pushed, or lagging) through a lane: only through an open gate, and only from
+     * the side it was opened from. Anything else is undone. This is on top of the barriers, which
+     * stop people anyway while the gate is shut.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onCross(PlayerMoveEvent event) {
+        Location from = event.getFrom();
+        Location to = event.getTo();
+        if (to == null || gates.isEmpty() || from.getWorld() == null || !from.getWorld().equals(to.getWorld())
+                || (from.getX() == to.getX() && from.getY() == to.getY() && from.getZ() == to.getZ())) {
+            return;
+        }
+        Player player = event.getPlayer();
+        if (player.getGameMode() == GameMode.SPECTATOR || player.hasPermission(BYPASS)) {
+            return;
+        }
+        for (Gate g : gates) {
+            int fromSide = crossing(g, from, to, -0.5, 1.6);
+            if (fromSide == 0) {
+                continue;
+            }
+            Integer allowed = openSide.get(g.id());
+            if (allowed != null && allowed == fromSide && openUntil.containsKey(g.id())) {
+                return; // through an open gate, the way it was opened: fine
+            }
+            event.setCancelled(true);
+            tellWrongWay(player);
+            return;
+        }
+    }
+
+    /** No ender pearls or chorus fruit across a lane. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onTeleportAcross(PlayerTeleportEvent event) {
+        String cause = event.getCause().name();
+        if (!cause.equals("ENDER_PEARL") && !cause.equals("CHORUS_FRUIT") && !cause.equals("CONSUMABLE_EFFECT")) {
+            return;
+        }
+        Location from = event.getFrom();
+        Location to = event.getTo();
+        Player player = event.getPlayer();
+        if (to == null || gates.isEmpty() || from.getWorld() == null || !from.getWorld().equals(to.getWorld())
+                || player.getGameMode() == GameMode.SPECTATOR || player.hasPermission(BYPASS)) {
+            return;
+        }
+        for (Gate g : gates) {
+            if (crossing(g, from, to, -1.0, 3.5) != 0) {
+                event.setCancelled(true);
+                tellWrongWay(player);
+                return;
+            }
+        }
+    }
+
+    /**
+     * Whether the straight line from -> to goes through this gate's lane (between yLow and yHigh
+     * blocks above the gate's floor, for the feet): 0 if not, else the side it comes from (-1 or +1).
+     */
+    private static int crossing(Gate g, Location from, Location to, double yLow, double yHigh) {
+        if (!g.world().equals(from.getWorld().getName())) {
+            return 0;
+        }
+        double cx = g.x() + 0.5, cz = g.z() + 0.5;
+        // Quick no: the gate isn't anywhere near the line.
+        if (Math.max(from.getX(), to.getX()) < cx - 1.5 || Math.min(from.getX(), to.getX()) > cx + 1.5
+                || Math.max(from.getZ(), to.getZ()) < cz - 1.5 || Math.min(from.getZ(), to.getZ()) > cz + 1.5) {
+            return 0;
+        }
+        double[] a = GateModel.toLocal(from.getX() - cx, from.getZ() - cz, g.yaw());
+        double[] b = GateModel.toLocal(to.getX() - cx, to.getZ() - cz, g.yaw());
+        if ((a[1] < 0) == (b[1] < 0)) {
+            return 0; // stays on one side
+        }
+        double t = a[1] / (a[1] - b[1]);
+        double x = a[0] + t * (b[0] - a[0]);
+        double y = from.getY() + t * (to.getY() - from.getY()) - g.y();
+        if (Math.abs(x) >= 0.8 || y < yLow || y > yHigh) {
+            return 0; // beside or above the lane
+        }
+        return a[1] < 0 ? -1 : 1;
+    }
+
+    private void tellWrongWay(Player player) {
+        long now = System.currentTimeMillis();
+        Long last = toldWrongWay.get(player.getUniqueId());
+        if (last == null || now - last > 1500) {
+            toldWrongWay.put(player.getUniqueId(), now);
+            plugin.msg().actionBar(player, "gate.wrong-way-bar");
+            plugin.gates().playDeny(player);
         }
     }
 

@@ -211,11 +211,20 @@ public final class LuminaCommand implements TabExecutor {
                     plugin.msg().send(sender, "admin.trips-reset", "player", target.name());
                     return true;
                 }
+                if (args.length >= 3 && args[2].equalsIgnoreCase("forgive")) {
+                    int had = target.gateFines();
+                    target.setGateFines(0);
+                    plugin.storage().markDirty();
+                    plugin.msg().send(sender, "admin.trips-forgiven", "player", target.name(), "fines", had);
+                    return true;
+                }
                 Station inside = target.tappedIn() == null ? null : plugin.network().network().byKey(target.tappedIn());
                 plugin.msg().line(sender, "admin.trips-info", "player", target.name(),
                         "balance", Money.format(target.balance()),
                         "inside", target.tappedIn() == null ? "-" : inside == null ? target.tappedIn() : inside.name(),
                         "trips", target.trips(), "pass", plugin.passes().status(target.uuid()));
+                plugin.msg().line(sender, "admin.trips-fines", "player", target.name(), "fines", target.gateFines(),
+                        "max", plugin.gates().abuseAfter(), "fine", Money.format(plugin.gates().abuseFine()));
                 for (int i = target.history().size() - 1; i >= 0; i--) {
                     plugin.msg().line(sender, "travel.history-entry", "entry", target.history().get(i));
                 }
@@ -585,6 +594,10 @@ public final class LuminaCommand implements TabExecutor {
             doorList(sender, args.length < 3 ? null : network.findStation(args[2]), args.length >= 3, entrance);
             return;
         }
+        if (action.equals("missing") || action.equals("todo")) {
+            doorsMissing(sender, entrance);
+            return;
+        }
         if (args.length < 4) {
             plugin.msg().send(sender, k + "usage");
             return;
@@ -702,6 +715,68 @@ public final class LuminaCommand implements TabExecutor {
         }
     }
 
+    /**
+     * /lumina exit missing, /lumina entrance missing: what still has to be set up. MRT stations
+     * without exits (or entrances), and for exits also the places at MRT stations without one.
+     */
+    private void doorsMissing(CommandSender sender, boolean entrance) {
+        Network network = plugin.network().network();
+        List<String> stations = new ArrayList<>();
+        for (Station station : network.stations()) {
+            if (station.hasMrt(network) && (entrance ? station.entrances() : station.exits()).isEmpty()) {
+                stations.add(station.codeLabel() + " " + station.name());
+            }
+        }
+        plugin.msg().line(sender, entrance ? "admin.entrance-missing-stations" : "admin.exit-missing-stations",
+                "count", stations.size());
+        plugin.msg().line(sender, stations.isEmpty() ? "admin.missing-none" : "admin.missing-list",
+                "list", String.join("&7, &f", stations));
+        if (entrance) {
+            return;
+        }
+        List<String[]> places = new ArrayList<>();
+        for (Place place : network.places()) {
+            for (Station station : place.stations()) {
+                if (station.hasMrt(network) && station.exitFor(place) == null) {
+                    places.add(new String[] {place.name(), station.name(),
+                            station.codes().isEmpty() ? station.name().replace(' ', '-') : station.codes().get(0)});
+                }
+            }
+        }
+        plugin.msg().line(sender, "admin.exit-missing-places", "count", places.size());
+        if (places.isEmpty()) {
+            plugin.msg().line(sender, "admin.missing-none");
+        }
+        for (String[] p : places) {
+            plugin.msg().line(sender, "admin.exit-missing-place", "place", p[0], "station", p[1], "code", p[2]);
+        }
+    }
+
+    /** "Still missing: ..." under /lumina exit list and /lumina entrance list. */
+    private void doorsMissingHint(CommandSender sender, boolean entrance) {
+        Network network = plugin.network().network();
+        int stations = 0;
+        int places = 0;
+        for (Station station : network.stations()) {
+            if (station.hasMrt(network) && (entrance ? station.entrances() : station.exits()).isEmpty()) {
+                stations++;
+            }
+        }
+        if (!entrance) {
+            for (Place place : network.places()) {
+                for (Station station : place.stations()) {
+                    if (station.hasMrt(network) && station.exitFor(place) == null) {
+                        places++;
+                    }
+                }
+            }
+        }
+        if (stations > 0 || places > 0) {
+            plugin.msg().line(sender, entrance ? "admin.entrance-missing-hint" : "admin.exit-missing-hint",
+                    "stations", stations, "places", places);
+        }
+    }
+
     /** A line by code (CTL) or by name (CrossTown Line, crosstown-line), or null. */
     private static Line findLine(Network network, String query) {
         if (query == null || query.isBlank()) {
@@ -765,6 +840,9 @@ public final class LuminaCommand implements TabExecutor {
             plugin.msg().line(sender, k + (only == null ? "none" : "none-here"),
                     "station", only == null ? "" : only.name());
             plugin.msg().line(sender, k + "usage");
+        }
+        if (only == null) {
+            doorsMissingHint(sender, entrance);
         }
     }
 
@@ -1202,7 +1280,7 @@ public final class LuminaCommand implements TabExecutor {
                 case "city" -> Cmd.filter(args[1], "set", "show", "info");
                 case "pos", "positions" -> Cmd.filter(args[1], "done", "clear");
                 case "place", "places" -> Cmd.filter(args[1], "add", "here", "remove", "list");
-                case "exit", "exits", "entrance", "entrances" -> Cmd.filter(args[1], "add", "link", "unlink", "remove", "list");
+                case "exit", "exits", "entrance", "entrances" -> Cmd.filter(args[1], "add", "link", "unlink", "remove", "list", "missing");
                 case "fares", "fare" -> Cmd.filter(args[1], "set");
                 case "walkthrough", "tour", "tutorial" -> Cmd.filter(args[1], "skip");
                 case "district", "districts" -> Cmd.filter(args[1], "add", "remove", "list");

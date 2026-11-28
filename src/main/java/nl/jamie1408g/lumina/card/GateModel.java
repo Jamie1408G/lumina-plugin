@@ -11,8 +11,9 @@ import java.util.List;
  *    each side, so a row of gates shares 0.3 m cabinets between lanes, like a real gate line
  *  - a 0.7 m lane with two central flaps (frosted panel, red leading edge) that retract into the
  *    cabinets when someone may pass
- *  - a card reader at each end (bidirectional), on the cabinet to the walker's right, with a yellow
- *    target that turns green or red, and an angled fare screen beside it
+ *  - a card reader at each end of a two-way gate (only at the entry end of a one-way gate), on the
+ *    cabinet to the walker's right, with a yellow target that turns green or red, and an angled fare
+ *    screen beside it; a one-way gate's LED signs at the exit end always show red (no entry)
  *  - an LED lane bar along the top inner edge of each cabinet and LED direction signs on the end faces
  *  - every light on the gate (readers, screens, lane bars, signs) turns green when someone may pass
  *    and red when it's refused
@@ -85,7 +86,20 @@ public final class GateModel {
         PARTS = Collections.unmodifiableList(p);
     }
 
+    /** Index in HITBOXES of the exit-end reader (only two-way gates have it). */
+    public static final int EXIT_READER_HITBOX = 2;
+
     private GateModel() {}
+
+    /** The reader and fare screen at the exit end: only on two-way gates (one-way gates are used from the entry end). */
+    public static boolean twoWayOnly(Part p) {
+        return p.name().startsWith("exit reader") || p.name().startsWith("exit screen");
+    }
+
+    /** The LED signs at the exit end: on a one-way gate they always show red. */
+    public static boolean exitEndSign(Part p) {
+        return p.name().endsWith("(exit end)");
+    }
 
     /** Screen housing (black) or its glowing glass, tilted around the x axis at the given corner. */
     private static Part screen(String name, float x, float y, float z, float tilt, boolean glass) {
@@ -138,6 +152,13 @@ public final class GateModel {
             case 270 -> new int[] {1, 0};
             default -> new int[] {0, 1};
         };
+    }
+
+    /** A world offset {dx, dz} from the gate's middle to gate coordinates {x, z} (the reverse of toWorld). */
+    public static double[] toLocal(double dx, double dz, float snappedYaw) {
+        double a = Math.toRadians(snappedYaw);
+        double c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a));
+        return new double[] {dx * c + dz * s, -dx * s + dz * c};
     }
 
     /** Gate coordinates (x, z) to a world offset {dx, dz}, turned the way the gate faces. */

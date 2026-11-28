@@ -15,7 +15,10 @@ import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.Sign;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.Directional;
 import org.bukkit.block.data.Openable;
+import org.bukkit.block.data.type.Door;
+import org.bukkit.block.data.type.Gate;
 import org.bukkit.block.sign.Side;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
@@ -25,6 +28,8 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.SignChangeEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -66,10 +71,20 @@ public final class FaregateListener implements Listener {
 
     private final LuminaPlugin plugin;
     private final Map<Location, BukkitTask> closing = new HashMap<>();
+    /**
+     * Sign gates (fence gates, doors) that are open, and the side they were opened from: along the
+     * way they face, -1 or +1. Only that way through while they're open.
+     */
+    private record Passage(String world, int x, int y, int z, int nx, int nz, int fromSide) {}
+    private final Map<Location, Passage> passages = new HashMap<>();
+    private final Map<java.util.UUID, Long> toldWrongWay = new HashMap<>();
 
     private int openTicks = 50;
     private int radius = 2;
     private long incompleteFare;
+    /** After this many incomplete-trip fines, each next one is abuseFine instead. */
+    private int abuseAfter = 10;
+    private long abuseFine;
     private long graceMillis;
     private long minToEnter;
 
@@ -82,6 +97,8 @@ public final class FaregateListener implements Listener {
         openTicks = Math.max(10, config.getInt("faregates.open-ticks", 50));
         radius = Math.max(1, Math.min(4, config.getInt("faregates.search-radius", 2)));
         incompleteFare = Money.fromDouble(config.getDouble("fares.incomplete-trip-fare", 6.00));
+        abuseAfter = Math.max(1, config.getInt("fares.abuse.after-fines", 10));
+        abuseFine = Money.fromDouble(config.getDouble("fares.abuse.fine", 200.00));
         graceMillis = Math.max(0, config.getLong("fares.same-station-grace-minutes", 5)) * 60_000L;
         minToEnter = Money.fromDouble(config.getDouble("fares.min-value-to-enter", 1.60));
     }
@@ -226,7 +243,7 @@ public final class FaregateListener implements Listener {
             playDeny(player);
             return;
         }
-        useGate(player, station, parseModeSign(lines[3]), () -> openGate(signBlock));
+        useGate(player, station, parseModeSign(lines[3]), () -> openGate(signBlock, player));
     }
 
     /**
@@ -246,6 +263,34 @@ public final class FaregateListener implements Listener {
             tapOut(player, data, station, gate);
             plugin.guide().tappedOut(player, station); // guided to an exit: now on to the place
         }
+    }
+
+    /**
+     * Charges the incomplete-trip fine (no way in or no way out through a gate) and counts it. The
+     * first abuseAfter fines are the normal one; every one after that is abuseFine. Returns the amount.
+     */
+    private long fine(Player player, PlayerData data, String reason) {
+        int before = data.gateFines();
+        long amount = before >= abuseAfter ? Math.max(incompleteFare, abuseFine) : incompleteFare;
+        plugin.economy().charge(player.getUniqueId(), amount, reason + (amount > incompleteFare ? " (repeated)" : ""));
+        data.setGateFines(before + 1);
+        plugin.storage().markDirty();
+        if (before >= abuseAfter) {
+            plugin.msg().send(player, "gate.abuse-charged", "fine", Money.format(amount), "count", before + 1);
+        } else if (before + 1 >= abuseAfter - 2) {
+            // Getting close: say what's coming.
+            plugin.msg().send(player, before + 1 >= abuseAfter ? "gate.abuse-now" : "gate.abuse-warning",
+                    "count", before + 1, "max", abuseAfter, "fine", Money.format(Math.max(incompleteFare, abuseFine)));
+        }
+        return amount;
+    }
+
+    public int abuseAfter() {
+        return abuseAfter;
+    }
+
+    public long abuseFine() {
+        return Math.max(incompleteFare, abuseFine);
     }
 
     private void deny(Player player, GateHandle gate) {
@@ -271,9 +316,9 @@ public final class FaregateListener implements Listener {
                 // Walked back out and in at the same station: nothing to pay.
             } else if (!pass && !free && incompleteFare > 0) {
                 // Never went out through a gate last time.
-                plugin.economy().charge(player.getUniqueId(), incompleteFare, "incomplete trip");
-                data.addHistory(time() + " | incomplete trip | -" + Money.plain(incompleteFare));
-                plugin.msg().send(player, "gate.incomplete-charged", "fare", Money.format(incompleteFare),
+                long fine = fine(player, data, "incomplete trip");
+                data.addHistory(time() + " | incomplete trip | -" + Money.plain(fine));
+                plugin.msg().send(player, "gate.incomplete-charged", "fare", Money.format(fine),
                         "balance", Money.format(data.balance()));
             }
         }
@@ -299,9 +344,9 @@ public final class FaregateListener implements Listener {
         if (data.tappedIn() == null) {
             // Slipped in behind someone, or was inside before cards were removed: the incomplete-trip
             // fare, and out they go (nobody gets stuck behind the gates).
-            long fare = pass || free ? 0 : incompleteFare;
-            if (fare > 0) {
-                plugin.economy().charge(player.getUniqueId(), fare, "no tap-in");
+            long fare = 0;
+            if (!pass && !free && incompleteFare > 0) {
+                fare = fine(player, data, "no tap-in");
                 data.addHistory(time() + " | out at " + station.name() + " without going in | -" + Money.plain(fare));
             }
             plugin.storage().markDirty();
@@ -391,8 +436,11 @@ public final class FaregateListener implements Listener {
         return Tag.FENCE_GATES.isTagged(type) || Tag.DOORS.isTagged(type) || Tag.TRAPDOORS.isTagged(type);
     }
 
-    /** Opens fence gates, doors and trapdoors near the sign, and closes them again later. */
-    private void openGate(Block signBlock) {
+    /**
+     * Opens fence gates, doors and trapdoors near the sign, and closes them again later. Fence gates
+     * and doors only let people through the way the player who tapped is going.
+     */
+    private void openGate(Block signBlock, Player player) {
         List<Block> opened = new ArrayList<>();
         for (int dx = -radius; dx <= radius; dx++) {
             for (int dy = -radius; dy <= radius; dy++) {
@@ -414,12 +462,21 @@ public final class FaregateListener implements Listener {
         }
         for (Block block : opened) {
             Location key = block.getLocation();
+            if (block.getBlockData() instanceof Directional d && (d instanceof Gate || d instanceof Door)) {
+                int nx = d.getFacing().getModX(), nz = d.getFacing().getModZ();
+                double along = (player.getLocation().getX() - (block.getX() + 0.5)) * nx
+                        + (player.getLocation().getZ() - (block.getZ() + 0.5)) * nz;
+                int fromSide = Math.abs(along) >= 0.2 ? (along < 0 ? -1 : 1)
+                        : (player.getLocation().getDirection().getX() * nx + player.getLocation().getDirection().getZ() * nz) >= 0 ? -1 : 1;
+                passages.put(key, new Passage(block.getWorld().getName(), block.getX(), block.getY(), block.getZ(), nx, nz, fromSide));
+            }
             BukkitTask previous = closing.remove(key);
             if (previous != null) {
                 previous.cancel();
             }
             closing.put(key, Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 closing.remove(key);
+                passages.remove(key);
                 close(block);
             }, openTicks));
         }
@@ -433,6 +490,63 @@ public final class FaregateListener implements Listener {
         }
     }
 
+    /**
+     * Through an open sign gate the wrong way (against the player it opened for): undone. Shut, the
+     * fence gate or door itself stops people.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onCrossSignGate(PlayerMoveEvent event) {
+        if (passages.isEmpty()) {
+            return;
+        }
+        Location from = event.getFrom();
+        Location to = event.getTo();
+        if (to == null || from.getWorld() == null || !from.getWorld().equals(to.getWorld())
+                || (from.getX() == to.getX() && from.getZ() == to.getZ())) {
+            return;
+        }
+        Player player = event.getPlayer();
+        if (player.getGameMode() == org.bukkit.GameMode.SPECTATOR || player.hasPermission(ModelGateManager.BYPASS)) {
+            return;
+        }
+        for (Passage p : passages.values()) {
+            if (!p.world().equals(from.getWorld().getName())) {
+                continue;
+            }
+            double cx = p.x() + 0.5, cz = p.z() + 0.5;
+            double a = (from.getX() - cx) * p.nx() + (from.getZ() - cz) * p.nz();
+            double b = (to.getX() - cx) * p.nx() + (to.getZ() - cz) * p.nz();
+            if ((a < 0) == (b < 0)) {
+                continue;
+            }
+            double t = a / (a - b);
+            // Across the passage: the other horizontal direction.
+            double ax = (from.getX() - cx) * -p.nz() + (from.getZ() - cz) * p.nx();
+            double bx = (to.getX() - cx) * -p.nz() + (to.getZ() - cz) * p.nx();
+            double across = ax + t * (bx - ax);
+            double y = from.getY() + t * (to.getY() - from.getY()) - p.y();
+            if (Math.abs(across) >= 0.8 || y < -0.5 || y > 1.6) {
+                continue;
+            }
+            if ((a < 0 ? -1 : 1) != p.fromSide()) {
+                event.setCancelled(true);
+                long now = System.currentTimeMillis();
+                Long last = toldWrongWay.get(player.getUniqueId());
+                if (last == null || now - last > 1500) {
+                    toldWrongWay.put(player.getUniqueId(), now);
+                    plugin.msg().actionBar(player, "gate.wrong-way-bar");
+                    playDeny(player);
+                }
+            }
+            return;
+        }
+    }
+
+    @EventHandler
+    public void onQuitClearTold(PlayerQuitEvent event) {
+        toldWrongWay.remove(event.getPlayer().getUniqueId());
+    }
+
     /** Closes every gate that is still open (used on shutdown). */
     public void closeAll() {
         for (Map.Entry<Location, BukkitTask> entry : closing.entrySet()) {
@@ -440,6 +554,7 @@ public final class FaregateListener implements Listener {
             close(entry.getKey().getBlock());
         }
         closing.clear();
+        passages.clear();
     }
 
     public void playSuccess(Player player) {
