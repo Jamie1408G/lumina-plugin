@@ -3,6 +3,8 @@ version: '${project.version}.${build.number}'
 main: nl.jamie1408g.lumina.LuminaPlugin
 api-version: '1.21'
 author: Jamie1408G
+# After TrainCarts, so realtime trains can be switched on (and back off before TrainCarts saves).
+softdepend: [Train_Carts]
 description: 'Minecraft Lumina: journey planner, LumiCoins, faregates that open as you walk up, city jobs, quests, property, laws and districts.'
 
 commands:

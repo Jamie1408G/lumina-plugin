@@ -8,6 +8,7 @@ import nl.jamie1408g.lumina.card.ModelGateManager;
 import nl.jamie1408g.lumina.jobs.JobManager;
 import nl.jamie1408g.lumina.lag.DatapackGuard;
 import nl.jamie1408g.lumina.lag.DatapackTimer;
+import nl.jamie1408g.lumina.trains.RealtimeTrains;
 import nl.jamie1408g.lumina.network.Place;
 import nl.jamie1408g.lumina.network.Station;
 import nl.jamie1408g.lumina.property.Property;
@@ -133,6 +134,11 @@ public final class LuminaCommand implements TabExecutor {
             case "place", "places" -> place(sender, args);
             case "gate", "gates" -> gate(sender, args);
             case "lag", "tps", "lagfinder" -> lag(sender, args);
+            case "trains", "train" -> {
+                if (check(sender, "lumina.admin.network")) {
+                    trains(sender);
+                }
+            }
             case "where" -> {
                 if (!(sender instanceof Player player)) {
                     playersOnly(sender);
@@ -759,6 +765,33 @@ public final class LuminaCommand implements TabExecutor {
         }
     }
 
+    /** /lumina trains: whether trains keep their real speed when the server lags. */
+    private void trains(CommandSender sender) {
+        RealtimeTrains rt = plugin.trains();
+        String version = rt.trainCartsVersion();
+        if (version == null) {
+            plugin.msg().send(sender, "trains.no-traincarts");
+            return;
+        }
+        plugin.msg().line(sender, "trains.header", "version", version,
+                "state", !rt.enabled() ? plugin.msg().get("trains.off")
+                        : rt.allTrains() ? plugin.msg().get("trains.on-all") : plugin.msg().get("trains.on-city"));
+        if (rt.broken() != null) {
+            plugin.msg().line(sender, "trains.broken", "reason", rt.broken());
+            return;
+        }
+        if (!rt.enabled()) {
+            return;
+        }
+        double tps = plugin.lag().tps(5);
+        plugin.msg().line(sender, "trains.status", "realtime", rt.realtime(), "all", rt.trains(),
+                "tps", String.format(Locale.ROOT, "%.1f", tps),
+                "factor", String.format(Locale.ROOT, "%.1f", Math.min(5.0, 20.0 / Math.max(0.1, tps))));
+        if (!rt.allTrains() && plugin.city().city() == null) {
+            plugin.msg().line(sender, "trains.no-border");
+        }
+    }
+
     /** /lumina lag datapacks [reset | normal <namespace> | guard on|off]: what datapacks cost each tick. */
     private void datapacks(CommandSender sender, String[] args) {
         DatapackGuard dp = plugin.datapacks();
@@ -948,7 +981,7 @@ public final class LuminaCommand implements TabExecutor {
         if (args.length == 1) {
             List<String> subs = new ArrayList<>(List.of("help", "where", "shop", "walkthrough", "planner"));
             if (sender.hasPermission("lumina.admin")) {
-                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "update", "version", "job", "questreset"));
+                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "update", "version", "job", "questreset", "trains"));
             }
             return Cmd.filter(subs, args[0]);
         }

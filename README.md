@@ -120,6 +120,14 @@ Zoekt op de **hele server** (alle werelden) waar lag vandaan komt. De plugin mee
 
 De eerste minuut na het opstarten telt niet mee (dan is het altijd traag). De plugin kan niet per chunk meten hoeveel tijd iets kost, dus de score wijst de **waarschijnlijkste oorzaak** aan. Staat er bij een melding geen enkele chunk uit, dan ligt het waarschijnlijk aan een plugin, het opslaan van de wereld of de server zelf; profileer dan met [spark](https://spark.lucko.me/) (`/spark profiler`). Bewust niet geteld: block physics en hopper-verplaatsingen, omdat Paper die events overslaat als niemand luistert en meeluisteren zelf lag zou geven (hoppers worden daarom geteld in plaats van gevolgd).
 
+### Treinen op echte snelheid (`/lumina trains`)
+
+TrainCarts beweegt treinen elke tick een stukje, dus op 10 TPS rijden ze op halve snelheid. TrainCarts heeft daar zelf een oplossing voor, *realtime physics* (`/train realtime`): de trein rijdt zo ver als de tijd die echt verstreken is, in kleine stapjes, zodat hij nog steeds elk bord passeert en op de juiste plek stopt. Wachttijden op stations tellen in TrainCarts al echte seconden. Het staat standaard uit, per trein.
+
+- Lumina zet het elke seconde aan voor **elke trein binnen de stadsgrens** (`trains.scope: all` = alle treinen op de server). Werkt tot 4 TPS (de grens van TrainCarts).
+- Lumina zet het alleen aan bij treinen waar het uit stond, en zet het bij díe treinen weer uit als ze de stad verlaten, als je het uitzet (`trains.realtime: false`) of als Lumina stopt. Treinen van andere steden blijven dus zoals ze waren.
+- `/lumina trains` — hoeveel treinen in realtime rijden en hoeveel sneller per tick ze nu bewegen.
+
 ### Datapacks (`/lumina lag datapacks`)
 
 Datapacks zijn vaak de grootste lagbron: tick-functies die door alle entities zoeken (`@e`) of NBT vergelijken, draaien 20 keer per seconde, voor elke speler. Lumina meet daarom van **elke datapack** hoeveel tijd zijn functies in `#minecraft:tick` per tick kosten. De server voert alle functies nog steeds zelf uit, in dezelfde volgorde; Lumina kijkt alleen mee hoe lang elke functie duurt.

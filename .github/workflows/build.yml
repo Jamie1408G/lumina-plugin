@@ -127,6 +127,17 @@ jobs:
           grep -q '    guard: true' plugins/Lumina/config.yml
           grep -q 'slow-down-above-mspt: 0' plugins/Lumina/config.yml
 
+      - name: TrainCarts (to test realtime trains against the real plugin)
+        working-directory: server
+        run: |
+          for p in bkcommonlib traincarts; do
+            url=$(curl -fsSL "https://api.modrinth.com/v2/project/$p/version?game_versions=%5B%221.21.11%22%5D" \
+              | jq -r '[.[] | select(any(.loaders[]; . == "paper" or . == "spigot" or . == "bukkit"))][0].files | (map(select(.primary))[0] // .[0]).url')
+            echo "$p: $url"
+            test -n "$url" && test "$url" != "null" || { echo "::error::No $p build for 1.21.11 on Modrinth"; exit 1; }
+            curl -fsSL -o "plugins/$p.jar" "$url"
+          done
+
       - name: Run server with Lumina
         working-directory: server
         run: |
@@ -140,7 +151,7 @@ jobs:
                      "route LM1 CT3" "route tanjong gateway vivora" "route LM1" "metro places" "metro station awards center" \
                      "route tanjong gateway awards center" "route the gateway skyline plaza" "lumina place list" "route stop" "lumicoins top" \
                      "lumina trips Tester" "lumicoins top" "travel" "lumina card" "route" "lumina planner" \
-                     "lumina lag" "lumina lag scan" "lumina lag history" "lumina lag datapacks" \
+                     "lumina lag" "lumina lag scan" "lumina lag history" "lumina lag datapacks" "lumina trains" \
                      "luminajob list" "luminajob who" "luminajob requests" "lumina gate list" "lulaws" "lulaws griefing" "lumina city" "lumina district list" "lumina shop" "lumina fares" "lumina walkthrough" "lumina version" "property list" "lquests" "lumina reload" "lumina help"; do
             echo "$cmd" >&3
             sleep 1
@@ -179,6 +190,10 @@ jobs:
             exit 1
           fi
           grep -q 'Lumina is running' lumina.log || { echo "::error::Lumina did not start"; exit 1; }
+          # Realtime trains: TrainCarts' methods were found and /lumina trains works.
+          grep -qE 'TrainCarts .* found: trains inside the city border keep their real speed' lumina.log || { echo "::error::Realtime trains did not find TrainCarts"; exit 1; }
+          grep -q "Realtime trains don't work" lumina.log && { echo "::error::Realtime trains don't work with this TrainCarts"; exit 1; }
+          grep -q 'realtime on for trains inside the city border' lumina.log || { echo "::error::/lumina trains did not work"; exit 1; }
           # Datapack timing: hooked into the server, measured the test datapack, and the guard slowed it down.
           grep -q 'Timing datapack tick functions: 2 in #minecraft:tick' lumina.log || { echo "::error::Datapack timing did not start (or did not see the 2 test tick functions)"; exit 1; }
           grep -qE '1\. luminatest [0-9.]+ ms per tick' lumina.log || { echo "::error::/lumina lag datapacks did not list the test datapack"; exit 1; }
