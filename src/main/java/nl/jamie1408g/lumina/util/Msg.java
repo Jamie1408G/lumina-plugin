@@ -32,12 +32,27 @@ public final class Msg {
         if (!file.exists()) {
             plugin.saveResource("messages.yml", false);
         }
-        messages = YamlConfiguration.loadConfiguration(file);
         InputStream stream = plugin.getResource("messages.yml");
         if (stream != null) {
             defaults = YamlConfiguration.loadConfiguration(new InputStreamReader(stream, StandardCharsets.UTF_8));
-            messages.setDefaults(defaults);
         }
+        messages = YamlConfiguration.loadConfiguration(file);
+        // The texts in the jar are newer (version: at the top went up): put the old file aside as
+        // messages-old.yml and use the new texts, so changed messages don't stay old or break.
+        int newest = defaults.getInt("version", 1);
+        if (messages.getInt("version", 1) < newest) {
+            File old = new File(plugin.getDataFolder(), "messages-old.yml");
+            if (old.exists()) {
+                old.delete();
+            }
+            if (file.renameTo(old)) {
+                plugin.saveResource("messages.yml", true);
+                messages = YamlConfiguration.loadConfiguration(file);
+                plugin.getLogger().info("messages.yml updated to the new texts (version " + newest
+                        + "); your old one is messages-old.yml if you had changed anything.");
+            }
+        }
+        messages.setDefaults(defaults);
     }
 
     public static String color(String text) {

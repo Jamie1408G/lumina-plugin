@@ -380,8 +380,11 @@ public final class CityManager implements Listener {
         update(player, player.getLocation(), false);
         // Spawned in Lumina and never had the tour: start it once they've had a moment to load in.
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (player.isOnline() && enabled && inCity(player.getLocation()) && walkthrough.due(player)) {
-                walkthrough.start(player);
+            if (player.isOnline() && enabled && inCity(player.getLocation())) {
+                plugin.planner().giveOnce(player);
+                if (walkthrough.due(player)) {
+                    walkthrough.start(player);
+                }
             }
         }, 60L);
     }
@@ -406,6 +409,9 @@ public final class CityManager implements Listener {
         }
         boolean entered = now.inCity() && !before.inCity();
         boolean left = !now.inCity() && before.inCity();
+        if (entered) {
+            plugin.planner().giveOnce(player);
+        }
         boolean districtChanged = !Objects.equals(before.district(), now.district());
         if (entered && walkthrough.due(player)) {
             // First time in Lumina: the walkthrough is the welcome (it starts with it and mentions /lulaws).
@@ -444,6 +450,11 @@ public final class CityManager implements Listener {
                 }
             }, hintDelayTicks);
         }
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (player.isOnline()) {
+                plugin.planner().sendButton(player); // a clickable "plan a journey"
+            }
+        }, hintDelayTicks + 10);
         return true;
     }
 

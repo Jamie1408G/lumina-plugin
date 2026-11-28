@@ -27,6 +27,10 @@ planner:
   train-speed-blocks-per-second: 12
   dwell-seconds: 15
   transfer-seconds: 60
+  # Players get a Journey Planner item (right-click: a menu of places and stations, no typing) the
+  # first time they're in Lumina. Lost it? A [Journey Planner] sign or /lumina planner gives it again.
+  give-item: true
+  item: COMPASS
 
 # ---------- Guiding to places ----------
 # After /route to a place, a bar shows where to get off. Getting off the train near that station

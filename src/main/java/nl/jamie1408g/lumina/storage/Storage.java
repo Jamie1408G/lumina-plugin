@@ -140,6 +140,7 @@ public final class Storage {
                 data.setPassRenew(s.getBoolean("pass-renew"));
                 data.setTappedIn(s.getString("tapped-in"), s.getLong("tap-in-time"));
                 data.setCardRefund(s.getLong("card-refund"));
+                data.setPlannerGiven(s.getBoolean("planner-given"));
                 data.history().addAll(s.getStringList("history"));
                 data.visitedStations().addAll(s.getStringList("visited"));
                 ConfigurationSection quests = s.getConfigurationSection("quests");
@@ -267,6 +268,7 @@ public final class Storage {
             playerYaml.set(base + "tapped-in", data.tappedIn());
             playerYaml.set(base + "tap-in-time", data.tappedIn() == null ? null : data.tapInTime());
             playerYaml.set(base + "card-refund", data.cardRefund() != 0 ? data.cardRefund() : null);
+            playerYaml.set(base + "planner-given", data.plannerGiven() ? true : null);
             playerYaml.set(base + "history", data.history().isEmpty() ? null : new ArrayList<>(data.history()));
             playerYaml.set(base + "visited", new ArrayList<>(data.visitedStations()));
             for (Map.Entry<String, PlayerData.QuestProgress> entry : data.quests().entrySet()) {

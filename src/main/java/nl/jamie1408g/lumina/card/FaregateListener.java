@@ -43,12 +43,13 @@ import java.util.Map;
  * pass or a Monthly Pass.
  *
  * Admins write on a sign:
- *   [Faregate]      / station code or name / in, out or both (empty = both)
+ *   [Faregate]         / station code or name / in, out or both (empty = both)
+ *   [Journey Planner]  / station code or name (optional: trips start there) - opens the planner menu
  * Old [Top Up], [Card Machine] and [Ticket Machine] signs just say cards aren't needed anymore.
  */
 public final class FaregateListener implements Listener {
 
-    private enum SignType { GATE, TOP_UP, MACHINE, TICKET }
+    private enum SignType { GATE, TOP_UP, MACHINE, TICKET, PLANNER }
 
     /** Which way a gate lets people through. */
     public enum Mode { IN, OUT, BOTH }
@@ -92,6 +93,7 @@ public final class FaregateListener implements Listener {
             case "[top up]", "[topup]", "[top-up]" -> SignType.TOP_UP;
             case "[card machine]", "[lumina card]" -> SignType.MACHINE;
             case "[ticket machine]", "[tickets]", "[gtm]" -> SignType.TICKET;
+            case "[journey planner]", "[route planner]", "[planner]", "[journey]" -> SignType.PLANNER;
             default -> null;
         };
     }
@@ -136,6 +138,20 @@ public final class FaregateListener implements Listener {
                 plugin.msg().send(player, "signs.gate-created", "station", station.name());
             }
             case TOP_UP, TICKET, MACHINE -> plugin.msg().send(player, "signs.cards-gone");
+            case PLANNER -> {
+                String text = Msg.strip(event.getLine(1)).trim();
+                Station station = text.isEmpty() ? null : plugin.network().network().findStation(text);
+                if (!text.isEmpty() && station == null) {
+                    event.setCancelled(true);
+                    plugin.msg().send(player, "signs.unknown-station", "station", text);
+                    return;
+                }
+                event.setLine(0, Msg.color("&1[Journey Planner]"));
+                event.setLine(1, Msg.color("&0" + (station == null ? "" : station.codes().isEmpty() ? station.name() : station.codeLabel())));
+                event.setLine(2, Msg.color("&0" + (station == null ? "" : station.name())));
+                event.setLine(3, plugin.msg().get("signs.planner-line4"));
+                plugin.msg().send(player, "signs.planner-created");
+            }
         }
     }
 
@@ -195,6 +211,11 @@ public final class FaregateListener implements Listener {
         switch (type) {
             case GATE -> useSignGate(player, block, lines);
             case TOP_UP, MACHINE, TICKET -> plugin.msg().send(player, "signs.cards-gone");
+            case PLANNER -> {
+                Station station = Msg.strip(lines[1]).trim().isEmpty() ? null : parseStation(lines[1]);
+                plugin.planner().open(player, station == null ? null : station.key());
+                plugin.planner().give(player);
+            }
         }
     }
 

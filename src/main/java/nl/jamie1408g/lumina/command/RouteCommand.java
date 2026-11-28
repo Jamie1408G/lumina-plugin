@@ -25,7 +25,11 @@ public final class RouteCommand implements TabExecutor {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         Network network = plugin.network().network();
         if (args.length == 0) {
-            plugin.msg().send(sender, "route.usage", "label", label);
+            if (sender instanceof Player player) {
+                plugin.planner().open(player, null); // the menu: no typing needed
+            } else {
+                plugin.msg().send(sender, "route.usage", "label", label);
+            }
             return true;
         }
         // /route stop and /route xaero [on|off], unless a station or place is called that.

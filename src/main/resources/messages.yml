@@ -3,6 +3,10 @@
 #  Use \n for a new line. After editing: /lumina reload
 # ============================================================
 
+# Goes up when the texts change: an older messages.yml on the server is then put aside as
+# messages-old.yml and replaced by the new texts. Leave it as it is.
+version: 2
+
 prefix: "&8[&bLumina&8] &7"
 
 general:
@@ -47,6 +51,8 @@ signs:
   mode-both: "&2Click to pass"
   gate-created: "&aFaregate for &f{station}&a created. Put a fence gate, door or trapdoor next to it. Players click the sign to go through."
   cards-gone: "&7Top-up, card and ticket machine signs aren't needed anymore: fares come straight from LumiCoins."
+  planner-line4: "&2Click to plan a trip"
+  planner-created: "&aJourney Planner sign created. Clicking it opens the planner (and gives the Journey Planner item to whoever doesn't have one)."
 
 # The Monthly Pass (a subscription): unlimited MRT and LRT rides.
 pass:
@@ -122,8 +128,8 @@ walkthrough:
       subtitle: "&7Pay when you get in the train"
       chat: "&b» LRT:&7 no gates. The starting fare comes from your LumiCoins when you get in, and the rest when you get off. Same price as the MRT."
     - title: "&b&lPlan your trip"
-      subtitle: "&f/route <from> <to>"
-      chat: "&b» Journeys:&7 &f/route <from> <to>&7 plans a trip with transfers. You can type a place instead of a station too (see &f/metro places&7)."
+      subtitle: "&7Right-click the Journey Planner"
+      chat: "&b» Journeys:&7 right-click the &bJourney Planner&7 in your inventory (or a Journey Planner sign at a station), click where you want to go, and the bar at the top guides you there, changes included."
     - title: "&b&lLumiCoins"
       subtitle: "&7Lumina's own money"
       chat: "&b» LumiCoins:&7 earn them with quests (&f/lquests&7) and city jobs, check your wallet with &f/lumicoins&7, and spend them on trips, the shop (&f/lumina shop&7) and apartments (&f/property&7)."
@@ -270,6 +276,44 @@ guide:
   xaero-on: "&aDestinations will also be sent as Xaero's Minimap waypoints.&7 Click &f[Add]&7 in chat when it appears. Turn it off with &f/route xaero off"
   xaero-off: "&7Xaero's Minimap waypoints turned off."
   xaero-intro: "&7Waypoint for Xaero's Minimap:"
+
+# The journey planner menu: the Journey Planner item, [Journey Planner] signs, /route on its own.
+planner:
+  item-name: "&b&lJourney Planner"
+  item-lore: "&7Right-click to plan a trip\n&7anywhere in Lumina.\n&8Pick where you want to go;\n&8the bar at the top guides you."
+  item-given: "&aYou got the &bJourney Planner&a: right-click it to plan a trip, no typing needed."
+  no-room: "&cYour inventory is full, so here's the planner without the item. Make room and try again for the item."
+  button: "&b&l[Plan a journey]&7 &8- click, or right-click your Journey Planner"
+  button-hover: "&7Open the journey planner"
+  title-to: "Where do you want to go?"
+  title-from: "Where do you start?"
+  help-title: "&b&lJourney Planner"
+  help: "&7Click where you want to go.\n&7The trip is planned and the bar at the top\n&7guides you there, changes included.\n&8Filter with the buttons at the bottom."
+  from: "&e&lFrom: &f{station}"
+  from-nearest: "nearest station ({station})"
+  from-unknown: "pick a station"
+  from-lore: "&7Click to start somewhere else."
+  from-unknown-lore: "&7No station near you has a location yet."
+  use-nearest: "&e&lStart at the nearest station"
+  use-nearest-lore: "&7Now: &f{station}"
+  back: "&7« Back"
+  close: "&cClose"
+  empty: "&7Nothing here yet."
+  filter-all: "&f&lEverything"
+  filter-places: "&f&lPlaces"
+  filter-line: "{line} &8({code})"
+  filter-line-lore: "&7{count} stations, in order"
+  previous: "&7« Page {page}/{pages}"
+  next: "&7Page {page}/{pages} »"
+  place: "&a&l{place}"
+  place-lore: "&7Get off at &f{stations}"
+  station: "&f&l{station} &8{codes}"
+  station-lines: "&7{lines}"
+  station-info: "&8{info}"
+  station-places: "&7For: &f{places}"
+  away: "&8{distance} m from you"
+  click-to-go: "&eClick to go here"
+  selected: "&a✔ Starting here"
 
 metro:
   usage: "&f/{label} &7lines | line <code> | station <name> | places | nearest"

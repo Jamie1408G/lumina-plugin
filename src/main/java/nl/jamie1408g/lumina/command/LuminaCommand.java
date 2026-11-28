@@ -179,6 +179,16 @@ public final class LuminaCommand implements TabExecutor {
                 }
             }
             case "district", "districts" -> district(sender, args);
+            case "planner", "journeyplanner" -> {
+                if (!(sender instanceof Player player)) {
+                    playersOnly(sender);
+                    return true;
+                }
+                if (!plugin.planner().give(player)) {
+                    plugin.msg().send(sender, "planner.no-room");
+                }
+                plugin.planner().open(player, null);
+            }
             case "trips", "trip" -> {
                 // A player's trips: inside the gates or not, last fares; "reset" lets them out without paying.
                 if (!check(sender, "lumina.admin.card")) {
@@ -822,7 +832,7 @@ public final class LuminaCommand implements TabExecutor {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            List<String> subs = new ArrayList<>(List.of("help", "where", "shop", "walkthrough"));
+            List<String> subs = new ArrayList<>(List.of("help", "where", "shop", "walkthrough", "planner"));
             if (sender.hasPermission("lumina.admin")) {
                 subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos4", "pos5", "pos6", "pos", "city", "place", "district", "property", "gate", "fares", "update", "version", "job", "questreset"));
             }

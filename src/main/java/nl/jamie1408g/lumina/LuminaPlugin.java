@@ -20,6 +20,7 @@ import nl.jamie1408g.lumina.command.QuestCommand;
 import nl.jamie1408g.lumina.command.RouteCommand;
 import nl.jamie1408g.lumina.economy.Economy;
 import nl.jamie1408g.lumina.guide.JourneyGuide;
+import nl.jamie1408g.lumina.guide.PlannerMenu;
 import nl.jamie1408g.lumina.jobs.JobManager;
 import nl.jamie1408g.lumina.network.NetworkService;
 import nl.jamie1408g.lumina.property.PropertyManager;
@@ -60,6 +61,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
     private ShopManager shop;
     private Updater updater;
     private JourneyGuide guide;
+    private PlannerMenu planner;
     private PassManager passes;
     private LagMonitor lag;
     private BukkitTask autosave;
@@ -101,6 +103,8 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         updater.load();
         guide = new JourneyGuide(this);
         guide.load();
+        planner = new PlannerMenu(this);
+        planner.load();
         cardCleanup = new CardCleanup(this);
         cardCleanup.load();
         lag = new LagMonitor(this);
@@ -116,6 +120,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(shop, this);
         Bukkit.getPluginManager().registerEvents(updater, this);
         Bukkit.getPluginManager().registerEvents(guide, this);
+        Bukkit.getPluginManager().registerEvents(planner, this);
         Bukkit.getPluginManager().registerEvents(passes, this);
         Bukkit.getPluginManager().registerEvents(cardCleanup, this);
         Bukkit.getPluginManager().registerEvents(lag, this);
@@ -144,6 +149,9 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         }
         if (guide != null) {
             guide.stopAll();
+        }
+        if (planner != null) {
+            planner.closeAll();
         }
         if (lag != null) {
             lag.stop();
@@ -177,6 +185,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         updater.load();
         lrt.load();
         guide.load();
+        planner.load();
         passes.load();
         lag.load();
         startAutosave();
@@ -249,6 +258,10 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
 
     public JourneyGuide guide() {
         return guide;
+    }
+
+    public PlannerMenu planner() {
+        return planner;
     }
 
     public PassManager passes() {

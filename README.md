@@ -2,7 +2,7 @@
 
 Eén plugin voor Minecraft Lumina (Spigot/Paper/Purpur 1.21.x, getest tegen de 1.21.11 API). Hij bevat:
 
-- **Reisplanner**: `/route` met overstappen, afstand, reistijd en tarief.
+- **Reisplanner**: een menu zonder typen (de **Journey Planner**, een kompas dat spelers krijgen), plus `/route`, met overstappen, afstand, reistijd, tarief en begeleiding.
 - **Netwerkinfo**: `/metro` met lijnen, stations en het dichtstbijzijnde station.
 - **LumiCoins**: een eigen munt, los van de economie van de rest van de server.
 - **Reizen zonder kaartjes**: poortjes (faregates) die vanzelf opengaan als je ernaartoe loopt, met een tarief op basis van afstand dat bij het uitgaan van je LumiCoins gaat. Plus een Monthly Pass voor onbeperkt reizen.
@@ -52,6 +52,7 @@ Admin: `/lumina reload | network | setstation | pos1 … pos6 | pos [clear] | ci
 ## Goed om te weten
 
 - **Tarief:** een starttarief, plus een vast bedrag per afgelegde stap van een aantal blokken, begrensd tussen min en max (zie `fares` in `config.yml`). Standaard: LC 1,60, plus LC 1,00 per 150 blokken, maximaal LC 6,00 (0–149 blokken LC 1,60, 150–299 LC 2,60, 300–449 LC 3,60 enz.). In-game bekijken met `/lumina fares`, aanpassen met bijv. `/lumina fares set per-step 1` of `/lumina fares set step-blocks 150`. De afstand is de kortste route over het netwerk. Overstappen binnen de poortjes is gratis.
+- **Nieuwe teksten na een update:** bovenin `messages.yml` staat `version:`. Heeft de plugin nieuwere teksten, dan wordt jouw oude bestand bewaard als `messages-old.yml` en komen de nieuwe teksten ervoor in de plaats. Zo blijven er geen oude teksten (zoals over kaarten) hangen.
 - **Geen kaartjes:** er valt niets te kopen of op te waarderen. Bij het **uitgaan** door een poortje gaat het tarief van je LumiCoins (overstappen binnen de poortjes is gratis). Om naar binnen te gaan heb je minstens `fares.min-value-to-enter` nodig (LC 1,60). Is de rit duurder dan wat je hebt, dan mag je er toch uit en komen je LumiCoins onder nul; dan moet je eerst weer verdienen voor je volgende rit. Zo komt niemand vast te zitten. `/travel` toont je ritten.
 - **Een poortje overgeslagen?** Ga je naar binnen terwijl je nog binnen was, of naar buiten zonder dat je binnen bent gegaan (achter iemand aan gelopen), dan betaal je het `incomplete-trip-fare` (LC 6,00). Wie binnen 5 minuten bij hetzelfde station weer naar buiten gaat, betaalt niets. Staat iemand vast binnen? `/lumina trips <speler> reset`.
 - **Van kaarten naar LumiCoins:** bij de eerste start van deze versie gaat het tegoed van elke oude Lumina Card naar de LumiCoins van de eigenaar (in `transactions.log`), en `cards.yml` wordt `cards-migrated.yml`. Oude kaartitems verdwijnen bij het inloggen, met een bericht hoeveel er is overgezet. Geplaatste kaartautomaten verdwijnen vanzelf zodra hun chunk laadt; oude `[Top Up]`- en `[Card Machine]`-borden doen niets meer.
@@ -60,6 +61,16 @@ Admin: `/lumina reload | network | setstation | pos1 … pos6 | pos [clear] | ci
 - **Bescherming van woningen** kan uit met `property.protection: false` als een andere plugin dat al regelt.
 - **Andere plugins** kunnen luisteren naar `nl.jamie1408g.lumina.api.TripCompletedEvent`.
 - **Teksten** staan in `messages.yml` (Engels). Je kunt ze vrij vertalen of aanpassen.
+
+## Journey Planner (zonder typen)
+
+Spelers hoeven niets in de chat te typen om een reis te plannen:
+
+- **Het Journey Planner-item:** een kompas dat iedereen krijgt de eerste keer dat hij in Lumina komt. **Rechtsklik** opent een menu: *Where do you want to go?* met alle plaatsen (kaarten) en stations (betonblokken in de kleur van de lijn, met lijnen, codes, info, waarvoor je er uitstapt en de afstand). Klik op je bestemming en de reis wordt gepland vanaf het dichtstbijzijnde station; de balk bovenin begeleidt je, overstappen inbegrepen. Bovenaan kies je eventueel een ander vertrekstation, onderaan filter je op *Places* of op een lijn.
+- **Borden op stations:** `[Journey Planner]` op regel 1 en eventueel een stationscode op regel 2 (dan begint de reis daar). Klikken opent het menu, en wie geen kompas meer heeft, krijgt er een.
+- **Knop in de chat:** na *Welcome to Lumina* staat een klikbare **[Plan a journey]**.
+- `/route` zonder iets erachter opent ook het menu; `/lumina planner` geeft het kompas opnieuw.
+- Instellingen: `planner.give-item` en `planner.item` (standaard `COMPASS`) in `config.yml`.
 
 ## Plaatsen in de reisplanner
 

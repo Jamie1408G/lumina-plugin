@@ -101,6 +101,8 @@ jobs:
               blocked: false
               history: ["01-01 10:00 | Tanjong Gateway > Vivora | -3.60"]
           YML
+          # An old messages.yml (no version): must be put aside for the new texts.
+          printf 'prefix: "&8[old] "\n' > plugins/Lumina/messages.yml
 
       - name: Run server with Lumina
         working-directory: server
@@ -114,7 +116,7 @@ jobs:
           for cmd in "lumina network" "metro lines" "metro line LML" "metro station civic skyline" \
                      "route LM1 CT3" "route tanjong gateway vivora" "route LM1" "metro places" "metro station awards center" \
                      "route tanjong gateway awards center" "route the gateway skyline plaza" "lumina place list" "route stop" "lumicoins top" \
-                     "lumina trips Tester" "lumicoins top" "travel" "lumina card" \
+                     "lumina trips Tester" "lumicoins top" "travel" "lumina card" "route" "lumina planner" \
                      "lumina lag" "lumina lag scan" "lumina lag history" \
                      "luminajob list" "luminajob who" "luminajob requests" "lumina gate list" "lulaws" "lulaws griefing" "lumina city" "lumina district list" "lumina shop" "lumina fares" "lumina walkthrough" "lumina version" "property list" "lquests" "lumina reload" "lumina help"; do
             echo "$cmd" >&3
@@ -152,3 +154,6 @@ jobs:
           grep -q 'moved the value of 1 card' lumina.log || { echo "::error::Old Lumina Card was not moved to LumiCoins"; exit 1; }
           grep -q '22.50' lumina.log || { echo "::error::Tester should have LC 22.50 after the card was moved"; exit 1; }
           test -f plugins/Lumina/cards-migrated.yml && ! test -f plugins/Lumina/cards.yml || { echo "::error::cards.yml should be renamed after moving"; exit 1; }
+          # The old messages.yml was put aside and the new texts are in use.
+          test -f plugins/Lumina/messages-old.yml && grep -q '^version:' plugins/Lumina/messages.yml || { echo "::error::old messages.yml was not replaced"; exit 1; }
+          ! grep -q '\[old\]' lumina.log || { echo "::error::the old messages are still used"; exit 1; }

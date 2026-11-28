@@ -40,6 +40,7 @@ public final class PlayerData {
     private String tappedIn;
     private long tapInTime;
     private long cardRefund;
+    private boolean plannerGiven;
     private final List<String> history = new ArrayList<>();
     private final Set<String> visitedStations = new LinkedHashSet<>();
     private final Map<String, QuestProgress> quests = new HashMap<>();
@@ -185,6 +186,15 @@ public final class PlayerData {
 
     public void setCardRefund(long cardRefund) {
         this.cardRefund = cardRefund;
+    }
+
+    /** Got the Journey Planner item already (it's handed out once, the first time in Lumina). */
+    public boolean plannerGiven() {
+        return plannerGiven;
+    }
+
+    public void setPlannerGiven(boolean plannerGiven) {
+        this.plannerGiven = plannerGiven;
     }
 
     /** Wants journey destinations as Xaero's Minimap waypoints in chat (/route xaero). */
