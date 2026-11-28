@@ -48,6 +48,8 @@ public final class PropertyManager implements Listener {
     private final File file;
     private final Map<String, Property> properties = new LinkedHashMap<>();
     private final Map<UUID, Location[]> selections = new HashMap<>();
+    /** /lumina pos1 to pos6, kept over restarts. */
+    private final File positionsFile;
     private int maxPerPlayer = 2;
     private int sellBackPercent = 75;
     private boolean protection = true;
@@ -55,6 +57,7 @@ public final class PropertyManager implements Listener {
     public PropertyManager(LuminaPlugin plugin) {
         this.plugin = plugin;
         this.file = new File(plugin.getDataFolder(), "properties.yml");
+        this.positionsFile = new File(plugin.getDataFolder(), "positions.yml");
     }
 
     public void loadSettings() {
@@ -65,6 +68,7 @@ public final class PropertyManager implements Listener {
 
     public void load() {
         loadSettings();
+        loadPositions();
         properties.clear();
         YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
         ConfigurationSection root = yaml.getConfigurationSection("properties");
@@ -172,15 +176,78 @@ public final class PropertyManager implements Listener {
         Location l = selection[index];
         plugin.msg().send(player, "property.pos-set", "pos", index + 1,
                 "x", l.getBlockX(), "y", l.getBlockY(), "z", l.getBlockZ());
+        savePositions();
     }
 
-    /** The positions set with /lumina pos1 to pos6 (any may be null), or null. */
+    /** Positions from positions.yml (worlds that aren't loaded are skipped). */
+    private void loadPositions() {
+        selections.clear();
+        if (!positionsFile.exists()) {
+            return;
+        }
+        ConfigurationSection root = YamlConfiguration.loadConfiguration(positionsFile).getConfigurationSection("players");
+        if (root == null) {
+            return;
+        }
+        for (String key : root.getKeys(false)) {
+            ConfigurationSection s = root.getConfigurationSection(key);
+            UUID uuid;
+            try {
+                uuid = UUID.fromString(key);
+            } catch (IllegalArgumentException e) {
+                continue;
+            }
+            if (s == null) {
+                continue;
+            }
+            Location[] selection = new Location[POSITIONS];
+            for (int i = 0; i < POSITIONS; i++) {
+                String text = s.getString(String.valueOf(i + 1));
+                if (text == null) {
+                    continue;
+                }
+                String[] parts = text.split(",");
+                org.bukkit.World world = parts.length == 4 ? org.bukkit.Bukkit.getWorld(parts[0].trim()) : null;
+                if (world == null) {
+                    continue;
+                }
+                try {
+                    selection[i] = new Location(world, Integer.parseInt(parts[1].trim()), Integer.parseInt(parts[2].trim()),
+                            Integer.parseInt(parts[3].trim()));
+                } catch (NumberFormatException ignored) {
+                    // a damaged line: skip that position
+                }
+            }
+            selections.put(uuid, selection);
+        }
+    }
+
+    private void savePositions() {
+        YamlConfiguration yaml = new YamlConfiguration();
+        for (Map.Entry<UUID, Location[]> e : selections.entrySet()) {
+            for (int i = 0; i < e.getValue().length; i++) {
+                Location l = e.getValue()[i];
+                if (l != null && l.getWorld() != null) {
+                    yaml.set("players." + e.getKey() + "." + (i + 1),
+                            l.getWorld().getName() + "," + l.getBlockX() + "," + l.getBlockY() + "," + l.getBlockZ());
+                }
+            }
+        }
+        try {
+            yaml.save(positionsFile);
+        } catch (IOException ex) {
+            plugin.getLogger().log(Level.WARNING, "Could not save positions.yml", ex);
+        }
+    }
+
+    /** The positions set with /lumina pos1 to pos6 (any may be null), or null. Kept over restarts. */
     public Location[] selection(Player player) {
         return selections.get(player.getUniqueId());
     }
 
     public void clearPositions(Player player) {
         selections.remove(player.getUniqueId());
+        savePositions();
     }
 
     public Property create(Player player, String id, long price, String district) {
