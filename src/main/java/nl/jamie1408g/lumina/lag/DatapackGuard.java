@@ -1,0 +1,451 @@
+package nl.jamie1408g.lumina.lag;
+
+import nl.jamie1408g.lumina.LuminaPlugin;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Datapacks are often what makes a server lag: tick functions that look through every entity
+ * (@e) or compare NBT run 20 times a second, for every player. The plugin API can't see them, so
+ * this reaches into the server once (by reflection, nothing is patched or replaced on disk) and
+ * puts a {@link DatapackTimer} in front of the list of #minecraft:tick functions. That shows per
+ * datapack how much of every tick it costs (/lumina lag datapacks).
+ *
+ * With the guard on, while the server can't keep up (MSPT above the limit) the most expensive
+ * datapack runs its tick functions every 2nd tick instead of every tick, then every 3rd, ... up to
+ * the maximum, one step every 5 seconds, until the server keeps up again. When it does, they go
+ * back step by step. A lagging server slows everything down for everyone (at 10 TPS everything
+ * runs at half speed); this slows down only the datapack that causes it, and at most to what it
+ * already got at that TPS. Nothing else is changed: no datapack files, no worlds, no other plugins.
+ * When Lumina stops, the server gets its own list back and everything runs every tick again.
+ *
+ * Only #minecraft:tick functions are timed. Functions started with /schedule and advancements that
+ * test something every tick also cost time but can't be seen from here; spark shows those.
+ */
+public final class DatapackGuard {
+
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final int WINDOW_TICKS = 100; // 5 seconds; Paper's MSPT is over the last 100 ticks too
+
+    private final LuminaPlugin plugin;
+    private final DatapackTimer timer = new DatapackTimer();
+    private final Map<Class<?>, Method> idMethods = new HashMap<>();
+
+    private boolean timingEnabled = true;
+    private boolean guardEnabled = true;
+    private Boolean guardOverride; // set with /lumina lag datapacks guard on|off, until restart
+    private DatapackTimer.Settings settings =
+            new DatapackTimer.Settings(45, 35, 2.0, 3, Set.of());
+
+    // The server's ServerFunctionManager and its list of tick functions.
+    private Object functionManager;
+    private Field tickingField;
+    private DatapackTimer.TickList installed;
+    private String unavailable;
+    private boolean announcedInstall;
+    private long installedAt;
+
+    private BukkitTask watchTask;
+    private BukkitTask windowTask;
+
+    public DatapackGuard(LuminaPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    public void load() {
+        FileConfiguration c = plugin.getConfig();
+        timingEnabled = c.getBoolean("lag.datapacks.timing", true);
+        guardEnabled = c.getBoolean("lag.datapacks.guard", true);
+        double above = c.getDouble("lag.datapacks.slow-down-above-mspt", 45);
+        double below = Math.min(above - 1, c.getDouble("lag.datapacks.speed-up-below-mspt", 35));
+        Set<String> never = new HashSet<>();
+        for (String s : c.getStringList("lag.datapacks.never-slow-down")) {
+            never.add(s.toLowerCase(Locale.ROOT).trim());
+        }
+        settings = new DatapackTimer.Settings(above, below,
+                Math.max(0.1, c.getDouble("lag.datapacks.min-ms", 2.0)),
+                Math.max(1, Math.min(20, c.getInt("lag.datapacks.max-interval", 3))), never);
+
+        if (watchTask != null) {
+            watchTask.cancel();
+            windowTask.cancel();
+            watchTask = null;
+        }
+        if (!timingEnabled) {
+            uninstall();
+            return;
+        }
+        timer.setTiming(true);
+        if (!guardOn()) {
+            putAllBack("guard off");
+        } else {
+            // Datapacks on the never-slow-down list go back to every tick right away.
+            for (String name : settings.neverSlowDown()) {
+                if (timer.runNormally(name)) {
+                    log(name + " runs every tick again (on lag.datapacks.never-slow-down)");
+                }
+            }
+        }
+        // Checks every tick that the stand-in list is still in place (after /reload or
+        // /datapack enable|disable the server makes a new list).
+        watchTask = Bukkit.getScheduler().runTaskTimer(plugin, this::watch, 1L, 1L);
+        windowTask = Bukkit.getScheduler().runTaskTimer(plugin, this::endWindow, WINDOW_TICKS, WINDOW_TICKS);
+    }
+
+    public void stop() {
+        if (watchTask != null) {
+            watchTask.cancel();
+            windowTask.cancel();
+            watchTask = null;
+        }
+        uninstall();
+    }
+
+    // ------------------------------------------------------------ reaching the server's list
+
+    private boolean findList() {
+        if (tickingField != null) {
+            return true;
+        }
+        if (unavailable != null) {
+            return false;
+        }
+        try {
+            Object craftServer = Bukkit.getServer();
+            Object server = craftServer.getClass().getMethod("getServer").invoke(craftServer);
+            Object manager = server.getClass().getMethod("getFunctions").invoke(server);
+            Field field = null;
+            Field onlyList = null;
+            int lists = 0;
+            for (Class<?> k = manager.getClass(); k != null && k != Object.class; k = k.getSuperclass()) {
+                for (Field f : k.getDeclaredFields()) {
+                    if (Modifier.isStatic(f.getModifiers()) || !List.class.isAssignableFrom(f.getType())) {
+                        continue;
+                    }
+                    lists++;
+                    onlyList = f;
+                    if (f.getName().equals("ticking")) {
+                        field = f;
+                    }
+                }
+            }
+            if (field == null && lists == 1) {
+                field = onlyList;
+            }
+            if (field == null) {
+                throw new NoSuchFieldException("no list of tick functions in " + manager.getClass().getName());
+            }
+            if (Modifier.isFinal(field.getModifiers())) {
+                throw new IllegalStateException("the list of tick functions can't be replaced on this version");
+            }
+            field.setAccessible(true);
+            if (!(field.get(manager) instanceof List<?>)) {
+                throw new IllegalStateException("the list of tick functions isn't a list on this version");
+            }
+            functionManager = manager;
+            tickingField = field;
+            return true;
+        } catch (Throwable t) {
+            unavailable = t.getClass().getSimpleName() + (t.getMessage() == null ? "" : ": " + t.getMessage());
+            plugin.getLogger().info("Datapack timing isn't available on this server (" + unavailable
+                    + "). The rest of Lumina works as normal.");
+            return false;
+        }
+    }
+
+    /** Puts the stand-in list in place if the server has a new list. Every tick. */
+    private void watch() {
+        if (!timingEnabled || !findList()) {
+            return;
+        }
+        try {
+            Object current = tickingField.get(functionManager);
+            if (current == installed || !(current instanceof List<?> list)) {
+                return;
+            }
+            if (list.getClass().getName().equals(DatapackTimer.TickList.class.getName())) {
+                return; // another copy of Lumina is in front already (should not happen)
+            }
+            DatapackTimer.TickList stand = timer.wrap(list, this::idOf);
+            tickingField.set(functionManager, stand);
+            installed = stand;
+            if (installedAt == 0) {
+                installedAt = System.currentTimeMillis();
+            }
+            if (!announcedInstall) {
+                announcedInstall = true;
+                plugin.getLogger().info("Timing datapack tick functions: " + list.size()
+                        + " in #minecraft:tick (see /lumina lag datapacks)."
+                        + (guardOn() ? " Guard on: datapacks that make the server lag get slowed down." : ""));
+            }
+        } catch (Throwable t) {
+            unavailable = t.getClass().getSimpleName() + (t.getMessage() == null ? "" : ": " + t.getMessage());
+            plugin.getLogger().warning("Stopped timing datapacks: " + unavailable);
+            timingEnabled = false;
+            uninstall();
+        }
+    }
+
+    /** Gives the server its own list back. */
+    private void uninstall() {
+        if (tickingField == null || installed == null) {
+            installed = null;
+            return;
+        }
+        try {
+            if (tickingField.get(functionManager) == installed) {
+                tickingField.set(functionManager, installed.original());
+            }
+        } catch (Throwable t) {
+            plugin.getLogger().warning("Could not give the server its tick functions back: " + t);
+        }
+        installed = null;
+        timer.resetAll();
+    }
+
+    /** The function's id object (a ResourceLocation / Identifier), or null. */
+    private Object idObject(Object function) {
+        try {
+            Method m = idMethods.get(function.getClass());
+            if (m == null) {
+                m = function.getClass().getMethod("id");
+                m.setAccessible(true);
+                idMethods.put(function.getClass(), m);
+            }
+            return m.invoke(function);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** "namespace:path" of a function. */
+    private String idOf(Object function) {
+        Object id = idObject(function);
+        return id == null ? null : id.toString();
+    }
+
+    // ------------------------------------------------------------ every 5 seconds
+
+    private void endWindow() {
+        if (installed == null) {
+            return;
+        }
+        int ticks = timer.endWindow();
+        if (ticks == 0 || !guardOn()) {
+            return;
+        }
+        // Not in the first minute: worlds are still loading and everything is slow.
+        if (System.currentTimeMillis() - installedAt < 60_000L) {
+            return;
+        }
+        double mspt = plugin.lag().mspt();
+        if (mspt < 0) {
+            double tps = plugin.lag().tps(5);
+            mspt = tps < 19.5 ? 1000.0 / Math.max(1, tps) : 0;
+        }
+        DatapackTimer.Change change = timer.adjust(mspt, settings);
+        if (change != null) {
+            announce(change, mspt);
+        }
+    }
+
+    private void announce(DatapackTimer.Change change, double mspt) {
+        DatapackTimer.Pack p = change.pack();
+        String name = label(p);
+        String text;
+        if (change.slower()) {
+            text = plugin.msg().get("lag.dp-slowed", "name", name, "ms", ms(p.perRunMs()),
+                    "mspt", ms(mspt), "n", change.to());
+        } else if (change.to() <= 1) {
+            text = plugin.msg().get("lag.dp-normal-again", "name", name, "mspt", ms(mspt));
+        } else {
+            text = plugin.msg().get("lag.dp-faster", "name", name, "n", change.to(), "mspt", ms(mspt));
+        }
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (player.hasPermission("lumina.admin.lag") && plugin.lag().alertsOn(player)) {
+                player.sendMessage(text);
+            }
+        }
+        String plain = ChatColor.stripColor(text);
+        plugin.getLogger().info(plain);
+        log(plain + (p.topFunction() == null ? "" : " (top function: " + p.topFunction() + ")"));
+    }
+
+    private void putAllBack(String why) {
+        List<DatapackTimer.Pack> changed = timer.resetAll();
+        if (!changed.isEmpty()) {
+            StringBuilder names = new StringBuilder();
+            for (DatapackTimer.Pack p : changed) {
+                names.append(names.length() == 0 ? "" : ", ").append(p.name);
+            }
+            log("All datapacks run every tick again (" + why + "): " + names);
+        }
+    }
+
+    private void log(String line) {
+        File file = new File(plugin.getDataFolder(), "lag.log");
+        try (PrintWriter out = new PrintWriter(new FileWriter(file, true))) {
+            out.println(LocalDateTime.now().format(TIME) + "  [datapacks] " + line);
+        } catch (IOException e) {
+            plugin.getLogger().warning("Could not write lag.log: " + e.getMessage());
+        }
+    }
+
+    // ------------------------------------------------------------ for /lumina lag datapacks
+
+    public boolean timingEnabled() {
+        return timingEnabled;
+    }
+
+    /** Why timing doesn't work here, or null. */
+    public String unavailable() {
+        return unavailable;
+    }
+
+    public boolean active() {
+        return installed != null;
+    }
+
+    public boolean guardOn() {
+        return guardOverride != null ? guardOverride : guardEnabled;
+    }
+
+    public void setGuard(boolean on) {
+        guardOverride = on;
+        if (!on) {
+            putAllBack("guard turned off by staff");
+        }
+    }
+
+    public DatapackTimer.Settings settings() {
+        return settings;
+    }
+
+    public DatapackTimer timer() {
+        return timer;
+    }
+
+    /** All datapack tick functions together, ms per tick (last 5 s), or -1 when not measured. */
+    public double totalMs() {
+        return installed == null || timer.lastWindowTicks() == 0 ? -1 : timer.totalMs();
+    }
+
+    public List<DatapackTimer.Pack> ranked() {
+        List<DatapackTimer.Pack> list = timer.ranked();
+        for (DatapackTimer.Pack p : list) {
+            if (p.source() == null) {
+                p.setSource(findSource(p));
+            }
+        }
+        return list;
+    }
+
+    public void resetAll() {
+        putAllBack("reset by staff");
+    }
+
+    /** Back to every tick, and not slowed down again until the server restarts. */
+    public DatapackTimer.Pack keepNormal(String name) {
+        DatapackTimer.Pack p = timer.keepNormal(name.toLowerCase(Locale.ROOT));
+        if (p != null) {
+            log(p.name + " runs every tick again and won't be slowed down (staff)");
+        }
+        return p;
+    }
+
+    /** "wasd (WASD Moar Swords)" or just "wasd". */
+    public String label(DatapackTimer.Pack p) {
+        if (p.source() == null) {
+            p.setSource(findSource(p));
+        }
+        return p.source() == null || p.source().isEmpty() ? p.name : p.name + " (" + p.source() + ")";
+    }
+
+    /**
+     * Which datapack a namespace's tick function comes from, e.g. "WASD Moar Swords V4.7.5 MC_1.21.11"
+     * for file/WASD Moar Swords V4.7.5 MC_1.21.11.zip. Best effort: "" when it can't be found.
+     */
+    private String findSource(DatapackTimer.Pack p) {
+        if (installed == null) {
+            return "";
+        }
+        try {
+            String id = null;
+            Object idObject = null;
+            for (int i = 0; i < installed.ids.length; i++) {
+                if (installed.packs[i] == p) {
+                    id = installed.ids[i];
+                    idObject = idObject(installed.original().get(i));
+                    break;
+                }
+            }
+            if (id == null || idObject == null) {
+                return "";
+            }
+            String ns = DatapackTimer.namespace(id);
+            String path = id.substring(id.indexOf(':') + 1);
+            Class<?> idClass = idObject.getClass();
+            Method make = idClass.getMethod("fromNamespaceAndPath", String.class, String.class);
+            make.setAccessible(true);
+            Object file = make.invoke(null, ns, "function/" + path + ".mcfunction");
+            Object craftServer = Bukkit.getServer();
+            Object server = craftServer.getClass().getMethod("getServer").invoke(craftServer);
+            Method rm = server.getClass().getMethod("getResourceManager");
+            rm.setAccessible(true);
+            Object resources = rm.invoke(server);
+            Method stack = null;
+            for (Method m : resources.getClass().getMethods()) {
+                if (m.getName().equals("getResourceStack") && m.getParameterCount() == 1
+                        && m.getParameterTypes()[0].isAssignableFrom(idClass)) {
+                    stack = m;
+                    break;
+                }
+            }
+            if (stack == null) {
+                return "";
+            }
+            stack.setAccessible(true);
+            List<?> found = (List<?>) stack.invoke(resources, file);
+            if (found == null || found.isEmpty()) {
+                return "";
+            }
+            Object resource = found.get(found.size() - 1);
+            Method source = resource.getClass().getMethod("sourcePackId");
+            source.setAccessible(true);
+            Object packId = source.invoke(resource);
+            String name = packId == null ? "" : packId.toString();
+            if (name.startsWith("file/")) {
+                name = name.substring(5);
+            }
+            if (name.toLowerCase(Locale.ROOT).endsWith(".zip")) {
+                name = name.substring(0, name.length() - 4);
+            }
+            return name;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    public static String ms(double ms) {
+        return String.format(Locale.ROOT, ms >= 10 ? "%.0f" : "%.1f", ms);
+    }
+}

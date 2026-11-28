@@ -6,6 +6,8 @@ import nl.jamie1408g.lumina.city.CityBorder;
 import nl.jamie1408g.lumina.city.CityManager;
 import nl.jamie1408g.lumina.card.ModelGateManager;
 import nl.jamie1408g.lumina.jobs.JobManager;
+import nl.jamie1408g.lumina.lag.DatapackGuard;
+import nl.jamie1408g.lumina.lag.DatapackTimer;
 import nl.jamie1408g.lumina.network.Place;
 import nl.jamie1408g.lumina.network.Station;
 import nl.jamie1408g.lumina.property.Property;
@@ -667,7 +669,7 @@ public final class LuminaCommand implements TabExecutor {
         }
     }
 
-    /** /lumina lag [scan | history | tp <n> | alerts on|off]: where on the server lag comes from. */
+    /** /lumina lag [scan | history | tp <n> | alerts on|off | datapacks ...]: where on the server lag comes from. */
     private void lag(CommandSender sender, String[] args) {
         if (!check(sender, "lumina.admin.lag")) {
             return;
@@ -688,6 +690,12 @@ public final class LuminaCommand implements TabExecutor {
                         "worst", lag.worstTick(60), "spikes", lag.spikes(60), "spike-ms", lag.spikeMs(),
                         "mspt", mspt < 0 ? "-" : String.format(Locale.ROOT, "%.1f", mspt),
                         "chunks", String.format("%,d", totals[0]), "entities", String.format("%,d", totals[1]));
+                double datapackMs = plugin.datapacks().totalMs();
+                if (datapackMs >= 0) {
+                    int slowed = plugin.datapacks().timer().slowedDown();
+                    plugin.msg().line(sender, "lag.dp-status", "ms", DatapackGuard.ms(datapackMs),
+                            "slowed", slowed > 0 ? plugin.msg().get("lag.dp-status-slowed", "count", slowed) : "");
+                }
                 plugin.msg().line(sender, "lag.top-header");
                 suspects(sender, lag.lastSuspects(), 5);
             }
@@ -746,7 +754,85 @@ public final class LuminaCommand implements TabExecutor {
                 lag.setAlerts(player, on);
                 plugin.msg().send(sender, on ? "lag.alerts-on" : "lag.alerts-off");
             }
+            case "datapacks", "datapack", "dp", "functions" -> datapacks(sender, args);
             default -> plugin.msg().send(sender, "lag.usage");
+        }
+    }
+
+    /** /lumina lag datapacks [reset | normal <namespace> | guard on|off]: what datapacks cost each tick. */
+    private void datapacks(CommandSender sender, String[] args) {
+        DatapackGuard dp = plugin.datapacks();
+        String action = args.length < 3 ? "show" : args[2].toLowerCase(Locale.ROOT);
+        switch (action) {
+            case "show", "list" -> {
+                if (!dp.timingEnabled()) {
+                    plugin.msg().send(sender, "lag.dp-off");
+                    return;
+                }
+                if (dp.unavailable() != null) {
+                    plugin.msg().send(sender, "lag.dp-unavailable", "reason", dp.unavailable());
+                    return;
+                }
+                double total = dp.totalMs();
+                if (total < 0) {
+                    plugin.msg().line(sender, "lag.dp-none");
+                    return;
+                }
+                double mspt = plugin.lag().mspt();
+                var settings = dp.settings();
+                plugin.msg().line(sender, "lag.dp-header", "ms", DatapackGuard.ms(total),
+                        "share", mspt > 0 ? plugin.msg().get("lag.dp-share", "percent", Math.round(100 * total / mspt),
+                                "mspt", DatapackGuard.ms(mspt)) : "",
+                        "guard", dp.guardOn()
+                                ? plugin.msg().get("lag.dp-guard-on", "above", DatapackGuard.ms(settings.slowDownAboveMs()),
+                                "max", settings.maxInterval())
+                                : plugin.msg().get("lag.dp-guard-off"));
+                int rank = 0;
+                for (DatapackTimer.Pack p : dp.ranked()) {
+                    if (rank >= 8) {
+                        break;
+                    }
+                    if (p.perTickMs() < 0.05 && p.interval() <= 1) {
+                        continue;
+                    }
+                    rank++;
+                    String every = p.interval() > 1 ? plugin.msg().get("lag.dp-every", "n", p.interval())
+                            : p.keepNormal() || settings.neverSlowDown().contains(p.name)
+                            ? plugin.msg().get("lag.dp-kept-tag") : "";
+                    plugin.msg().line(sender, "lag.dp-entry", "rank", rank, "name", p.name,
+                            "ms", DatapackGuard.ms(p.perTickMs()), "every", every,
+                            "pack", p.source() == null || p.source().isEmpty() ? ""
+                                    : plugin.msg().get("lag.dp-pack", "pack", p.source()),
+                            "top", p.topFunction() == null ? "" : plugin.msg().get("lag.dp-top", "function", p.topFunction()));
+                }
+                if (rank == 0) {
+                    plugin.msg().line(sender, "lag.dp-quiet");
+                }
+                plugin.msg().line(sender, "lag.dp-footer");
+            }
+            case "reset" -> {
+                dp.resetAll();
+                plugin.msg().send(sender, "lag.dp-reset");
+            }
+            case "normal", "keep" -> {
+                if (args.length < 4) {
+                    plugin.msg().send(sender, "lag.dp-usage");
+                    return;
+                }
+                DatapackTimer.Pack p = dp.keepNormal(args[3]);
+                if (p == null) {
+                    plugin.msg().send(sender, "lag.dp-unknown", "name", args[3]);
+                } else {
+                    plugin.msg().send(sender, "lag.dp-kept", "name", p.name);
+                }
+            }
+            case "guard" -> {
+                boolean on = args.length < 4 ? !dp.guardOn() : !args[3].equalsIgnoreCase("off");
+                dp.setGuard(on);
+                plugin.msg().send(sender, on ? "lag.dp-guard-now-on" : "lag.dp-guard-now-off",
+                        "above", DatapackGuard.ms(dp.settings().slowDownAboveMs()), "max", dp.settings().maxInterval());
+            }
+            default -> plugin.msg().send(sender, "lag.dp-usage");
         }
     }
 
@@ -875,7 +961,7 @@ public final class LuminaCommand implements TabExecutor {
                 case "setstation" -> plugin.network().network().completions(args[1]);
                 case "property" -> Cmd.filter(args[1], "create", "delete", "price", "evict");
                 case "gate", "gates" -> Cmd.filter(args[1], "place", "remove", "rebuild", "list");
-                case "lag", "tps", "lagfinder" -> Cmd.filter(args[1], "scan", "history", "tp", "alerts");
+                case "lag", "tps", "lagfinder" -> Cmd.filter(args[1], "scan", "history", "tp", "alerts", "datapacks");
                 case "city" -> Cmd.filter(args[1], "set", "show", "info");
                 case "pos", "positions" -> Cmd.filter(args[1], "done", "clear");
                 case "place", "places" -> Cmd.filter(args[1], "add", "here", "remove", "list");
@@ -885,6 +971,24 @@ public final class LuminaCommand implements TabExecutor {
                 case "trips", "job", "questreset" -> Cmd.filter(plugin.storage().knownNames(), args[1]);
                 default -> List.of();
             };
+        }
+        boolean lagSub = sub.equals("lag") || sub.equals("tps") || sub.equals("lagfinder");
+        boolean dpSub = args.length >= 3 && List.of("datapacks", "datapack", "dp", "functions")
+                .contains(args[1].toLowerCase(Locale.ROOT));
+        if (lagSub && args.length == 3 && dpSub) {
+            return Cmd.filter(args[2], "reset", "normal", "guard");
+        }
+        if (lagSub && args.length == 4 && dpSub) {
+            if (args[2].equalsIgnoreCase("guard")) {
+                return Cmd.filter(args[3], "on", "off");
+            }
+            if (args[2].equalsIgnoreCase("normal") || args[2].equalsIgnoreCase("keep")) {
+                List<String> names = new ArrayList<>();
+                for (DatapackTimer.Pack p : plugin.datapacks().timer().ranked()) {
+                    names.add(p.name);
+                }
+                return Cmd.filter(names, args[3]);
+            }
         }
         if (args.length == 3 && (sub.equals("place") || sub.equals("places"))) {
             if (args[1].equalsIgnoreCase("add")) {

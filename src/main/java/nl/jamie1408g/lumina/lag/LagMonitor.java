@@ -524,7 +524,11 @@ public final class LagMonitor implements Listener {
         }
         lastAlert = now;
         Suspect s = event.suspects().isEmpty() ? null : event.suspects().get(0);
-        String text = s == null
+        DatapackTimer.Pack topPack = datapacksMostOfTick();
+        String text = topPack != null
+                ? plugin.msg().get("lag.alert-datapacks", "tps", fmt(event.tps()), "worst", event.worstTickMs(),
+                "ms", DatapackGuard.ms(plugin.datapacks().totalMs()), "name", plugin.datapacks().label(topPack))
+                : s == null
                 ? plugin.msg().get("lag.alert-unknown", "tps", fmt(event.tps()), "worst", event.worstTickMs())
                 : plugin.msg().get("lag.alert", "tps", fmt(event.tps()), "worst", event.worstTickMs(),
                 "world", s.world, "x", s.blockX(), "z", s.blockZ(), "reasons", s.reasons(3));
@@ -537,9 +541,39 @@ public final class LagMonitor implements Listener {
         plugin.getLogger().warning(org.bukkit.ChatColor.stripColor(text));
     }
 
+    /**
+     * The datapack that costs the most, if datapack tick functions take at least 40% of the tick
+     * (then they, not a chunk, are the main cause); otherwise null.
+     */
+    private DatapackTimer.Pack datapacksMostOfTick() {
+        DatapackGuard dp = plugin.datapacks();
+        double total = dp == null ? -1 : dp.totalMs();
+        double mspt = mspt();
+        if (total < 0 || mspt <= 0 || total < 0.4 * mspt) {
+            return null;
+        }
+        List<DatapackTimer.Pack> ranked = dp.ranked();
+        return ranked.isEmpty() ? null : ranked.get(0);
+    }
+
     private void log(LagEvent event) {
         try (PrintWriter out = new PrintWriter(new FileWriter(logFile, true))) {
             out.println(event.time() + "  TPS " + fmt(event.tps()) + ", worst tick " + event.worstTickMs() + " ms");
+            DatapackGuard dp = plugin.datapacks();
+            if (dp != null && dp.totalMs() >= 0) {
+                StringBuilder top = new StringBuilder();
+                int n = 0;
+                for (DatapackTimer.Pack p : dp.ranked()) {
+                    if (n++ >= 3) {
+                        break;
+                    }
+                    top.append(n == 1 ? "" : ", ").append(dp.label(p)).append(' ')
+                            .append(DatapackGuard.ms(p.perTickMs())).append(" ms")
+                            .append(p.interval() > 1 ? " (every " + p.interval() + " ticks)" : "");
+                }
+                out.println("   datapack tick functions: " + DatapackGuard.ms(dp.totalMs()) + " ms per tick"
+                        + (top.length() == 0 ? "" : " (" + top + ")"));
+            }
             int i = 1;
             for (Suspect s : event.suspects()) {
                 out.println("   " + i++ + ") " + s.world + " x " + s.blockX() + " z " + s.blockZ()

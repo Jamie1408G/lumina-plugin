@@ -5,6 +5,7 @@ import nl.jamie1408g.lumina.card.FaregateListener;
 import nl.jamie1408g.lumina.card.LrtFareListener;
 import nl.jamie1408g.lumina.card.ModelGateManager;
 import nl.jamie1408g.lumina.card.PassManager;
+import nl.jamie1408g.lumina.lag.DatapackGuard;
 import nl.jamie1408g.lumina.lag.LagMonitor;
 import nl.jamie1408g.lumina.city.CityManager;
 import nl.jamie1408g.lumina.shop.ShopManager;
@@ -64,6 +65,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
     private PlannerMenu planner;
     private PassManager passes;
     private LagMonitor lag;
+    private DatapackGuard datapacks;
     private BukkitTask autosave;
 
     @Override
@@ -109,6 +111,8 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         cardCleanup.load();
         lag = new LagMonitor(this);
         lag.load();
+        datapacks = new DatapackGuard(this);
+        datapacks.load();
 
         Bukkit.getPluginManager().registerEvents(this, this);
         Bukkit.getPluginManager().registerEvents(gates, this);
@@ -156,6 +160,9 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         if (lag != null) {
             lag.stop();
         }
+        if (datapacks != null) {
+            datapacks.stop(); // the server gets its own list of tick functions back
+        }
         if (gates != null) {
             gates.closeAll();
         }
@@ -188,6 +195,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         planner.load();
         passes.load();
         lag.load();
+        datapacks.load();
         startAutosave();
     }
 
@@ -266,6 +274,10 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
 
     public PassManager passes() {
         return passes;
+    }
+
+    public DatapackGuard datapacks() {
+        return datapacks;
     }
 
     public LagMonitor lag() {

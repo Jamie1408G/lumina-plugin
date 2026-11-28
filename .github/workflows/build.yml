@@ -104,6 +104,25 @@ jobs:
           # An old messages.yml (no version): must be put aside for the new texts.
           printf 'prefix: "&8[old] "\n' > plugins/Lumina/messages.yml
 
+      - name: Test datapack (to test datapack timing and the guard)
+        working-directory: server
+        run: |
+          D=world/datapacks/luminatest
+          mkdir -p $D/data/luminatest/function $D/data/minecraft/tags/function
+          echo '{"pack":{"description":"Lumina CI test","min_format":[88,0],"max_format":[99,0]}}' > $D/pack.mcmeta
+          echo '{"values":["luminatest:tick","luminatest:second"]}' > $D/data/minecraft/tags/function/tick.json
+          echo '{"values":["luminatest:load"]}' > $D/data/minecraft/tags/function/load.json
+          echo 'scoreboard objectives add luminatest dummy' > $D/data/luminatest/function/load.mcfunction
+          for i in $(seq 1 3000); do echo 'scoreboard players add #t luminatest 1'; done > $D/data/luminatest/function/tick.mcfunction
+          for i in $(seq 1 500); do echo 'scoreboard players add #s luminatest 1'; done > $D/data/luminatest/function/second.mcfunction
+          # The normal config, but the guard acts on any datapack, so it can be seen working.
+          mkdir -p plugins/Lumina
+          unzip -p plugins/Lumina.jar config.yml \
+            | sed -e 's/slow-down-above-mspt: 45/slow-down-above-mspt: 0/' \
+                  -e 's/speed-up-below-mspt: 35/speed-up-below-mspt: -1/' \
+                  -e 's/    min-ms: 2.0/    min-ms: 0.01/' > plugins/Lumina/config.yml
+          grep -q 'slow-down-above-mspt: 0' plugins/Lumina/config.yml
+
       - name: Run server with Lumina
         working-directory: server
         run: |
@@ -117,8 +136,14 @@ jobs:
                      "route LM1 CT3" "route tanjong gateway vivora" "route LM1" "metro places" "metro station awards center" \
                      "route tanjong gateway awards center" "route the gateway skyline plaza" "lumina place list" "route stop" "lumicoins top" \
                      "lumina trips Tester" "lumicoins top" "travel" "lumina card" "route" "lumina planner" \
-                     "lumina lag" "lumina lag scan" "lumina lag history" \
+                     "lumina lag" "lumina lag scan" "lumina lag history" "lumina lag datapacks" \
                      "luminajob list" "luminajob who" "luminajob requests" "lumina gate list" "lulaws" "lulaws griefing" "lumina city" "lumina district list" "lumina shop" "lumina fares" "lumina walkthrough" "lumina version" "property list" "lquests" "lumina reload" "lumina help"; do
+            echo "$cmd" >&3
+            sleep 1
+          done
+          # The datapack guard waits a minute after starting, then acts every 5 seconds.
+          sleep 45
+          for cmd in "lumina lag datapacks" "lumina lag" "lumina lag datapacks normal luminatest" "lumina lag datapacks"; do
             echo "$cmd" >&3
             sleep 1
           done
@@ -150,6 +175,12 @@ jobs:
             exit 1
           fi
           grep -q 'Lumina is running' lumina.log || { echo "::error::Lumina did not start"; exit 1; }
+          # Datapack timing: hooked into the server, measured the test datapack, and the guard slowed it down.
+          grep -q 'Timing datapack tick functions: 2 in #minecraft:tick' lumina.log || { echo "::error::Datapack timing did not start (or did not see the 2 test tick functions)"; exit 1; }
+          grep -qE '1\. luminatest [0-9.]+ ms per tick' lumina.log || { echo "::error::/lumina lag datapacks did not list the test datapack"; exit 1; }
+          grep -qE 'Datapack luminatest.* now runs every 2 ticks' lumina.log || { echo "::error::The datapack guard did not slow the test datapack down"; exit 1; }
+          grep -qE 'luminatest [0-9.]+ ms per tick \(runs every [23] ticks\)' lumina.log || { echo "::error::/lumina lag datapacks did not show the slowed-down datapack"; exit 1; }
+          grep -q 'runs every tick again and won' lumina.log || { echo "::error::/lumina lag datapacks normal did not work"; exit 1; }
           # The old card's LC 12.50 must have moved to Tester's LumiCoins (LC 10.00 + 12.50).
           grep -q 'moved the value of 1 card' lumina.log || { echo "::error::Old Lumina Card was not moved to LumiCoins"; exit 1; }
           grep -q '22.50' lumina.log || { echo "::error::Tester should have LC 22.50 after the card was moved"; exit 1; }

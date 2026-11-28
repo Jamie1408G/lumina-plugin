@@ -45,7 +45,7 @@ Eén plugin voor Minecraft Lumina (Spigot/Paper/Purpur 1.21.x, getest tegen de 1
 | `/lquests` | Quests en voortgang |
 | `/property list \| info \| buy \| sell \| mine \| trust \| untrust` | Woningen |
 
-Admin: `/lumina reload | network | setstation | pos1 … pos20 | pos [done|clear] | city set|show | district … | property … | trips <speler> [reset] | lag … | job | questreset` en `/lumicoins give|take|set`. Alle admin-rechten zitten onder `lumina.admin` (standaard alleen voor ops).
+Admin: `/lumina reload | network | setstation | pos1 … pos20 | pos [done|clear] | city set|show | district … | property … | trips <speler> [reset] | lag … (ook `lag datapacks`) | job | questreset` en `/lumicoins give|take|set`. Alle admin-rechten zitten onder `lumina.admin` (standaard alleen voor ops).
 
 **Banen met permissie:** Lumina Authority vraagt standaard `lumina.job.authority`. Geef die permissie aan wie het mag worden, of maak `permission: ""` leeg in `config.yml`.
 
@@ -119,6 +119,19 @@ Zoekt op de **hele server** (alle werelden) waar lag vandaan komt. De plugin mee
 - Instellingen in `config.yml` onder `lag:` (grens, spike, venster, wachttijd tussen meldingen).
 
 De eerste minuut na het opstarten telt niet mee (dan is het altijd traag). De plugin kan niet per chunk meten hoeveel tijd iets kost, dus de score wijst de **waarschijnlijkste oorzaak** aan. Staat er bij een melding geen enkele chunk uit, dan ligt het waarschijnlijk aan een plugin, het opslaan van de wereld of de server zelf; profileer dan met [spark](https://spark.lucko.me/) (`/spark profiler`). Bewust niet geteld: block physics en hopper-verplaatsingen, omdat Paper die events overslaat als niemand luistert en meeluisteren zelf lag zou geven (hoppers worden daarom geteld in plaats van gevolgd).
+
+### Datapacks (`/lumina lag datapacks`)
+
+Datapacks zijn vaak de grootste lagbron: tick-functies die door alle entities zoeken (`@e`) of NBT vergelijken, draaien 20 keer per seconde, voor elke speler. Lumina meet daarom van **elke datapack** hoeveel tijd zijn functies in `#minecraft:tick` per tick kosten. De server voert alle functies nog steeds zelf uit, in dezelfde volgorde; Lumina kijkt alleen mee hoe lang elke functie duurt.
+
+- `/lumina lag datapacks` — per datapack (namespace) de ms per tick, uit welk zip-bestand hij komt, de duurste functie, en of hij afgeremd is. `/lumina lag` toont het totaal ook.
+- **Bewaker (standaard aan):** haalt de server de 45 ms per tick niet meer (onder ~20 TPS), dan laat Lumina de duurste datapack zijn tick-functies om de 2 ticks draaien in plaats van elke tick, en als dat niet genoeg is om de 3 (`max-interval`). Eén stap per 5 seconden; zodra de server het weer bijhoudt (onder 35 ms) gaat het stap voor stap terug naar elke tick. Staff krijgt een melding en het komt in `lag.log`. Een server op 10 TPS laat *alles* op halve snelheid lopen; zo wordt alleen de datapack die de lag veroorzaakt afgeremd, en niet trager dan hij bij die TPS al liep.
+- Er wordt **niets aangepast** aan datapack-bestanden, werelden of andere plugins. Stopt Lumina, dan krijgt de server zijn eigen lijst terug en draait alles weer elke tick.
+- `/lumina lag datapacks normal <naam>` — die datapack draait weer elke tick en wordt niet meer afgeremd tot de server herstart. Voor altijd: zet de naam in `lag.datapacks.never-slow-down`.
+- `/lumina lag datapacks reset` — alles weer elke tick; `/lumina lag datapacks guard off|on` — de bewaker uit of aan tot een herstart.
+- Instellingen in `config.yml` onder `lag.datapacks:`.
+
+Niet meegeteld (kan Lumina niet zien): functies die met `/schedule` gestart worden en advancements die elke tick iets testen. Die laat spark wel zien.
 
 ## Zelf bouwen
 

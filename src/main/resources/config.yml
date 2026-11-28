@@ -79,6 +79,25 @@ lag:
   window-seconds: 10
   # At most one chat alert per this many seconds (reports are still logged).
   alert-cooldown-seconds: 60
+  # Datapacks: Lumina times every datapack's tick functions (#minecraft:tick); see
+  # /lumina lag datapacks. With the guard on, while the server can't keep up it lets the datapack
+  # that costs the most run its tick functions every 2nd tick instead of every tick (then every
+  # 3rd, up to max-interval), one step every 5 seconds, and back step by step once the server keeps
+  # up again. Only how often a datapack's tick functions run changes: no datapack files, worlds or
+  # other plugins are touched, and when Lumina stops everything runs every tick again.
+  datapacks:
+    timing: true
+    guard: true
+    # Slow a datapack down while the server takes longer than this per tick (50 ms = 20 TPS).
+    slow-down-above-mspt: 45
+    # Let it run more often again when the server is below this.
+    speed-up-below-mspt: 35
+    # Only datapacks whose tick functions take at least this long per run get slowed down.
+    min-ms: 2.0
+    # Never slower than once per this many ticks (3 = about 7 times a second instead of 20).
+    max-interval: 3
+    # Datapack namespaces that must always run every tick, e.g. [svm, wasd] (see /lumina lag datapacks).
+    never-slow-down: []
 
 # ---------- Fares ----------
 # No tickets or cards: walking through the faregates and riding the LRT pays straight from the
