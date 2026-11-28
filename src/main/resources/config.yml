@@ -80,6 +80,9 @@ bikeshare:
   tow-after-minutes: 15
   parking-fine: 25.00
   park-radius: 4
+  # The most bikes a hub is filled with (new hubs, and /lumina bikehub stock); the other docks stay
+  # free to park in. Riders can still park a hub full.
+  bikes-per-hub: 6
   # Size of the invisible horse you sit on (0.3-1.0): lower means sitting lower on the bike.
   mount-scale: 0.65
   types:

@@ -183,6 +183,7 @@ public final class BikeShare implements Listener {
     private long towMillis = 15 * 60_000L;
     private double parkRadius = 4;
     private double mountScale = 0.65;
+    private int bikesPerHub = 6;
 
     public BikeShare(LuminaPlugin plugin) {
         this.plugin = plugin;
@@ -242,6 +243,7 @@ public final class BikeShare implements Listener {
         towMillis = Math.max(1, c.getLong("bikeshare.tow-after-minutes", 15)) * 60_000L;
         parkRadius = Math.max(1, c.getDouble("bikeshare.park-radius", 4));
         mountScale = Math.max(0.3, Math.min(1.0, c.getDouble("bikeshare.mount-scale", 0.65)));
+        bikesPerHub = Math.max(1, c.getInt("bikeshare.bikes-per-hub", 6));
         for (BikeType type : BikeType.values()) {
             String p = "bikeshare.types." + type.key() + ".";
             names.put(type, c.getString(p + "name", type.defaultName()));
@@ -1125,7 +1127,7 @@ public final class BikeShare implements Listener {
                     return;
                 }
                 int end = args.length;
-                int docks = 8;
+                int docks = 10;
                 if (args.length >= 4 && args[args.length - 1].matches("\\d{1,3}")) {
                     docks = Integer.parseInt(args[args.length - 1]);
                     end--;
@@ -1144,8 +1146,10 @@ public final class BikeShare implements Listener {
                 Location l = p.getLocation();
                 float yaw = (float) (((Math.round(l.getYaw() / 90.0) * 90) % 360 + 360) % 360);
                 Hub hub = new Hub(id, name, l.getWorld().getName(), l.getBlockX(), l.getBlockY(), l.getBlockZ(), yaw, docks);
-                // New hubs start nearly full (E-Steps and E-Bikes taking turns), with 2 free docks.
-                for (int i = 0; i < Math.max(0, docks - 2); i++) {
+                // New hubs start with bikes-per-hub bikes (E-Steps and E-Bikes taking turns), and
+                // always at least 2 free docks, so there's room to park.
+                int start = Math.min(bikesPerHub, Math.max(0, docks - 2));
+                for (int i = 0; i < start; i++) {
                     hub.slots[i] = i % 2 == 0 ? BikeType.ESTEP : BikeType.EBIKE;
                 }
                 hubs.put(id, hub);
@@ -1179,6 +1183,10 @@ public final class BikeShare implements Listener {
                 int bikes = Integer.parseInt(args[args.length - 1]);
                 if (steps + bikes > hub.slots.length) {
                     plugin.msg().send(sender, "bike.too-many", "hub", hub.name, "docks", hub.slots.length);
+                    return;
+                }
+                if (steps + bikes > bikesPerHub) {
+                    plugin.msg().send(sender, "bike.too-many-bikes", "max", bikesPerHub);
                     return;
                 }
                 for (int i = 0; i < hub.slots.length; i++) {

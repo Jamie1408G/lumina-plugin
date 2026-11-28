@@ -141,7 +141,7 @@ jobs:
                      "lumina lag" "lumina lag scan" "lumina lag history" \
                      "luminajob list" "luminajob who" "luminajob requests" "lumina gate list" "lulaws" "lulaws griefing" "lumina city" "lumina district list" "lumina shop" "lumina fares" "lumina walkthrough" "lumina version" "property list" "lquests" "lumina reload" "lumina help" \
                      "bike" "bike hubs" "lumina bikehub list" "lumina bikehub stock test-hub 1 2" "lumina bikehub stock nope 1 1" \
-                     "lumina bikehub stock test-hub 9 9" "lumina bikehub rebuild" "lumina bikehub list"; do
+                     "lumina bikehub stock test-hub 9 9" "lumina bikehub stock test-hub 4 0" "lumina bikehub rebuild" "lumina bikehub list"; do
             echo "$cmd" >&3
             sleep 1
           done
@@ -184,5 +184,6 @@ jobs:
           grep -q 'bikes that were out when the server stopped are back in a hub' lumina.log || { echo "::error::the E-Bike out after a crash did not go back to a hub"; exit 1; }
           grep -q 'Test Hub now has 1 E-Steps and 2 E-Bikes' lumina.log || { echo "::error::/lumina bikehub stock did not work"; exit 1; }
           grep -q 'only has 4 docks' lumina.log || { echo "::error::stock beyond the docks was not refused"; exit 1; }
+          grep -q 'Test Hub now has 4 E-Steps and 0 E-Bikes' lumina.log || { echo "::error::stock of 4 in a 4-dock hub should be allowed (6 is the most)"; exit 1; }
           cat plugins/Lumina/bikes.yml
           grep -A8 'test-hub:' plugins/Lumina/bikes.yml | grep -q 'estep' && ! grep -q '^out:' plugins/Lumina/bikes.yml || { echo "::error::bikes.yml was not saved right"; exit 1; }
