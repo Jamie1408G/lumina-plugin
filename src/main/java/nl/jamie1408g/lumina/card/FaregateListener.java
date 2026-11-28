@@ -239,6 +239,9 @@ public final class FaregateListener implements Listener {
         boolean inside = data.tappedIn() != null;
         if (mode == Mode.IN || (mode == Mode.BOTH && !inside)) {
             tapIn(player, data, station, gate);
+            if (station.key().equals(data.tappedIn())) {
+                plugin.guide().tappedIn(player, station); // guided to an entrance: now on to the platform
+            }
         } else {
             tapOut(player, data, station, gate);
             plugin.guide().tappedOut(player, station); // guided to an exit: now on to the place

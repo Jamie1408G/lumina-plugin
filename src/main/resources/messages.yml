@@ -286,6 +286,7 @@ route:
   start-at: "&7Board at &f{station}&7 for {place}."
   alight-for: "&a➜ Alight at &f{station}&a for &f{place}"
   exit: "&e➜ Take Exit {exit}&7 for {place}"
+  entrance: "&e➜ Enter {station} at Exit {exit}"
   destination-info: "&7ℹ {info}"
 
 # Guiding players along their trip, every step (/route, the Journey Planner menu).
@@ -294,6 +295,11 @@ guide:
   # Walking to the first platform
   start-walk: "&a➜ Go to &f{station}&a, {line}&a platform: &f{distance} m&7 to the {direction}. Follow the green trail and your compass."
   bar-to-station: "&a➜ {station} &7· {line} &7platform &f{distance} m &a{arrow}"
+  # From outside a station with exits: to an entrance first, then (after tapping in) the platform
+  start-entrance: "&e➜ Enter &f{station}&e at &fExit {exit}&7: &f{distance} m&7 to the {direction}. Follow the yellow trail, then tap in."
+  entrance-title: "&e&l{station}"
+  entrance-subtitle: "&7Enter at &eExit {exit}"
+  bar-entrance: "&e➜ {station} &7· enter at &eExit {exit} &f{distance} m &e{arrow}"
   go-to-station: "&e➜ Go to &f{station}&e and take the {line}&e."
   # On the platform, then riding
   platform-title: "{line}"

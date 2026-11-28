@@ -96,7 +96,7 @@ public final class RouteCommand implements TabExecutor {
             if (to.place() != null) {
                 plugin.msg().send(sender, "route.already-there", "place", to.place().name(), "station", route.to().name());
                 if (sender instanceof Player player) {
-                    plugin.guide().plan(player, route, to.place(), true);
+                    plugin.guide().plan(player, route, from.place(), to.place(), true);
                 }
             } else {
                 plugin.msg().send(sender, "route.same-station", "station", route.to().name());
@@ -104,7 +104,7 @@ public final class RouteCommand implements TabExecutor {
             return true;
         }
         show(sender, route, from, to);
-        if (sender instanceof Player player && plugin.guide().plan(player, route, to.place(), false)) {
+        if (sender instanceof Player player && plugin.guide().plan(player, route, from.place(), to.place(), false)) {
             plugin.msg().line(sender, "guide.hint");
         }
         return true;
@@ -122,6 +122,10 @@ public final class RouteCommand implements TabExecutor {
                 "fare", Money.format(fare));
         if (from.place() != null) {
             plugin.msg().line(sender, "route.start-at", "station", route.from().name(), "place", from.place().name());
+            var entrance = route.from().exitFor(from.place());
+            if (entrance != null) {
+                plugin.msg().line(sender, "route.entrance", "exit", entrance.name(), "station", route.from().name());
+            }
         }
         int step = 1;
         for (int i = 0; i < route.legs().size(); i++) {
