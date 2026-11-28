@@ -154,10 +154,12 @@ lrt:
 
 faregates:
   # The 3D gates open by themselves when someone walks up to them (steps onto the block in front of
-  # it, facing it; not while sneaking). false = players right-click the gate instead.
-  open-when-walking-up: true
+  # it, facing it; not while sneaking). That's the only way: clicking them does nothing.
   # How long the gate stays open (ticks, 20 ticks = 1 second).
   open-ticks: 50
+  # After going through a gate, a player can't use one again for this long. Others can go right
+  # behind them.
+  cooldown-seconds: 10
   # How far from the sign to look for a gate (fence gate, door or trapdoor).
   search-radius: 2
 

@@ -18,13 +18,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.block.Action;
-import org.bukkit.event.player.PlayerInteractEntityEvent;
-import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
-import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Transformation;
 import org.joml.AxisAngle4f;
@@ -43,12 +39,13 @@ import java.util.UUID;
 /**
  * Modern faregates: a 3D gate built from display entities (see {@link GateModel}), no resource
  * pack needed. While shut, two invisible barrier blocks fill the lane. The gate opens by itself when
- * someone walks up to it (steps onto the block in front of it, facing it); clicking it works too.
+ * someone walks up to it (steps onto the block in front of it, facing it); that's the only way,
+ * clicking does nothing.
  * The same tap-in/tap-out rules as the sign gates apply, paid from LumiCoins. Accepted: every light
  * turns green and the flaps retract. Refused: everything turns red.
  *
- * One-way gates (in or out) are only used from their entry end: only that end has a card reader, the
- * signs at the other end show red, and tapping from the other side is refused. Nobody gets through a
+ * One-way gates (in or out) are only used from their entry end: only that end has a card reader and
+ * a green check mark, the other end a red cross. Nobody gets through a
  * lane the wrong way: crossing it is undone unless the gate is open for that direction (so not while
  * it's shut, not against the person it opened for), and an ender pearl or chorus fruit across a lane
  * is cancelled. Spectators and players with lumina.gate.bypass are let through.
@@ -129,10 +126,10 @@ public final class ModelGateManager implements Listener {
                 plugin.getLogger().warning("Skipping a damaged faregate in gates.yml (" + key + ")");
             }
         }
-        walkUp = plugin.getConfig().getBoolean("faregates.open-when-walking-up", true);
+        walkUp = true; // the only way to use them (faregates.open-when-walking-up is no longer used)
         reindex();
         if (tidyTask == null) {
-            tidyTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tidyOneWayGates, 100L, 100L);
+            tidyTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tidy, 100L, 100L);
         }
     }
 
@@ -186,7 +183,15 @@ public final class ModelGateManager implements Listener {
         }
         float yaw = GateModel.snapYaw(l.getYaw());
         int[] f = GateModel.forward(yaw);
-        int x = l.getBlockX() + f[0], y = l.getBlockY(), z = l.getBlockZ() + f[1];
+        return placeAt(w, l.getBlockX() + f[0], l.getBlockY(), l.getBlockZ() + f[1], yaw, station, mode);
+    }
+
+    /**
+     * Places a gate in this block, walked through towards yaw (snapped to 0, 90, 180 or 270; a one-way
+     * gate is entered from the opposite side). Returns null, or a messages.yml key for what's wrong.
+     */
+    public String placeAt(World w, int x, int y, int z, float yaw, Station station, FaregateListener.Mode mode) {
+        yaw = GateModel.snapYaw(yaw);
         if (at(w.getName(), x, y, z) != null || at(w.getName(), x, y - 1, z) != null) {
             return "modelgate.already-there";
         }
@@ -210,13 +215,12 @@ public final class ModelGateManager implements Listener {
         boolean oneWay = mode != FaregateListener.Mode.BOTH;
         List<UUID> ids = new ArrayList<>();
         for (GateModel.Part part : GateModel.PARTS) {
-            if (oneWay && GateModel.twoWayOnly(part)) {
-                ids.add(NONE); // no reader at the end it isn't used from
+            if (oneWay ? GateModel.twoWayOnly(part) : GateModel.oneWayOnly(part)) {
+                ids.add(NONE); // one-way: no reader or check mark at the exit end; two-way: no cross
                 continue;
             }
-            String material = oneWay && GateModel.exitEndSign(part) ? GateModel.NO : part.material();
             BlockDisplay d = w.spawn(base, BlockDisplay.class, e -> {
-                e.setBlock(Material.valueOf(material).createBlockData());
+                e.setBlock(Material.valueOf(part.material()).createBlockData());
                 e.setTransformation(transform(part));
                 if (part.glow()) {
                     e.setBrightness(new Display.Brightness(15, 15));
@@ -225,70 +229,71 @@ public final class ModelGateManager implements Listener {
             });
             ids.add(d.getUniqueId());
         }
+        // No click boxes: gates only open by walking up to them.
         List<UUID> hits = new ArrayList<>();
-        for (int hi = 0; hi < GateModel.HITBOXES.size(); hi++) {
-            GateModel.Hitbox h = GateModel.HITBOXES.get(hi);
-            if (oneWay && hi == GateModel.EXIT_READER_HITBOX) {
-                continue;
-            }
-            double[] off = GateModel.toWorld(h.x(), h.z(), yaw);
-            Location at = new Location(w, x + 0.5 + off[0], y + h.y(), z + 0.5 + off[1]);
-            Interaction hit = w.spawn(at, Interaction.class, i -> {
-                i.setInteractionWidth(h.width());
-                i.setInteractionHeight(h.height());
-                i.setResponsive(true);
-                i.addScoreboardTag(TAG);
-            });
-            hits.add(hit.getUniqueId());
-        }
         return new Gate(w.getName(), x, y, z, yaw, stationKey, mode, ids, hits, GateModel.VERSION);
     }
 
     /**
-     * Gates placed before one-way gates lost their exit-end reader: takes it off (and turns the signs
-     * at that end red) once the gate's entities are loaded. Every few seconds; nothing else changes.
+     * Gates built with an older model (like the one with readers at both ends and click boxes) are
+     * rebuilt with the current one once their entities are loaded and they're shut. Every few
+     * seconds; the gate stays where it is, for the same station and direction.
      */
-    public void tidyOneWayGates() {
+    public void tidy() {
         boolean changed = false;
         for (int gi = 0; gi < gates.size(); gi++) {
             Gate g = gates.get(gi);
-            if (g.mode() == FaregateListener.Mode.BOTH || g.model() != GateModel.VERSION) {
+            if (g.model() == GateModel.VERSION || openUntil.containsKey(g.id())) {
                 continue;
             }
-            List<UUID> parts = new ArrayList<>(g.parts());
-            List<UUID> hits = new ArrayList<>(g.hitboxes());
-            boolean tidied = false;
-            for (int i = 0; i < GateModel.PARTS.size() && i < parts.size(); i++) {
-                if (GateModel.twoWayOnly(GateModel.PARTS.get(i)) && !NONE.equals(parts.get(i))) {
-                    Entity e = Bukkit.getEntity(parts.get(i));
-                    if (e != null) {
-                        e.remove();
-                        parts.set(i, NONE);
-                        tidied = true;
-                    }
-                }
+            World w = Bukkit.getWorld(g.world());
+            if (w == null || !loaded(g) || g.parts().stream().noneMatch(u -> !NONE.equals(u) && Bukkit.getEntity(u) != null)) {
+                continue;
             }
-            if (hits.size() > GateModel.EXIT_READER_HITBOX) {
-                Entity e = Bukkit.getEntity(hits.get(GateModel.EXIT_READER_HITBOX));
-                if (e != null) {
-                    e.remove();
-                    hits.remove(GateModel.EXIT_READER_HITBOX);
-                    tidied = true;
-                }
+            for (UUID u : g.parts()) {
+                kill(u);
             }
-            if (tidied) {
-                Gate fresh = new Gate(g.world(), g.x(), g.y(), g.z(), g.yaw(), g.stationKey(), g.mode(), parts, hits, g.model());
-                gates.set(gi, fresh);
-                if (!openUntil.containsKey(g.id()) && !redUntil.containsKey(g.id())) {
-                    lights(fresh, null);
-                }
-                changed = true;
+            for (UUID u : g.hitboxes()) {
+                kill(u);
             }
+            Gate fresh = build(w, g.x(), g.y(), g.z(), g.yaw(), g.stationKey(), g.mode());
+            barrier(w, fresh, true);
+            lights(fresh, null);
+            gates.set(gi, fresh);
+            changed = true;
         }
         if (changed) {
             reindex();
             save();
         }
+    }
+
+    /**
+     * Makes a gate one-way (in or out), entered from the side this spot is on (flipped if it faced
+     * the other way), and rebuilds it. Returns null, or a messages.yml key for what's wrong.
+     */
+    public String setMode(Gate g, FaregateListener.Mode mode, Location entrySide) {
+        World w = Bukkit.getWorld(g.world());
+        if (w == null) {
+            return "modelgate.no-world";
+        }
+        if (openUntil.containsKey(g.id())) {
+            return "modelgate.set-open";
+        }
+        float yaw = sideOf(g, entrySide) > 0 ? GateModel.snapYaw(g.yaw() + 180f) : g.yaw();
+        for (UUID u : g.parts()) {
+            kill(u);
+        }
+        for (UUID u : g.hitboxes()) {
+            kill(u);
+        }
+        Gate fresh = build(w, g.x(), g.y(), g.z(), yaw, g.stationKey(), mode);
+        barrier(w, fresh, true);
+        lights(fresh, null);
+        gates.set(gates.indexOf(g), fresh);
+        reindex();
+        save();
+        return null;
     }
 
     /** Removes a gate: its entities and barrier blocks. */
@@ -414,47 +419,7 @@ public final class ModelGateManager implements Listener {
         return world + ":" + x + ":" + y + ":" + z;
     }
 
-    private Gate byHitbox(UUID id) {
-        for (Gate g : gates) {
-            if (g.hitboxes().contains(id)) {
-                return g;
-            }
-        }
-        return null;
-    }
-
     // ------------------------------------------------------------ tapping
-
-    @EventHandler(priority = EventPriority.LOW)
-    public void onEntityClick(PlayerInteractEntityEvent event) {
-        if (event.getHand() != EquipmentSlot.HAND) {
-            return;
-        }
-        Gate g = byHitbox(event.getRightClicked().getUniqueId());
-        if (g == null) {
-            return;
-        }
-        event.setCancelled(true);
-        tap(event.getPlayer(), g);
-    }
-
-    /** Clicking the invisible barrier in the lane counts too. */
-    @EventHandler(priority = EventPriority.LOW)
-    public void onBlockClick(PlayerInteractEvent event) {
-        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getHand() != EquipmentSlot.HAND) {
-            return;
-        }
-        Block b = event.getClickedBlock();
-        if (b == null || b.getType() != Material.BARRIER) {
-            return;
-        }
-        Gate g = at(b.getWorld().getName(), b.getX(), b.getY(), b.getZ());
-        if (g == null) {
-            return;
-        }
-        event.setCancelled(true);
-        tap(event.getPlayer(), g);
-    }
 
     /**
      * Walking up to a gate: stepping onto the block in front of one of its ends while facing it opens
@@ -681,21 +646,19 @@ public final class ModelGateManager implements Listener {
     }
 
     /**
-     * Sets every light to a colour, or back to its own colour (null). The exit-end signs of a one-way
-     * gate always stay red: no entry from that end.
+     * Sets every light to a colour, or back to its own colour (null). The check marks and crosses
+     * aren't lights: they keep their colour.
      */
     private static void lights(Gate g, String material) {
         if (g.model() != GateModel.VERSION) {
             return;
         }
-        boolean oneWay = g.mode() != FaregateListener.Mode.BOTH;
         for (int i = 0; i < GateModel.PARTS.size() && i < g.parts().size(); i++) {
             GateModel.Part part = GateModel.PARTS.get(i);
             if (part.kind() != GateModel.Kind.LIGHT || NONE.equals(g.parts().get(i))) {
                 continue;
             }
-            String colour = oneWay && GateModel.exitEndSign(part) ? GateModel.NO
-                    : material == null ? part.material() : material;
+            String colour = material == null ? part.material() : material;
             if (Bukkit.getEntity(g.parts().get(i)) instanceof BlockDisplay d) {
                 d.setBlock(Material.valueOf(colour).createBlockData());
             }
@@ -798,7 +761,8 @@ public final class ModelGateManager implements Listener {
     }
 
     private static Transformation transform(GateModel.Part p) {
-        AxisAngle4f tilt = p.tiltDeg() == 0 ? new AxisAngle4f()
+        AxisAngle4f tilt = p.rollDeg() != 0 ? new AxisAngle4f((float) Math.toRadians(p.rollDeg()), 0f, 0f, 1f)
+                : p.tiltDeg() == 0 ? new AxisAngle4f()
                 : new AxisAngle4f((float) Math.toRadians(p.tiltDeg()), 1f, 0f, 0f);
         return new Transformation(new Vector3f(p.tx(), p.ty(), p.tz()), tilt, new Vector3f(p.sx(), p.sy(), p.sz()), new AxisAngle4f());
     }

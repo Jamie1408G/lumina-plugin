@@ -78,6 +78,9 @@ public final class FaregateListener implements Listener {
     private record Passage(String world, int x, int y, int z, int nx, int nz, int fromSide) {}
     private final Map<Location, Passage> passages = new HashMap<>();
     private final Map<java.util.UUID, Long> toldWrongWay = new HashMap<>();
+    /** Until when each player can't use a gate again (after going through one). */
+    private final Map<java.util.UUID, Long> cooldownUntil = new HashMap<>();
+    private long cooldownMillis = 10_000L;
 
     private int openTicks = 50;
     private int radius = 2;
@@ -95,6 +98,7 @@ public final class FaregateListener implements Listener {
     public void load() {
         FileConfiguration config = plugin.getConfig();
         openTicks = Math.max(10, config.getInt("faregates.open-ticks", 50));
+        cooldownMillis = Math.max(0, config.getLong("faregates.cooldown-seconds", 10)) * 1000L;
         radius = Math.max(1, Math.min(4, config.getInt("faregates.search-radius", 2)));
         incompleteFare = Money.fromDouble(config.getDouble("fares.incomplete-trip-fare", 6.00));
         abuseAfter = Math.max(1, config.getInt("fares.abuse.after-fines", 10));
@@ -251,7 +255,28 @@ public final class FaregateListener implements Listener {
      * In or out depends on the gate and on whether they're inside already. The gate opens or
      * refuses through the handle.
      */
-    public void useGate(Player player, Station station, Mode mode, GateHandle gate) {
+    public void useGate(Player player, Station station, Mode mode, GateHandle opened) {
+        long now = System.currentTimeMillis();
+        Long until = cooldownUntil.get(player.getUniqueId());
+        if (until != null && now < until) {
+            // Just went through a gate: wait a moment (others can go right behind them).
+            plugin.msg().actionBar(player, "gate.cooldown-bar", "seconds", (until - now + 999) / 1000);
+            return;
+        }
+        GateHandle gate = new GateHandle() {
+            @Override
+            public void open() {
+                if (cooldownMillis > 0) {
+                    cooldownUntil.put(player.getUniqueId(), System.currentTimeMillis() + cooldownMillis);
+                }
+                opened.open();
+            }
+
+            @Override
+            public void refuse() {
+                opened.refuse();
+            }
+        };
         PlayerData data = plugin.data(player);
         boolean inside = data.tappedIn() != null;
         if (mode == Mode.IN || (mode == Mode.BOTH && !inside)) {
@@ -545,6 +570,7 @@ public final class FaregateListener implements Listener {
     @EventHandler
     public void onQuitClearTold(PlayerQuitEvent event) {
         toldWrongWay.remove(event.getPlayer().getUniqueId());
+        cooldownUntil.remove(event.getPlayer().getUniqueId());
     }
 
     /** Closes every gate that is still open (used on shutdown). */

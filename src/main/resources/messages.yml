@@ -239,8 +239,9 @@ laws:
   match: "&f{offence} &8— &c{penalty} &8({kind})"
 
 modelgate:
-  usage: "Use &f/lumina gate place <station> [in|out|both]&7 while facing where the gate goes, or &f/lumina gate remove|rebuild|list"
+  usage: "Use &f/lumina gate place <station> <in|out>&7 standing where people walk in from, facing where the gate goes. Also &f/lumina gate set <in|out>&7 (the nearest gate, entered from your side), &fremove&7, &frebuild&7 and &flist"
   no-world: "&cYou're not in a world."
+  usage-console: "From the console: &f/lumina gate place <station> <in|out> <x> <y> <z> <yaw> [world]&7 (yaw: the direction people walk through: 0 south, 90 west, 180 north, 270 east)"
   already-there: "&cThere's already a faregate there."
   not-empty: "&cThe gate goes in the block in front of you, and that space (2 blocks high) has to be empty."
   placed: "&aModern faregate for &f{station}&a placed &8({mode})&a. Place more side by side for a row; it opens by itself when players walk up to it."
@@ -249,6 +250,11 @@ modelgate:
   rebuilt: "&aRebuilt {count} faregate(s).&7 {skipped} were too far away (not loaded); go near them and run this again."
   list-header: "&b&lModern faregates&7: {count}"
   list-entry: " &f{station} &8({mode}) &7at {x}, {y}, {z} in {world}"
+  list-entry-both: " &f{station} &c(two-way: set it to in or out) &7at {x}, {y}, {z} in {world}"
+  list-both-hint: "&e{count} gate(s) are still two-way (placed without in/out). Stand on the side people walk in from, next to the gate, and use &f/lumina gate set in&e or &f/lumina gate set out"
+  set-usage: "Use &f/lumina gate set in&7 or &f/lumina gate set out&7, standing on the side people walk in from, next to the gate."
+  set-done: "&aThis gate is now an &f{mode}&a gate, entered from your side: card reader and green check here, red cross on the other end."
+  set-open: "&cWait until the gate has closed."
 
 gate:
   out-of-service: "&cThis gate is out of service (unknown station)."
@@ -258,6 +264,7 @@ gate:
   no-tap-in: "&eYou never went in through a gate, so the incomplete-trip fare of &f{fare}&e was charged. LumiCoins: &f{balance}"
   wrong-way-bar: "&c✖ No entry this way"
   wrong-side-bar: "&c✖ This gate is one-way: use it from the other side"
+  cooldown-bar: "&e⏳ Wait &f{seconds} s&e before going through a gate again"
   busy-bar: "&e⏳ One moment: someone is coming through from the other side"
   abuse-warning: "&6You've been fined &f{count}&6 times for not going through the gates. After &f{max}&6, every next one costs &c{fine}&6."
   abuse-now: "&cThat was fine number {max} for not going through the gates. From now on, every next one costs &l{fine}&c."

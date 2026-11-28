@@ -164,11 +164,13 @@ jobs:
                      "lumina exit add LM2 B 50 40 50" "lumina exit link LM2 B CTL" "route LM1 CT3" \
                      "lumina entrance add LM1 B 10 64 10" "lumina entrance link LM1 B The Gateway" \
                      "route the gateway awards center" "metro station tanjong gateway" "lumina entrance list" \
-                     "lumina exit missing" "lumina entrance missing" "lumina trips Tester" "lumina trips Tester forgive"; do
+                     "lumina exit missing" "lumina entrance missing" "lumina trips Tester" "lumina trips Tester forgive" \
+                     "forceload add 0 0" "lumina gate place LM1 in 2 -60 2 0" "lumina gate place LM1 out 4 -60 2 180" \
+                     "lumina gate place LM1 both 6 -60 2 0" "execute if entity @e[tag=lumina_gate]" "lumina gate list"; do
             echo "$cmd" >&3
             sleep 1
           done
-          sleep 23
+          sleep 17
           for cmd in "lumina lag datapacks" "lumina lag" "lumina lag datapacks normal luminatest" "lumina lag datapacks"; do
             echo "$cmd" >&3
             sleep 1
@@ -211,9 +213,12 @@ jobs:
                       'Enter Tanjong Gateway at Entrance B' 'Entrances: Entrance B (The Gateway)' 'Entrance B (10, 64, 10)' \
                       'MRT stations without exits: 3' 'Places without an exit: 5' 'Awards Center at Bukit Simei' \
                       'MRT stations without entrances: 4' 'Still missing: 4 MRT stations without exits' \
-                      'Gate fines: 0 of 10' "Tester's gate fines are back to 0"; do
+                      'Gate fines: 0 of 10' "Tester's gate fines are back to 0" \
+                      'Modern faregate for Tanjong Gateway placed (in)' 'Modern faregate for Tanjong Gateway placed (out)' \
+                      'From the console: /lumina gate place <station> <in|out>' 'Test passed, count: 36' 'Modern faregates: 2'; do
             grep -qF "$want" lumina.log || { echo "::error::Station exits: missing '$want'"; exit 1; }
           done
+          ! grep -q 'still two-way' lumina.log || { echo "::error::A gate was placed two-way"; exit 1; }
           grep -q '^exits:' plugins/Lumina/network.yml && grep -q '^entrances:' plugins/Lumina/network.yml || { echo "::error::Exits/entrances were not saved to network.yml"; exit 1; }
           grep -q 'CTL' plugins/Lumina/network.yml || { echo "::error::Exit line link was not saved"; exit 1; }
           # Realtime trains: TrainCarts' methods were found and /lumina trains works.

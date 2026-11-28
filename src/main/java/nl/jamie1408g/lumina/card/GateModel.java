@@ -11,29 +11,33 @@ import java.util.List;
  *    each side, so a row of gates shares 0.3 m cabinets between lanes, like a real gate line
  *  - a 0.7 m lane with two central flaps (frosted panel, red leading edge) that retract into the
  *    cabinets when someone may pass
- *  - a card reader at each end of a two-way gate (only at the entry end of a one-way gate), on the
- *    cabinet to the walker's right, with a yellow target that turns green or red, and an angled fare
- *    screen beside it; a one-way gate's LED signs at the exit end always show red (no entry)
- *  - an LED lane bar along the top inner edge of each cabinet and LED direction signs on the end faces
- *  - every light on the gate (readers, screens, lane bars, signs) turns green when someone may pass
- *    and red when it's refused
+ *  - a card reader at each end you can enter from (both ends of a two-way gate, only the entry end of
+ *    a one-way gate), on the cabinet to the walker's right, with a yellow target that turns green or
+ *    red, and an angled fare screen beside it
+ *  - on the end face of that cabinet, a glowing green check mark where you can enter, and a red
+ *    cross at the exit end of a one-way gate (no entry); these always stay that colour
+ *  - an LED lane bar along the top inner edge of each cabinet
+ *  - every light on the gate (readers, screens, lane bars) turns green when someone may pass and
+ *    red when it's refused
  *
  * Coordinates are the gate's own: the middle of the lane's floor is (0, 0, 0), x runs across the lane,
  * y up, +z is one walking direction. Parts are boxes: corner offset, size, then an optional tilt
- * (degrees, around the x axis through the corner).
+ * (degrees, around the x axis through the corner) or roll (degrees, around the z axis through it).
  */
 public final class GateModel {
 
-    /** Bump when the model changes; /lumina gate rebuild updates old gates. */
-    public static final int VERSION = 2;
+    /** Bump when the model changes; old gates are rebuilt by themselves once loaded (or /lumina gate rebuild). */
+    public static final int VERSION = 3;
 
     public enum Kind { STATIC, LIGHT, FLAP, EDGE }
 
     public record Part(String name, Kind kind, String material, float tx, float ty, float tz,
-                       float sx, float sy, float sz, float tiltDeg, boolean glow) {}
-
-    /** A tap hitbox: centre of its base (gate coordinates) and size. */
-    public record Hitbox(float x, float y, float z, float width, float height) {}
+                       float sx, float sy, float sz, float tiltDeg, boolean glow, float rollDeg) {
+        public Part(String name, Kind kind, String material, float tx, float ty, float tz,
+                    float sx, float sy, float sz, float tiltDeg, boolean glow) {
+            this(name, kind, material, tx, ty, tz, sx, sy, sz, tiltDeg, glow, 0f);
+        }
+    }
 
     public static final String OK = "LIME_CONCRETE";
     public static final String NO = "RED_CONCRETE";
@@ -48,10 +52,8 @@ public final class GateModel {
     static final float GONE = 0.001f;
 
     public static final List<Part> PARTS;
-    public static final List<Hitbox> HITBOXES = List.of(
-            new Hitbox(0f, 0f, 0f, 1.0f, 1.1f),                // the whole lane
-            new Hitbox(-0.425f, 0.88f, -0.55f, 0.32f, 0.22f),  // entry-end reader
-            new Hitbox(0.425f, 0.88f, 0.55f, 0.32f, 0.22f));   // exit-end reader
+    static final float ICON_Y = 0.665f;          // middle of the check mark / cross on the end face
+    static final float ICON_BAR = 0.016f;        // stroke thickness
 
     static {
         List<Part> p = new ArrayList<>();
@@ -63,10 +65,12 @@ public final class GateModel {
             p.add(new Part(s + " top", Kind.STATIC, "GRAY_CONCRETE", outer, BODY_H, -HALF_LEN, 0.15f, TOP_H, 2 * HALF_LEN, 0, false));
             float barX = side < 0 ? -INNER : INNER - 0.004f;
             p.add(new Part(s + " lane bar", Kind.LIGHT, "LIGHT_BLUE_CONCRETE", barX, 0.84f, -HALF_LEN + 0.02f, 0.004f, 0.035f, 2 * HALF_LEN - 0.04f, 0, true));
-            float signX = side < 0 ? -0.47f : INNER + 0.03f;
-            p.add(new Part(s + " sign (entry end)", Kind.LIGHT, "LIME_CONCRETE", signX, 0.62f, -HALF_LEN - 0.004f, 0.09f, 0.09f, 0.004f, 0, true));
-            p.add(new Part(s + " sign (exit end)", Kind.LIGHT, "LIME_CONCRETE", signX, 0.62f, HALF_LEN, 0.09f, 0.09f, 0.004f, 0, true));
         }
+        // Direction icons on the end face of the cabinet to the walker's right (with the reader):
+        // entry end (-z) on the left cabinet, exit end (+z) on the right cabinet.
+        p.addAll(check("check (entry end)", -1));
+        p.addAll(check("check (exit end)", 1));
+        p.addAll(cross("cross (exit end)", 1));
         // Readers: entry end on the left cabinet (walker's right going +z), exit end on the right cabinet.
         p.add(new Part("entry reader", Kind.STATIC, "BLACK_CONCRETE", -0.49f, top, -0.66f, 0.13f, 0.012f, 0.18f, 0, false));
         p.add(new Part("entry reader light", Kind.LIGHT, "YELLOW_CONCRETE", -0.47f, top + 0.012f, -0.64f, 0.09f, 0.006f, 0.14f, 0, true));
@@ -86,19 +90,55 @@ public final class GateModel {
         PARTS = Collections.unmodifiableList(p);
     }
 
-    /** Index in HITBOXES of the exit-end reader (only two-way gates have it). */
-    public static final int EXIT_READER_HITBOX = 2;
-
     private GateModel() {}
 
-    /** The reader and fare screen at the exit end: only on two-way gates (one-way gates are used from the entry end). */
+    /**
+     * Parts only a two-way gate has: the reader, fare screen and check mark at the exit end (a one-way
+     * gate is only used from its entry end).
+     */
     public static boolean twoWayOnly(Part p) {
-        return p.name().startsWith("exit reader") || p.name().startsWith("exit screen");
+        return p.name().startsWith("exit reader") || p.name().startsWith("exit screen")
+                || p.name().startsWith("check (exit end)");
     }
 
-    /** The LED signs at the exit end: on a one-way gate they always show red. */
-    public static boolean exitEndSign(Part p) {
-        return p.name().endsWith("(exit end)");
+    /** Parts only a one-way gate has: the red cross at its exit end. */
+    public static boolean oneWayOnly(Part p) {
+        return p.name().startsWith("cross (exit end)");
+    }
+
+    /**
+     * A check mark (two strokes) on an end face: end -1 = the entry end (-z), +1 = the exit end (+z),
+     * on the cabinet to the right of someone walking in there.
+     */
+    private static List<Part> check(String name, int end) {
+        return List.of(
+                iconBar(name + " short", "LIME_CONCRETE", end, -0.0235f, -0.0125f, 0.034f + ICON_BAR / 2, -47.4f),
+                iconBar(name + " long", "LIME_CONCRETE", end, 0.013f, 0.0025f, 0.074f + ICON_BAR / 2, 47.7f));
+    }
+
+    /** A cross (two strokes) on an end face. */
+    private static List<Part> cross(String name, int end) {
+        return List.of(
+                iconBar(name + " a", "RED_CONCRETE", end, 0f, 0f, 0.085f, 45f),
+                iconBar(name + " b", "RED_CONCRETE", end, 0f, 0f, 0.085f, -45f));
+    }
+
+    /**
+     * One glowing stroke of an icon, drawn as seen by someone facing that end face: (u, v) is its
+     * middle (u to their right, v up, from the icon's middle), angle counter-clockwise from their
+     * right. Seen from the -z end, their right is -x, so the stroke is mirrored into gate coordinates.
+     */
+    static Part iconBar(String name, String material, int end, float u, float v, float length, float angleDeg) {
+        float uSign = end > 0 ? 1f : -1f;
+        float iconX = end > 0 ? 0.425f : -0.425f;    // middle of the half-cabinet's end face
+        float worldAngle = end > 0 ? angleDeg : 180f - angleDeg;
+        double a = Math.toRadians(worldAngle);
+        float cx = iconX + uSign * u, cy = ICON_Y + v;
+        // Corner so that the rotated box is centred on (cx, cy).
+        float rx = (float) (length / 2 * Math.cos(a) - ICON_BAR / 2 * Math.sin(a));
+        float ry = (float) (length / 2 * Math.sin(a) + ICON_BAR / 2 * Math.cos(a));
+        float tz = end > 0 ? HALF_LEN : -HALF_LEN - 0.004f;
+        return new Part(name, Kind.STATIC, material, cx - rx, cy - ry, tz, length, ICON_BAR, 0.004f, 0, true, worldAngle);
     }
 
     /** Screen housing (black) or its glowing glass, tilted around the x axis at the given corner. */

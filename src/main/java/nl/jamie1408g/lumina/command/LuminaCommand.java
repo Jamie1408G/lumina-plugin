@@ -1189,28 +1189,89 @@ public final class LuminaCommand implements TabExecutor {
         switch (action) {
             case "list" -> {
                 plugin.msg().line(sender, "modelgate.list-header", "count", gates.all().size());
+                int twoWay = 0;
                 for (ModelGateManager.Gate g : gates.all()) {
                     Station st = plugin.network().network().byKey(g.stationKey());
-                    plugin.msg().line(sender, "modelgate.list-entry", "station", st == null ? g.stationKey() : st.name(),
+                    boolean both = g.mode() == FaregateListener.Mode.BOTH;
+                    if (both) {
+                        twoWay++;
+                    }
+                    plugin.msg().line(sender, both ? "modelgate.list-entry-both" : "modelgate.list-entry",
+                            "station", st == null ? g.stationKey() : st.name(),
                             "mode", g.mode().name().toLowerCase(Locale.ROOT), "x", g.x(), "y", g.y(), "z", g.z(), "world", g.world());
                 }
+                if (twoWay > 0) {
+                    plugin.msg().line(sender, "modelgate.list-both-hint", "count", twoWay);
+                }
+            }
+            case "set" -> {
+                // /lumina gate set in|out: the nearest gate becomes one-way, entered from where you stand.
+                if (!(sender instanceof Player player)) {
+                    playersOnly(sender);
+                    return;
+                }
+                String m = args.length < 3 ? "" : args[2].toLowerCase(Locale.ROOT);
+                if (!m.equals("in") && !m.equals("out")) {
+                    plugin.msg().send(sender, "modelgate.set-usage");
+                    return;
+                }
+                ModelGateManager.Gate g = gates.near(player.getLocation(), 3);
+                if (g == null) {
+                    plugin.msg().send(sender, "modelgate.none-near");
+                    return;
+                }
+                String problem = gates.setMode(g, FaregateListener.Mode.valueOf(m.toUpperCase(Locale.ROOT)), player.getLocation());
+                plugin.msg().send(sender, problem != null ? problem : "modelgate.set-done", "mode", m);
             }
             case "place" -> {
                 if (!(sender instanceof Player player)) {
-                    playersOnly(sender);
+                    // From the console: /lumina gate place <station> <in|out|both> <x> <y> <z> <yaw> [world]
+                    if (args.length < 8) {
+                        plugin.msg().send(sender, "modelgate.usage-console");
+                        return;
+                    }
+                    Station station = plugin.network().network().findStation(args[2]);
+                    FaregateListener.Mode mode;
+                    int x;
+                    int y;
+                    int z;
+                    float yaw;
+                    try {
+                        mode = FaregateListener.Mode.valueOf(args[3].toUpperCase(Locale.ROOT));
+                        if (mode == FaregateListener.Mode.BOTH) {
+                            throw new IllegalArgumentException("gates are in or out");
+                        }
+                        x = Integer.parseInt(args[4]);
+                        y = Integer.parseInt(args[5]);
+                        z = Integer.parseInt(args[6]);
+                        yaw = Float.parseFloat(args[7]);
+                    } catch (IllegalArgumentException e) {
+                        plugin.msg().send(sender, "modelgate.usage-console");
+                        return;
+                    }
+                    World world = args.length >= 9 ? Bukkit.getWorld(args[8]) : Bukkit.getWorlds().get(0);
+                    if (station == null || world == null) {
+                        plugin.msg().send(sender, station == null ? "route.unknown-station" : "modelgate.no-world",
+                                "station", args[2]);
+                        return;
+                    }
+                    String problem = gates.placeAt(world, x, y, z, yaw, station, mode);
+                    plugin.msg().send(sender, problem != null ? problem : "modelgate.placed",
+                            "station", station.name(), "mode", mode.name().toLowerCase(Locale.ROOT));
                     return;
                 }
                 if (args.length < 3) {
                     plugin.msg().send(sender, "modelgate.usage");
                     return;
                 }
-                FaregateListener.Mode mode = FaregateListener.Mode.BOTH;
-                int end = args.length;
+                // Every gate is one-way: in or out (no two-way gates).
                 String last = args[args.length - 1].toLowerCase(Locale.ROOT);
-                if (args.length >= 4 && (last.equals("in") || last.equals("out") || last.equals("both"))) {
-                    mode = FaregateListener.Mode.valueOf(last.toUpperCase(Locale.ROOT));
-                    end = args.length - 1;
+                if (args.length < 4 || (!last.equals("in") && !last.equals("out"))) {
+                    plugin.msg().send(sender, "modelgate.usage");
+                    return;
                 }
+                FaregateListener.Mode mode = FaregateListener.Mode.valueOf(last.toUpperCase(Locale.ROOT));
+                int end = args.length - 1;
                 Station station = plugin.network().network().findStation(Cmd.join(args, 2, end));
                 if (station == null) {
                     plugin.msg().send(sender, "route.unknown-station", "station", Cmd.join(args, 2, end));
@@ -1275,7 +1336,7 @@ public final class LuminaCommand implements TabExecutor {
             return switch (sub) {
                 case "setstation" -> plugin.network().network().completions(args[1]);
                 case "property" -> Cmd.filter(args[1], "create", "delete", "price", "evict");
-                case "gate", "gates" -> Cmd.filter(args[1], "place", "remove", "rebuild", "list");
+                case "gate", "gates" -> Cmd.filter(args[1], "place", "set", "remove", "rebuild", "list");
                 case "lag", "tps", "lagfinder" -> Cmd.filter(args[1], "scan", "history", "tp", "alerts", "datapacks");
                 case "city" -> Cmd.filter(args[1], "set", "show", "info");
                 case "pos", "positions" -> Cmd.filter(args[1], "done", "clear");
@@ -1374,9 +1435,12 @@ public final class LuminaCommand implements TabExecutor {
         if (args.length >= 3 && (sub.equals("gate") || sub.equals("gates")) && args[1].equalsIgnoreCase("place")) {
             List<String> options = new ArrayList<>(plugin.network().network().completions(args[args.length - 1]));
             if (args.length >= 4) {
-                options.addAll(Cmd.filter(args[args.length - 1], "in", "out", "both"));
+                options.addAll(Cmd.filter(args[args.length - 1], "in", "out"));
             }
             return options;
+        }
+        if (args.length == 3 && (sub.equals("gate") || sub.equals("gates")) && args[1].equalsIgnoreCase("set")) {
+            return Cmd.filter(args[2], "in", "out");
         }
         if (args.length == 3 && (sub.equals("district") || sub.equals("districts")) && args[1].equalsIgnoreCase("remove")) {
             List<String> names = new ArrayList<>();
