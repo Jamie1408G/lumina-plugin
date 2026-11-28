@@ -70,15 +70,13 @@ pass:
 # Measures the TPS and counts per chunk, in every world, what's going on (redstone, pistons,
 # flowing water/lava, mob spawns, dropped items, explosions, new chunks, mobs, items, minecarts,
 # hoppers). When the TPS drops below alert-below-tps or one tick takes spike-ms or longer, the
-# busiest places are reported to staff (lumina.admin.lag) and written to lag.log. /lumina lag
+# busiest places are written to lag.log (no chat messages; see /lumina lag history). /lumina lag
 lag:
   enabled: true
   alert-below-tps: 18.0
   spike-ms: 250
   # Counting window; the busiest chunks are worked out at the end of each.
   window-seconds: 10
-  # At most one chat alert per this many seconds (reports are still logged).
-  alert-cooldown-seconds: 60
   # Datapacks: Lumina times every datapack's tick functions (#minecraft:tick); see
   # /lumina lag datapacks. Timing only watches: every datapack still runs every tick.
   # The guard is OFF: it would slow datapacks down (powers included), so only turn it on if you

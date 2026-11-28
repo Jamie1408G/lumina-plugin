@@ -111,12 +111,12 @@ Een abonnement van **LC 100 per 30 dagen** voor onbeperkt reizen met MRT en LRT:
 
 Zoekt op de **hele server** (alle werelden) waar lag vandaan komt. De plugin meet zelf elke tick (en leest op Paper ook de MSPT) en telt per chunk wat er gebeurt: redstone, zuigers, stromend water en lava, mobs die spawnen, gedropte items, explosies, nieuw gegenereerde chunks, en elke 10 seconden de mobs, items op de grond, minecarts/boten en andere entities. Daaruit krijgt elke chunk een score.
 
-- **Melding:** zakt de TPS onder de 18, of duurt één tick 250 ms of langer, dan krijgt staff (`lumina.admin.lag`, standaard op) een melding in de chat met de drukste plek, bijvoorbeeld *TPS 14.3, worst tick 812 ms. Busiest: world 1240, -552 (redstone 4,210, hoppers 180)*. Daarbij worden ook de hoppers en andere block entities in die chunks geteld. Elke melding komt met de top 5 in `plugins/Lumina/lag.log`, ook wie er in de buurt was.
+- **Lagrapport (geen chatmelding):** zakt de TPS onder de 18, of duurt één tick 250 ms of langer, dan komen de 5 drukste plekken in `plugins/Lumina/lag.log` (met hoppers, block entities, wie er in de buurt was en wat datapacks kosten). Er komt geen melding in de chat; bekijk ze met `/lumina lag history`.
 - `/lumina lag` — TPS nu / 10 s / 1 min, MSPT, de langste tick, geladen chunks en entities, en de 5 drukste plekken van het laatste venster. **Klik op een regel om erheen te teleporteren.**
 - `/lumina lag scan` — volledige scan van elke geladen chunk (entities, hoppers, block entities en de activiteit tot nu toe), top 10.
 - `/lumina lag history` — de laatste meldingen; `/lumina lag tp <n>` teleporteert naar plek n.
-- `/lumina lag alerts off|on` — meldingen voor jezelf uit of aan.
-- Instellingen in `config.yml` onder `lag:` (grens, spike, venster, wachttijd tussen meldingen).
+- `/lumina lag alerts off|on` — meldingen van de datapack-bewaker (als die aan staat) voor jezelf uit of aan.
+- Instellingen in `config.yml` onder `lag:` (grens, spike, venster).
 
 De eerste minuut na het opstarten telt niet mee (dan is het altijd traag). De plugin kan niet per chunk meten hoeveel tijd iets kost, dus de score wijst de **waarschijnlijkste oorzaak** aan. Staat er bij een melding geen enkele chunk uit, dan ligt het waarschijnlijk aan een plugin, het opslaan van de wereld of de server zelf; profileer dan met [spark](https://spark.lucko.me/) (`/spark profiler`). Bewust niet geteld: block physics en hopper-verplaatsingen, omdat Paper die events overslaat als niemand luistert en meeluisteren zelf lag zou geven (hoppers worden daarom geteld in plaats van gevolgd).
 

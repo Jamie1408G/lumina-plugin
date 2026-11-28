@@ -176,10 +176,7 @@ lag:
   tp-unknown: "&cNo such place. Use &f/lumina lag&c, &fscan&c or &fhistory&c first, then &f/lumina lag tp <number>"
   alerts-on: "&aLag alerts on."
   alerts-off: "&7Lag alerts off (until the server restarts)."
-  alert: "&c[Lag] &7TPS &c{tps}&7, worst tick &c{worst} ms&7. Busiest: &f{world} {x}, {z}&7 ({reasons}). &f/lumina lag tp 1&7 to go there, &f/lumina lag history&7 for more."
-  alert-unknown: "&c[Lag] &7TPS &c{tps}&7, worst tick &c{worst} ms&7, but no chunk stands out (could be a plugin, world saving or the machine). Profile with spark: &f/spark profiler"
   disabled: "&cThe lag finder is off (lag.enabled in config.yml)."
-  alert-datapacks: "&c[Lag] &7TPS &c{tps}&7, worst tick &c{worst} ms&7. Datapacks take &f{ms} ms&7 of every tick, most: &f{name}&7. &f/lumina lag datapacks"
   usage: "Use &f/lumina lag&7 (status), &fscan&7 (full scan now), &fhistory&7, &ftp <n>&7, &falerts on|off&7 or &fdatapacks"
   # /lumina lag datapacks: what each datapack's tick functions cost
   dp-status: " &7Datapacks: &f{ms} ms&7 per tick{slowed} &8(&f/lumina lag datapacks&8)"

@@ -49,8 +49,8 @@ import java.util.Map;
  * being generated, and every so many seconds the mobs, items, minecarts and other entities in it.
  * Each window (10 s by default) the chunks get a score from that; when the TPS drops below the
  * alert level or a single tick takes too long, the busiest chunks are written down as a lag report
- * (with their hoppers and other block entities counted too), staff are told, and it goes into
- * lag.log.
+ * (with their hoppers and other block entities counted too) and it goes into lag.log. There is
+ * no chat alert; staff look it up with /lumina lag history.
  *
  * The plugin API can't time each chunk, so the score points at the most likely cause rather than
  * measuring it. To profile exactly what the server spends its time on, use spark (/spark profiler).
@@ -152,14 +152,12 @@ public final class LagMonitor implements Listener {
     private final Deque<LagEvent> history = new ArrayDeque<>();
     private final Map<java.util.UUID, List<Suspect>> shown = new HashMap<>();
     private final java.util.Set<java.util.UUID> alertsOff = new java.util.HashSet<>();
-    private long lastAlert;
     private long startedAt;
 
     private boolean enabled = true;
     private double alertTps = 18.0;
     private long spikeMs = 250;
     private int windowSeconds = 10;
-    private long alertCooldownMillis = 60_000;
     private BukkitTask tickTask;
     private BukkitTask windowTask;
 
@@ -181,7 +179,6 @@ public final class LagMonitor implements Listener {
         alertTps = c.getDouble("lag.alert-below-tps", 18.0);
         spikeMs = Math.max(60, c.getLong("lag.spike-ms", 250));
         windowSeconds = Math.max(5, c.getInt("lag.window-seconds", 10));
-        alertCooldownMillis = Math.max(10, c.getLong("lag.alert-cooldown-seconds", 60)) * 1000L;
         if (tickTask != null) {
             tickTask.cancel();
             windowTask.cancel();
@@ -353,8 +350,7 @@ public final class LagMonitor implements Listener {
             while (history.size() > HISTORY) {
                 history.removeLast();
             }
-            log(event);
-            alert(event);
+            log(event); // no chat alert: reports are in lag.log and /lumina lag history
         }
     }
 
@@ -513,47 +509,6 @@ public final class LagMonitor implements Listener {
         } else {
             alertsOff.add(player.getUniqueId());
         }
-    }
-
-    // ------------------------------------------------------------ telling staff
-
-    private void alert(LagEvent event) {
-        long now = System.currentTimeMillis();
-        if (now - lastAlert < alertCooldownMillis) {
-            return;
-        }
-        lastAlert = now;
-        Suspect s = event.suspects().isEmpty() ? null : event.suspects().get(0);
-        DatapackTimer.Pack topPack = datapacksMostOfTick();
-        String text = topPack != null
-                ? plugin.msg().get("lag.alert-datapacks", "tps", fmt(event.tps()), "worst", event.worstTickMs(),
-                "ms", DatapackGuard.ms(plugin.datapacks().totalMs()), "name", plugin.datapacks().label(topPack))
-                : s == null
-                ? plugin.msg().get("lag.alert-unknown", "tps", fmt(event.tps()), "worst", event.worstTickMs())
-                : plugin.msg().get("lag.alert", "tps", fmt(event.tps()), "worst", event.worstTickMs(),
-                "world", s.world, "x", s.blockX(), "z", s.blockZ(), "reasons", s.reasons(3));
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            if (p.hasPermission("lumina.admin.lag") && alertsOn(p)) {
-                p.sendMessage(text);
-                remember(p, event.suspects());
-            }
-        }
-        plugin.getLogger().warning(org.bukkit.ChatColor.stripColor(text));
-    }
-
-    /**
-     * The datapack that costs the most, if datapack tick functions take at least 40% of the tick
-     * (then they, not a chunk, are the main cause); otherwise null.
-     */
-    private DatapackTimer.Pack datapacksMostOfTick() {
-        DatapackGuard dp = plugin.datapacks();
-        double total = dp == null ? -1 : dp.totalMs();
-        double mspt = mspt();
-        if (total < 0 || mspt <= 0 || total < 0.4 * mspt) {
-            return null;
-        }
-        List<DatapackTimer.Pack> ranked = dp.ranked();
-        return ranked.isEmpty() ? null : ranked.get(0);
     }
 
     private void log(LagEvent event) {
