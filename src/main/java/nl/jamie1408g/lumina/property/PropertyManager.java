@@ -48,7 +48,7 @@ public final class PropertyManager implements Listener {
     private final File file;
     private final Map<String, Property> properties = new LinkedHashMap<>();
     private final Map<UUID, Location[]> selections = new HashMap<>();
-    /** /lumina pos1 to pos6, kept over restarts. */
+    /** /lumina pos1 to pos20, kept over restarts. */
     private final File positionsFile;
     private int maxPerPlayer = 2;
     private int sellBackPercent = 75;
@@ -167,8 +167,8 @@ public final class PropertyManager implements Listener {
 
     // ------------------------------------------------------------ admin
 
-    /** Number of positions: pos1 and pos2 for properties and districts, pos1 to pos6 for the city border. */
-    public static final int POSITIONS = 6;
+    /** Number of positions: pos1 and pos2 for properties and districts, pos1 to pos20 for the city border. */
+    public static final int POSITIONS = 20;
 
     public void setPos(Player player, int index) {
         Location[] selection = selections.computeIfAbsent(player.getUniqueId(), k -> new Location[POSITIONS]);
@@ -240,7 +240,7 @@ public final class PropertyManager implements Listener {
         }
     }
 
-    /** The positions set with /lumina pos1 to pos6 (any may be null), or null. Kept over restarts. */
+    /** The positions set with /lumina pos1 to pos20 (any may be null), or null. Kept over restarts. */
     public Location[] selection(Player player) {
         return selections.get(player.getUniqueId());
     }

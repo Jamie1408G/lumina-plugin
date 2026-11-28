@@ -38,6 +38,13 @@ public final class LuminaCommand implements TabExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
+        if (sub.matches("pos\\d{1,2}")) {
+            int number = Integer.parseInt(sub.substring(3));
+            if (number >= 1 && number <= PropertyManager.POSITIONS) {
+                setPosition(sender, number - 1);
+                return true;
+            }
+        }
         switch (sub) {
             case "" -> overview(sender);
             case "help" -> {
@@ -118,20 +125,6 @@ public final class LuminaCommand implements TabExecutor {
                 for (String warning : plugin.network().network().warnings()) {
                     plugin.msg().line(sender, "admin.network-warning", "warning", warning);
                 }
-            }
-            case "pos1", "pos2", "pos3", "pos4", "pos5", "pos6" -> {
-                int index = sub.charAt(3) - '1';
-                // pos1 and pos2 are also the corners of properties and districts; pos3 to pos6 are only for the city border.
-                String permission = index < 2 && sender.hasPermission("lumina.admin.property")
-                        ? "lumina.admin.property" : "lumina.admin.city";
-                if (!check(sender, permission)) {
-                    return true;
-                }
-                if (!(sender instanceof Player player)) {
-                    playersOnly(sender);
-                    return true;
-                }
-                plugin.properties().setPos(player, index);
             }
             case "pos", "positions" -> positions(sender, args);
             case "property" -> property(sender, args);
@@ -418,29 +411,45 @@ public final class LuminaCommand implements TabExecutor {
                 + String.format(Locale.ROOT, "%,d", b.area()) + " blocks)";
     }
 
+    /** /lumina pos<n>: pos1 and pos2 are also the corners of properties and districts; the rest are only for the city border. */
+    private void setPosition(CommandSender sender, int index) {
+        String permission = index < 2 && sender.hasPermission("lumina.admin.property") ? "lumina.admin.property" : "lumina.admin.city";
+        if (!check(sender, permission)) {
+            return;
+        }
+        if (!(sender instanceof Player player)) {
+            playersOnly(sender);
+            return;
+        }
+        plugin.properties().setPos(player, index);
+    }
+
     /**
-     * The city border from pos1 to pos6, in that order, or null (with a message). With only pos1 and
-     * pos2 set it's a plain rectangle, like before.
+     * The city border from the positions that are set (pos1 to pos20), in number order; missing
+     * numbers are simply skipped. At least 3 points; only pos1 and pos2 make a plain rectangle.
+     * Null (with a message) if it can't be made.
      */
     private CityBorder selectionBorder(Player player) {
         Location[] sel = plugin.properties().selection(player);
-        List<String> missing = new ArrayList<>();
-        for (int i = 0; i < PropertyManager.POSITIONS; i++) {
-            if (sel == null || sel[i] == null) {
-                missing.add("pos" + (i + 1));
+        List<Location> set = new ArrayList<>();
+        List<Integer> numbers = new ArrayList<>();
+        for (int i = 0; sel != null && i < sel.length; i++) {
+            if (sel[i] != null) {
+                set.add(sel[i]);
+                numbers.add(i + 1);
             }
         }
-        if (sel != null && sel[0] != null && sel[1] != null && missing.size() == PropertyManager.POSITIONS - 2) {
+        if (set.size() == 2 && numbers.get(0) == 1 && numbers.get(1) == 2) {
             CityManager.Box box = selectionBox(player);
             return box == null ? null : CityBorder.rectangle(box.world(), box.minX(), box.minZ(), box.maxX(), box.maxZ());
         }
-        if (!missing.isEmpty()) {
-            plugin.msg().send(player, "city.need-points", "missing", String.join(", ", missing));
+        if (set.size() < 3) {
+            plugin.msg().send(player, "city.need-points", "count", set.size(), "max", PropertyManager.POSITIONS);
             return null;
         }
-        World world = sel[0].getWorld();
+        World world = set.get(0).getWorld();
         List<CityBorder.Point> points = new ArrayList<>();
-        for (Location l : sel) {
+        for (Location l : set) {
             if (world == null || !world.equals(l.getWorld())) {
                 plugin.msg().send(player, "city.points-world");
                 return null;
@@ -452,91 +461,30 @@ public final class LuminaCommand implements TabExecutor {
         if (problem == null) {
             return border;
         }
+        // Problems count the points that are set; say them as the pos numbers the admin used.
         int n = points.size();
         switch (problem.kind()) {
             case SAME_SPOT -> plugin.msg().send(player, "city.same-spot",
-                    "a", problem.first() + 1, "b", problem.second() + 1);
+                    "a", numbers.get(problem.first()), "b", numbers.get(problem.second()));
             case CROSSING -> plugin.msg().send(player, "city.crosses",
-                    "a", problem.first() + 1, "b", (problem.first() + 1) % n + 1,
-                    "c", problem.second() + 1, "d", (problem.second() + 1) % n + 1);
+                    "a", numbers.get(problem.first()), "b", numbers.get((problem.first() + 1) % n),
+                    "c", numbers.get(problem.second()), "d", numbers.get((problem.second() + 1) % n));
             case FLAT -> plugin.msg().send(player, "city.flat");
         }
         return null;
     }
 
-    /** /lumina place add <station> <place> | remove <place> | list: destinations for the journey planner. */
-    private void place(CommandSender sender, String[] args) {
-        if (!check(sender, "lumina.admin.network")) {
-            return;
-        }
-        String action = args.length < 2 ? "list" : args[1].toLowerCase(Locale.ROOT);
-        switch (action) {
-            case "add" -> {
-                if (args.length < 4) {
-                    plugin.msg().send(sender, "admin.place-usage");
-                    return;
-                }
-                Station station = plugin.network().network().findStation(args[2]);
-                if (station == null) {
-                    plugin.msg().send(sender, "route.unknown-station", "station", args[2]);
-                    return;
-                }
-                String name = Cmd.join(args, 3).trim();
-                if (name.contains(".")) {
-                    plugin.msg().send(sender, "admin.place-dot");
-                    return;
-                }
-                if (!plugin.network().addPlace(name, station)) {
-                    plugin.msg().send(sender, "admin.place-is-station", "place", name);
-                    return;
-                }
-                Place place = plugin.network().network().findPlace(name);
-                plugin.msg().send(sender, "admin.place-added", "place", place == null ? name : place.name(),
-                        "stations", place == null ? station.name() : place.stationNames());
-            }
-            case "here", "setlocation" -> {
-                if (!(sender instanceof Player player)) {
-                    playersOnly(sender);
-                    return;
-                }
-                String name = args.length < 3 ? "" : Cmd.join(args, 2).trim();
-                Place place = plugin.network().network().findPlace(name);
-                if (place == null) {
-                    plugin.msg().send(sender, "admin.place-unknown", "place", name);
-                    return;
-                }
-                plugin.network().setPlaceLocation(place, player.getLocation());
-                plugin.msg().send(sender, "admin.place-here", "place", place.name(),
-                        "x", player.getLocation().getBlockX(), "y", player.getLocation().getBlockY(),
-                        "z", player.getLocation().getBlockZ());
-            }
-            case "remove", "delete" -> {
-                String name = args.length < 3 ? "" : Cmd.join(args, 2).trim();
-                Place place = plugin.network().network().findPlace(name);
-                if (place == null || !plugin.network().removePlace(place.name())) {
-                    plugin.msg().send(sender, "admin.place-unknown", "place", name);
-                    return;
-                }
-                plugin.msg().send(sender, "admin.place-removed", "place", place.name());
-            }
-            case "list" -> {
-                var places = plugin.network().network().places();
-                plugin.msg().line(sender, "metro.places-header", "count", places.size());
-                for (Place place : places) {
-                    var loc = place.location();
-                    plugin.msg().line(sender, "admin.place-entry", "place", place.name(), "stations", place.stationNames(),
-                            "where", loc == null ? plugin.msg().get("admin.place-no-location", "place", place.name())
-                                    : plugin.msg().get("admin.place-location", "x", Math.round(loc.x()), "z", Math.round(loc.z())));
-                }
-                if (places.isEmpty()) {
-                    plugin.msg().line(sender, "admin.place-usage");
-                }
-            }
-            default -> plugin.msg().send(sender, "admin.place-usage");
+    /** /lumina pos done: makes the city border from the positions that are set. */
+    private void positionsDone(Player player) {
+        CityBorder border = selectionBorder(player);
+        if (border != null) {
+            plugin.city().setCity(border);
+            plugin.msg().send(player, "city.set", "area", describe(border));
+            plugin.msg().send(player, "city.set-show");
         }
     }
 
-    /** /lumina pos [clear]: the positions you've set. */
+    /** /lumina pos [done | clear]: the positions you've set; done makes the city border from them. */
     private void positions(CommandSender sender, String[] args) {
         if (!sender.hasPermission("lumina.admin.property") && !check(sender, "lumina.admin.city")) {
             return;
@@ -550,13 +498,21 @@ public final class LuminaCommand implements TabExecutor {
             plugin.msg().send(sender, "city.pos-cleared");
             return;
         }
+        if (args.length >= 2 && (args[1].equalsIgnoreCase("done") || args[1].equalsIgnoreCase("finish"))) {
+            if (check(sender, "lumina.admin.city")) {
+                positionsDone(player);
+            }
+            return;
+        }
         Location[] sel = plugin.properties().selection(player);
         List<String> parts = new ArrayList<>();
-        for (int i = 0; i < PropertyManager.POSITIONS; i++) {
-            Location l = sel == null ? null : sel[i];
-            parts.add("&fpos" + (i + 1) + "&7 " + (l == null ? "-" : l.getBlockX() + ", " + l.getBlockZ()));
+        for (int i = 0; sel != null && i < sel.length; i++) {
+            if (sel[i] != null) {
+                parts.add("&fpos" + (i + 1) + "&7 " + sel[i].getBlockX() + ", " + sel[i].getBlockZ());
+            }
         }
-        plugin.msg().send(sender, "city.pos-list", "list", String.join("&8 | ", parts));
+        plugin.msg().send(sender, "city.pos-list", "count", parts.size(), "max", PropertyManager.POSITIONS,
+                "list", parts.isEmpty() ? "-" : String.join("&8 | ", parts));
     }
 
     /** /lumina city set | show | info */
@@ -834,7 +790,7 @@ public final class LuminaCommand implements TabExecutor {
         if (args.length == 1) {
             List<String> subs = new ArrayList<>(List.of("help", "where", "shop", "walkthrough", "planner"));
             if (sender.hasPermission("lumina.admin")) {
-                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos4", "pos5", "pos6", "pos", "city", "place", "district", "property", "gate", "fares", "update", "version", "job", "questreset"));
+                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "update", "version", "job", "questreset"));
             }
             return Cmd.filter(subs, args[0]);
         }
@@ -849,7 +805,7 @@ public final class LuminaCommand implements TabExecutor {
                 case "gate", "gates" -> Cmd.filter(args[1], "place", "remove", "rebuild", "list");
                 case "lag", "tps", "lagfinder" -> Cmd.filter(args[1], "scan", "history", "tp", "alerts");
                 case "city" -> Cmd.filter(args[1], "set", "show", "info");
-                case "pos", "positions" -> Cmd.filter(args[1], "clear");
+                case "pos", "positions" -> Cmd.filter(args[1], "done", "clear");
                 case "place", "places" -> Cmd.filter(args[1], "add", "here", "remove", "list");
                 case "fares", "fare" -> Cmd.filter(args[1], "set");
                 case "walkthrough", "tour", "tutorial" -> Cmd.filter(args[1], "skip");

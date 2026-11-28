@@ -45,7 +45,7 @@ Eén plugin voor Minecraft Lumina (Spigot/Paper/Purpur 1.21.x, getest tegen de 1
 | `/lquests` | Quests en voortgang |
 | `/property list \| info \| buy \| sell \| mine \| trust \| untrust` | Woningen |
 
-Admin: `/lumina reload | network | setstation | pos1 … pos6 | pos [clear] | city set|show | district … | property … | trips <speler> [reset] | lag … | job | questreset` en `/lumicoins give|take|set`. Alle admin-rechten zitten onder `lumina.admin` (standaard alleen voor ops).
+Admin: `/lumina reload | network | setstation | pos1 … pos20 | pos [done|clear] | city set|show | district … | property … | trips <speler> [reset] | lag … | job | questreset` en `/lumicoins give|take|set`. Alle admin-rechten zitten onder `lumina.admin` (standaard alleen voor ops).
 
 **Banen met permissie:** Lumina Authority vraagt standaard `lumina.job.authority`. Geef die permissie aan wie het mag worden, of maak `permission: ""` leeg in `config.yml`.
 
@@ -130,10 +130,10 @@ Daarna staat de jar in `target/Lumina.jar`. Je hebt Java 21 nodig.
 ## Wetten, stadsgrens en wijken
 
 - **Wetten:** `/lulaws` opent het wetboek van Lumina als boek op je scherm (er komt niets in je inventaris). `/lulaws griefing` zoekt één overtreding op in de chat. De tekst staat in `laws.yml`; pas die aan en doe `/lumina reload`.
-- **Stadsgrens (6 punten):** loop langs de rand van Lumina en ga op elke hoek staan, op volgorde rondom (met de klok mee of tegen de klok in): `/lumina pos1`, `/lumina pos2`, … `/lumina pos6`. Doe daarna `/lumina city set`. De zes punten worden in die volgorde met rechte lijnen verbonden (pos6 weer terug naar pos1), dus de grens kan elke zeshoekige vorm hebben, ook met een hoek naar binnen. Hoogte maakt niet uit, en een blok precies op de lijn telt als binnen. Wie Lumina binnenloopt, ziet "Welcome to Lumina" en daarna elke keer een korte regel dat `/lulaws` de wetten opent. Bij vertrek staat "Leaving Lumina" in de actiebalk.
-  - De punten (`/lumina pos1` … `pos6`) blijven bewaard na een herstart (in `positions.yml`), net als de grens zelf (`areas.yml`), de stationslocaties en de poortjes.
+- **Stadsgrens (tot 20 punten):** loop langs de rand van Lumina en ga op de hoeken staan, op volgorde rondom (met de klok mee of tegen de klok in): `/lumina pos1`, `/lumina pos2`, `/lumina pos3`, … tot `/lumina pos20`. Doe daarna **`/lumina pos done`** (of `/lumina city set`). De punten die je hebt gezet worden op nummervolgorde met rechte lijnen verbonden (de laatste weer terug naar de eerste); **een paar overslaan mag**: ontbrekende nummers worden gewoon overgeslagen, zolang er minstens 3 punten zijn. Zo kan de grens elke vorm hebben, ook met hoeken naar binnen. Hoogte maakt niet uit, en een blok precies op de lijn telt als binnen. Wie Lumina binnenloopt, ziet "Welcome to Lumina" en daarna elke keer een korte regel dat `/lulaws` de wetten opent. Bij vertrek staat "Leaving Lumina" in de actiebalk.
+  - De punten (`/lumina pos1` … `pos20`) blijven bewaard na een herstart (in `positions.yml`), net als de grens zelf (`areas.yml`), de stationslocaties en de poortjes.
   - **Controleren:** `/lumina city show` laat de grens 20 seconden zien met deeltjes (alleen voor jou): een stippellijn langs de randen binnen 48 blokken en een lichtzuil op elk punt. `/lumina city` toont de punten en de oppervlakte, `/lumina pos` laat zien welke punten je hebt gezet, `/lumina pos clear` wist ze.
-  - **Foutje?** Kruisen twee lijnen elkaar (punten niet op volgorde gezet), staan twee punten op dezelfde plek of liggen alle punten op één rechte lijn, dan zegt `/lumina city set` wat er mis is en verandert er niets.
+  - **Foutje?** Kruisen twee lijnen elkaar (punten niet op volgorde gezet), staan twee punten op dezelfde plek of liggen alle punten op één rechte lijn, dan zegt `/lumina pos done` wat er mis is (met de pos-nummers) en verandert er niets.
   - Zet je alleen `pos1` en `pos2`, dan wordt het net als vroeger een rechthoek. Een bestaande rechthoekige grens in `areas.yml` blijft gewoon werken.
   - In `areas.yml` staan de punten als `x z`:
     ```yaml

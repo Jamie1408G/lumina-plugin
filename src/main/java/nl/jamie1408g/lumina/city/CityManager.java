@@ -155,7 +155,7 @@ public final class CityManager implements Listener {
         CityBorder border = new CityBorder(world, points);
         if (border.problem() != null) {
             plugin.getLogger().warning("areas.yml: the city border crosses itself or has no area (" + border.problem()
-                    + "). Set it again with /lumina pos1 to pos6 and /lumina city set.");
+                    + "). Set it again with /lumina pos1 to pos20 and /lumina pos done.");
         }
         return border;
     }

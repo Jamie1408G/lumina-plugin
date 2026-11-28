@@ -5,7 +5,7 @@ import java.util.List;
 
 /**
  * Lumina's border: points on the map (block x and z) joined in order, the last one back to the
- * first. Set in game with /lumina pos1 to pos6, so normally six points, but areas.yml may hold any
+ * first. Set in game with /lumina pos1 to pos20 and /lumina pos done (missing numbers are skipped), and areas.yml may hold any
  * number from three up. Height doesn't matter. A block on the border line itself counts as inside.
  * <p>
  * Plain Java on purpose (no Bukkit), so the shape maths can be tested on its own.
