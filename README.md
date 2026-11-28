@@ -66,7 +66,7 @@ Admin: `/lumina reload | network | setstation | pos1 … pos20 | pos [done|clear
 
 Spelers hoeven niets in de chat te typen om een reis te plannen:
 
-- **Het Journey Planner-item:** een kompas dat iedereen krijgt de eerste keer dat hij in Lumina komt, met een titel in beeld (*Journey Planner – You got a route planner!*), een geluidje en een bericht in de chat met een knop om hem meteen te openen (na de rondleiding, als die loopt). **Rechtsklik** opent een menu: *Where do you want to go?* met alle plaatsen (kaarten) en stations (betonblokken in de kleur van de lijn, met lijnen, codes, info, waarvoor je er uitstapt en de afstand). Klik op je bestemming en de reis wordt gepland vanaf het dichtstbijzijnde station; de balk bovenin begeleidt je, overstappen inbegrepen. Bovenaan kies je eventueel een ander vertrekstation, onderaan filter je op *Places* of op een lijn.
+- **Het Journey Planner-item:** een kompas dat iedereen krijgt de eerste keer dat hij in Lumina komt, met een titel in beeld (*Journey Planner – You got a route planner!*), een geluidje en een bericht in de chat met een knop om hem meteen te openen (na de rondleiding, als die loopt). **Rechtsklik** opent een menu: *Where do you want to go?* met alle plaatsen (kaarten) en stations (betonblokken in de kleur van de lijn, met lijnen, codes, info, waarvoor je er uitstapt en de afstand). Klik op je bestemming en de reis wordt gepland vanaf het dichtstbijzijnde station; de balk bovenin en de kompasnaald begeleiden je bij elke stap (zie *Begeleiding*). Bovenaan kies je eventueel een ander vertrekstation, onderaan filter je op *Places* of op een lijn.
 - **Borden op stations:** `[Journey Planner]` op regel 1 en eventueel een stationscode op regel 2 (dan begint de reis daar). Klikken opent het menu, en wie geen kompas meer heeft, krijgt er een.
 - **Knop in de chat:** na *Welcome to Lumina* staat een klikbare **[Plan a journey]**.
 - `/route` zonder iets erachter opent ook het menu; `/lumina planner` geeft het kompas opnieuw.
@@ -88,20 +88,20 @@ Naast stations kun je ook naar een **plaats** reizen: een bestemming die zelf ge
   ```
   Na het aanpassen met de hand: `/lumina reload`. Met `/lumina place` hoeft dat niet.
 
-### Begeleiding naar de plaats
+### Begeleiding (elke stap)
 
-Plant een speler een reis naar een plaats met een locatie, dan staat bovenin een balk: *Alight at Bukit Simei for Awards Center*. Stapt hij op dat station uit de trein (binnen `guide.station-radius` blokken van het `setstation`-punt) of checkt hij daar uit bij de poortjes, dan wordt de bestemming uitgelicht:
+Elke geplande reis (via het kompas-menu of `/route`) wordt stap voor stap begeleid, met de balk bovenin, en de **naald van het kompas** (de Journey Planner) wijst steeds naar de volgende plek:
 
-- de balk wordt groen en toont de afstand en een pijl (↑ ↗ → …) die meedraait met waar je kijkt;
-- een groen spoor van deeltjes op de grond wijst de weg;
-- op de plek zelf staat een lichtzuil (zichtbaar vanaf ongeveer 30 blokken);
-- bij aankomst (binnen `guide.arrive-radius`) verschijnt de naam van de plaats in beeld met *You've arrived*.
+1. **Naar het perron:** *➜ Tanjong Gateway · Lumina Line platform 120 m ↗*, met een groen spoor van deeltjes op de grond en een lichtzuil op het perron (het `setstation`-punt van die lijn). Op het perron (binnen `guide.platform-radius`, standaard 12 blokken) verschijnt de lijn in beeld met *Board towards Bukit Simei*. Stap je al eerder in de trein bij dat station, dan gaat het ook gewoon door.
+2. **Instappen en rijden:** in de chat *Board the Lumina Line towards Bukit Simei. Get off at Civic Skyline, 3 stops from here.* Tijdens de rit telt de balk de haltes af (*… get off at Civic Skyline, 2 stops to go*); bij de laatste halte wordt hij geel (*Next stop: Civic Skyline – get off there*), en als de trein dat station binnenrijdt rood, met **Get off here** groot in beeld en een belletje.
+3. **Overstappen:** na het uitstappen wordt het perron van de volgende lijn uitgelicht (*Change to CrossTown Line towards Vivora*, afstand, pijl, spoor, lichtzuil), en daarna weer stap 2. Daarvoor heeft elke lijn een eigen perronplek nodig (`/lumina setstation CT2`); zonder plek krijg je alleen de melding waar je naartoe moet.
+4. **Aankomst:** is de bestemming een station, dan verschijnt de naam in beeld met *You've arrived*. Is het een plaats met een locatie, dan word je er nog naartoe geleid (balk met afstand en pijl, spoor, lichtzuil) tot je binnen `guide.arrive-radius` bent.
 
-**Overstappen:** heeft een reis een overstap, dan staat in de balk *Change at Civic Skyline to CrossTown Line towards Vivora*. Stap je daar uit de trein, dan wordt het perron van de volgende lijn uitgelicht (balk met afstand en pijl, groen spoor, lichtzuil); op het perron verschijnt de lijn met *towards Vivora* in beeld, en gaat de balk door naar de volgende overstap of de bestemming. Dit werkt voor elke reis met een overstap, ook naar een gewoon station, zodra de perrons een eigen plek hebben (`/lumina setstation CT2`); zonder plek krijg je alleen de melding waar je moet overstappen.
+Uitstappen wordt herkend als je de trein verlaat binnen `guide.station-radius` blokken van het `setstation`-punt, of als je daar uitcheckt bij de poortjes. Sta je al op het goede station, dan begint het meteen bij de plaats. `/route stop` stopt de begeleiding en zet het kompas weer normaal; na 45 minuten (rit of op weg naar het eerste station) of 10 minuten (overstap of laatste stuk lopen) stopt hij vanzelf. Instellingen staan in `config.yml` onder `guide:` (`point-compass: false` laat het kompas met rust).
 
-Sta je al op het goede station, dan begint het meteen. `/route stop` stopt de begeleiding; na 45 minuten wachten of 10 minuten lopen stopt hij vanzelf. Instellingen staan in `config.yml` onder `guide:`.
+**Kompas kwijt na doodgaan?** Kan niet meer: het kompas valt niet op de grond als je doodgaat en zit na het respawnen gewoon weer in je inventaris.
 
-**Xaero's Minimap:** spelers met Xaero's Minimap/World Map doen één keer `/route xaero`. Bij het uitstappen krijgen ze dan ook een waypoint in de chat in het deelformaat van Xaero (`xaero-waypoint:…`), waar ze op *[Add]* klikken; dan staat de bestemming op de minimap, de wereldkaart en als baken in de wereld. Het staat standaard uit, omdat spelers zonder de mod alleen een onleesbare regel zouden zien. Uitzetten: `/route xaero off`.
+**Xaero's Minimap:** spelers met Xaero's Minimap/World Map doen één keer `/route xaero`. Op weg naar een plaats krijgen ze dan ook een waypoint in de chat in het deelformaat van Xaero (`xaero-waypoint:…`), waar ze op *[Add]* klikken; dan staat de bestemming op de minimap, de wereldkaart en als baken in de wereld. Het staat standaard uit, omdat spelers zonder de mod alleen een onleesbare regel zouden zien. Uitzetten: `/route xaero off`.
 
 ## Monthly Pass
 

@@ -105,13 +105,7 @@ public final class RouteCommand implements TabExecutor {
         }
         show(sender, route, from, to);
         if (sender instanceof Player player && plugin.guide().plan(player, route, to.place(), false)) {
-            boolean toPlace = to.place() != null && to.place().location() != null;
-            if (route.transfers() > 0) {
-                plugin.msg().line(sender, "guide.hint-change", "station", route.legs().get(1).from().name());
-            }
-            if (toPlace) {
-                plugin.msg().line(sender, "guide.hint", "place", to.place().name(), "station", route.to().name());
-            }
+            plugin.msg().line(sender, "guide.hint");
         }
         return true;
     }

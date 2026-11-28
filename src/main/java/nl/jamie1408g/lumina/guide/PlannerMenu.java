@@ -76,6 +76,7 @@ public final class PlannerMenu implements Listener {
     private final LuminaPlugin plugin;
     private final NamespacedKey itemKey;
     private boolean giveItem = true;
+    private final java.util.Set<java.util.UUID> keptOnDeath = new java.util.HashSet<>();
     private Material itemMaterial = Material.COMPASS;
 
     public PlannerMenu(LuminaPlugin plugin) {
@@ -121,14 +122,41 @@ public final class PlannerMenu implements Listener {
 
     /** Gives the Journey Planner item if they don't have one. False if there was no room. */
     public boolean give(Player player) {
+        return give(player, true);
+    }
+
+    private boolean give(Player player, boolean announce) {
         if (hasItem(player)) {
             return true;
         }
         if (!player.getInventory().addItem(item()).isEmpty()) {
             return false;
         }
-        announce(player);
+        if (announce) {
+            announce(player);
+        }
         return true;
+    }
+
+    /** Dying doesn't lose the planner: it isn't dropped, and it's back after respawning. */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onDeath(org.bukkit.event.entity.PlayerDeathEvent event) {
+        boolean had = event.getDrops().removeIf(this::isPlanner);
+        if (had) {
+            keptOnDeath.add(event.getEntity().getUniqueId());
+        }
+    }
+
+    @EventHandler
+    public void onRespawn(org.bukkit.event.player.PlayerRespawnEvent event) {
+        Player player = event.getPlayer();
+        if (keptOnDeath.remove(player.getUniqueId())) {
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (player.isOnline()) {
+                    give(player, false);
+                }
+            });
+        }
     }
 
     /**

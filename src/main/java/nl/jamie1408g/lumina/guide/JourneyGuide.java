@@ -2,6 +2,8 @@ package nl.jamie1408g.lumina.guide;
 
 import nl.jamie1408g.lumina.LuminaPlugin;
 import nl.jamie1408g.lumina.api.TripCompletedEvent;
+import nl.jamie1408g.lumina.network.Line;
+import nl.jamie1408g.lumina.network.Network;
 import nl.jamie1408g.lumina.network.Place;
 import nl.jamie1408g.lumina.network.Route;
 import nl.jamie1408g.lumina.network.Station;
@@ -32,38 +34,50 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Guides a player along a planned journey. Each change of line is a step: a bar says where to
- * change, and once they get off the train there the way to the other line's platform is
- * highlighted (when that platform has its own spot, /lumina setstation CT2). A place at the end
- * is the last step: after getting off (or tapping out) at its station, the place is highlighted.
- * Highlighting means: a bar with the distance and an arrow that follows where they look, a particle
- * trail towards it, a light column on the spot and, for players who turned it on, a waypoint for
- * Xaero's Minimap. It ends at the last step, with /route stop, or after a while.
+ * Guides a player along a planned journey, every step of it, so nobody needs to know the network:
+ *
+ *  1. WALK to the platform of the first line ("Go to Tanjong Gateway, Lumina Line platform").
+ *  2. RIDE: "Board the Lumina Line towards Bukit Simei"; while riding the bar counts the stops left,
+ *     and near the station to get off at it says "Next stop: Civic Skyline - get off here".
+ *  3. At a change: WALK to the next line's platform (its own spot from /lumina setstation CT2, else
+ *     the station's), then RIDE again.
+ *  4. At the end: WALK to the place, or just "You've arrived".
+ *
+ * While walking the spot is highlighted: a bar with the distance and an arrow that follows where
+ * they look, a particle trail, a light column on the spot, and the compass needle (the Journey
+ * Planner) points at it; while riding the needle points at the station to get off at. Players who
+ * turned it on get the place as a Xaero's Minimap waypoint. It ends at the destination, with
+ * /route stop, or after a while.
  */
 public final class JourneyGuide implements Listener {
 
-    private enum Stage { WAITING, GUIDING }
+    private enum Kind { WALK, RIDE }
 
-    /** One step: get off at a station (arriving on a line), then maybe walk to a target. */
-    private record Step(boolean transfer, String stationKey, String stationName, String arrivingLine,
-                        StationLocation target, String targetName, String lineName, String towards) {
+    /**
+     * One phase. WALK: to target (what: "start", "change" or "place"). RIDE: on line towards
+     * towards, getting off at the station (stops: the stations of this ride in order, from the
+     * boarding station to the one to get off at).
+     */
+    private record Phase(Kind kind, String what, StationLocation target, String targetName,
+                         String lineCode, String lineName, String towards,
+                         String stationKey, String stationName, List<String> stops, int rideStops) {
     }
 
     private static final class Guide {
-        final List<Step> steps;
+        final List<Phase> phases;
         final BossBar bar;
         int index;
-        Stage stage = Stage.WAITING;
         long since = System.currentTimeMillis();
         double startDistance = 1;
+        boolean warnedGetOff;
 
-        Guide(List<Step> steps, BossBar bar) {
-            this.steps = steps;
+        Guide(List<Phase> phases, BossBar bar) {
+            this.phases = phases;
             this.bar = bar;
         }
 
-        Step step() {
-            return steps.get(index);
+        Phase phase() {
+            return phases.get(index);
         }
     }
 
@@ -77,8 +91,10 @@ public final class JourneyGuide implements Listener {
     private boolean enabled = true;
     private boolean showBar = true;
     private boolean trail = true;
+    private boolean pointCompass = true;
     private double stationRadius = 48;
     private double arriveRadius = 8;
+    private double platformRadius = 12;
     private long waitingMillis = 45 * 60_000L;
     private long guidingMillis = 10 * 60_000L;
     private int xaeroColor = 11;
@@ -92,8 +108,10 @@ public final class JourneyGuide implements Listener {
         enabled = c.getBoolean("guide.enabled", true);
         showBar = c.getBoolean("guide.bossbar", true);
         trail = c.getBoolean("guide.trail", true);
+        pointCompass = c.getBoolean("guide.point-compass", true);
         stationRadius = Math.max(4, c.getDouble("guide.station-radius", 48));
         arriveRadius = Math.max(2, c.getDouble("guide.arrive-radius", 8));
+        platformRadius = Math.max(2, c.getDouble("guide.platform-radius", 12));
         waitingMillis = Math.max(1, c.getLong("guide.waiting-minutes", 45)) * 60_000L;
         guidingMillis = Math.max(1, c.getLong("guide.guiding-minutes", 10)) * 60_000L;
         xaeroColor = Math.max(0, Math.min(15, c.getInt("guide.xaero-color", 11)));
@@ -109,30 +127,33 @@ public final class JourneyGuide implements Listener {
     // ------------------------------------------------------------ starting and stopping
 
     /**
-     * Called after /route. Makes a step for every change of line and, if place has a location, one
-     * for the place at the end. alreadyThere: the player is at the place's station now (an empty
-     * route), so the place is highlighted straight away. False if there's nothing to guide.
+     * Called after /route (and the Journey Planner menu). Makes the phases: walk to the first
+     * platform, ride, walk to the next platform at each change, ride, and walk to the place if it has
+     * a spot. alreadyThere: an empty route (the place is at this station). False if there's nothing
+     * to guide.
      */
     public boolean plan(Player player, Route route, Place place, boolean alreadyThere) {
         if (!enabled) {
             return false;
         }
-        List<Step> steps = new ArrayList<>();
+        List<Phase> phases = new ArrayList<>();
         List<Route.Leg> legs = route.legs();
-        for (int i = 1; i < legs.size(); i++) {
-            Route.Leg before = legs.get(i - 1);
-            Route.Leg next = legs.get(i);
-            Station at = next.from();
-            String nextLine = next.line().code();
-            steps.add(new Step(true, at.key(), at.name(), before.line().code(), at.platform(nextLine),
-                    next.line().color() + next.line().name(), next.line().color() + next.line().name(), next.towards()));
+        for (int i = 0; i < legs.size(); i++) {
+            Route.Leg leg = legs.get(i);
+            Line line = leg.line();
+            String lineName = line.color() + line.name();
+            // Walk to this line's platform (at a change: from the platform you got off at).
+            StationLocation platform = leg.from().locationOn(line.code());
+            phases.add(new Phase(Kind.WALK, i == 0 ? "start" : "change", platform, leg.from().name(),
+                    line.code(), lineName, leg.towards(), leg.from().key(), leg.from().name(), List.of(), 0));
+            phases.add(new Phase(Kind.RIDE, "ride", null, leg.to().name(), line.code(), lineName, leg.towards(),
+                    leg.to().key(), leg.to().name(), stopsOf(line, leg.from(), leg.to(), leg.stops()), leg.stops()));
         }
         if (place != null && place.location() != null) {
-            String arriving = legs.isEmpty() ? null : legs.get(legs.size() - 1).line().code();
-            steps.add(new Step(false, route.to().key(), route.to().name(), arriving, place.location(),
-                    place.name(), null, null));
+            phases.add(new Phase(Kind.WALK, "place", place.location(), place.name(), null, null, null,
+                    route.to().key(), route.to().name(), List.of(), 0));
         }
-        if (steps.isEmpty()) {
+        if (phases.isEmpty()) {
             return false;
         }
         stop(player.getUniqueId());
@@ -140,13 +161,32 @@ public final class JourneyGuide implements Listener {
         if (bar != null) {
             bar.addPlayer(player);
         }
-        Guide guide = new Guide(steps, bar);
+        Guide guide = new Guide(phases, bar);
         guides.put(player.getUniqueId(), guide);
-        waitFor(guide);
-        if (alreadyThere) {
-            begin(player, guide);
-        }
+        enter(player, guide);
         return true;
+    }
+
+    /** The stations of one ride in order (boarding station first), or empty if that can't be worked out. */
+    private static List<String> stopsOf(Line line, Station from, Station to, int stops) {
+        List<Station> all = line.stations();
+        int a = all.indexOf(from), b = all.indexOf(to);
+        if (a < 0 || b < 0) {
+            return List.of();
+        }
+        List<String> keys = new ArrayList<>();
+        int n = all.size();
+        boolean forward = line.isLoop() ? Math.floorMod(b - a, n) == stops : b > a;
+        for (int i = 0, at = a; i <= stops && i <= n; i++, at = Math.floorMod(at + (forward ? 1 : -1), n)) {
+            if (!line.isLoop() && (at < 0 || at >= n)) {
+                break;
+            }
+            keys.add(all.get(at).key());
+            if (at == b) {
+                break;
+            }
+        }
+        return keys;
     }
 
     /** /route stop. False if nothing was running. */
@@ -158,102 +198,147 @@ public final class JourneyGuide implements Listener {
         if (guide.bar != null) {
             guide.bar.removeAll();
         }
+        Player player = Bukkit.getPlayer(id);
+        if (player != null && pointCompass) {
+            player.setCompassTarget(player.getWorld().getSpawnLocation()); // the needle goes back to normal
+        }
         return true;
     }
 
     public void stopAll() {
-        for (Guide guide : guides.values()) {
-            if (guide.bar != null) {
-                guide.bar.removeAll();
-            }
+        for (UUID id : new ArrayList<>(guides.keySet())) {
+            stop(id);
         }
-        guides.clear();
         if (task != null) {
             task.cancel();
             task = null;
         }
     }
 
-    /** The bar for the step we're riding towards. */
-    private void waitFor(Guide guide) {
-        guide.stage = Stage.WAITING;
+    // ------------------------------------------------------------ the phases
+
+    /** Starts the current phase: bar, message, compass. */
+    private void enter(Player player, Guide guide) {
+        Phase phase = guide.phase();
         guide.since = System.currentTimeMillis();
-        if (guide.bar == null) {
+        guide.warnedGetOff = false;
+        if (phase.kind() == Kind.RIDE) {
+            point(player, stationSpot(phase));
+            int count = Math.max(1, phase.rideStops());
+            plugin.msg().send(player, count == 1 ? "guide.board-one" : "guide.board", "line", phase.lineName(),
+                    "towards", phase.towards(), "station", phase.stationName(), "stops", count);
+            rideBar(player, guide);
             return;
         }
-        Step step = guide.step();
-        guide.bar.setColor(BarColor.BLUE);
-        guide.bar.setProgress(0);
-        guide.bar.setTitle(step.transfer()
-                ? plugin.msg().get("guide.bar-change", "station", step.stationName(), "line", step.lineName(), "towards", step.towards())
-                : plugin.msg().get("guide.bar-waiting", "place", step.targetName(), "station", step.stationName()));
-    }
-
-    /** Got off at the step's station: highlight where to go (or, without a spot, just say it). */
-    private void begin(Player player, Guide guide) {
-        Step step = guide.step();
-        if (step.target() == null) {
-            // A change of line without its own platform spot: say where to go, then wait for the next step.
-            plugin.msg().send(player, "guide.change-here", "line", step.lineName(), "towards", step.towards());
+        // WALK
+        if (phase.target() == null) {
+            // No spot for this platform: say where to go and carry on.
+            plugin.msg().send(player, "guide.go-to-station", "station", phase.targetName(), "line", phase.lineName());
             next(player, guide);
             return;
         }
-        guide.stage = Stage.GUIDING;
-        guide.since = System.currentTimeMillis();
-        double distance = distance(player.getLocation(), step.target());
+        double distance = distance(player.getLocation(), phase.target());
+        if (distance >= 0 && distance <= radius(phase)) {
+            arrive(player, guide, true); // already there
+            return;
+        }
         guide.startDistance = Math.max(1, distance);
+        point(player, phase.target());
         if (guide.bar != null) {
             guide.bar.setColor(BarColor.GREEN);
+            guide.bar.setProgress(0);
         }
-        if (step.transfer()) {
-            plugin.msg().send(player, "guide.start-change", "line", step.lineName(), "towards", step.towards(),
-                    "distance", Math.round(distance), "direction", compass(player.getLocation(), step.target()));
-        } else {
-            plugin.msg().send(player, "guide.start", "place", step.targetName(),
-                    "distance", Math.round(distance), "direction", compass(player.getLocation(), step.target()));
-            if (plugin.data(player).xaeroWaypoints()) {
-                sendXaeroWaypoint(player, step);
+        String direction = distance < 0 ? "?" : compass(player.getLocation(), phase.target());
+        switch (phase.what()) {
+            case "start" -> plugin.msg().send(player, "guide.start-walk", "station", phase.targetName(), "line", phase.lineName(),
+                    "distance", Math.round(Math.max(0, distance)), "direction", direction);
+            case "change" -> plugin.msg().send(player, "guide.start-change", "line", phase.lineName(), "towards", phase.towards(),
+                    "distance", Math.round(Math.max(0, distance)), "direction", direction);
+            default -> {
+                plugin.msg().send(player, "guide.start", "place", phase.targetName(),
+                        "distance", Math.round(Math.max(0, distance)), "direction", direction);
+                if (plugin.data(player).xaeroWaypoints()) {
+                    sendXaeroWaypoint(player, phase.targetName(), phase.target());
+                }
             }
         }
         player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.4f);
-        if (distance >= 0 && distance <= arriveRadius) {
-            arrive(player, guide);
-        }
     }
 
-    private void arrive(Player player, Guide guide) {
-        Step step = guide.step();
-        if (step.transfer()) {
-            player.sendTitle(plugin.msg().get("guide.platform-title", "line", step.lineName()),
-                    plugin.msg().get("guide.platform-subtitle", "towards", step.towards()), 5, 40, 10);
-            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1.8f);
-            next(player, guide);
+    /** How close counts as there: the platform, or the place. */
+    private double radius(Phase phase) {
+        return "place".equals(phase.what()) ? arriveRadius : platformRadius;
+    }
+
+    /** Reached the spot of a WALK phase (title: say which train to take; not when already on it). */
+    private void arrive(Player player, Guide guide, boolean title) {
+        Phase phase = guide.phase();
+        if ("place".equals(phase.what())) {
+            stop(player.getUniqueId());
+            player.sendTitle(plugin.msg().get("guide.arrived-title", "place", phase.targetName()),
+                    plugin.msg().get("guide.arrived-subtitle", "place", phase.targetName()), 10, 50, 15);
+            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 2f);
             return;
         }
-        stop(player.getUniqueId());
-        player.sendTitle(plugin.msg().get("guide.arrived-title", "place", step.targetName()),
-                plugin.msg().get("guide.arrived-subtitle", "place", step.targetName()), 10, 50, 15);
-        player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 2f);
+        // On the platform: which train to take.
+        if (title) {
+            player.sendTitle(plugin.msg().get("guide.platform-title", "line", phase.lineName()),
+                    plugin.msg().get("guide.platform-subtitle", "towards", phase.towards()), 5, 50, 10);
+            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1.8f);
+        }
+        next(player, guide);
     }
 
-    /** On to the next step, or done. */
+    /** Got off at the station of a RIDE phase. */
+    private void gotOff(Player player, Guide guide) {
+        Phase phase = guide.phase();
+        boolean last = guide.index == guide.phases.size() - 1;
+        if (last) {
+            // The destination is this station.
+            stop(player.getUniqueId());
+            player.sendTitle(plugin.msg().get("guide.arrived-title", "place", phase.stationName()),
+                    plugin.msg().get("guide.arrived-station-subtitle"), 10, 50, 15);
+            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 2f);
+            return;
+        }
+        next(player, guide);
+    }
+
+    /** On to the next phase, or done. */
     private void next(Player player, Guide guide) {
         guide.index++;
-        if (guide.index >= guide.steps.size()) {
+        if (guide.index >= guide.phases.size()) {
             stop(player.getUniqueId());
             return;
         }
-        waitFor(guide);
+        enter(player, guide);
     }
 
-    // ------------------------------------------------------------ getting off at the right station
+    /** Where the train of a RIDE phase stops at the station to get off at. */
+    private StationLocation stationSpot(Phase phase) {
+        Station station = plugin.network().network().byKey(phase.stationKey());
+        return station == null ? null : station.locationOn(phase.lineCode());
+    }
+
+    /** Points the compass needle (the Journey Planner) at a spot. */
+    private void point(Player player, StationLocation at) {
+        if (!pointCompass || at == null) {
+            return;
+        }
+        World world = Bukkit.getWorld(at.world());
+        if (world != null) {
+            player.setCompassTarget(new Location(world, at.x(), at.y(), at.z()));
+        }
+    }
+
+    // ------------------------------------------------------------ getting off
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onTapOut(TripCompletedEvent event) {
         Guide guide = guides.get(event.getPlayer().getUniqueId());
-        if (guide != null && guide.stage == Stage.WAITING && !guide.step().transfer() && event.getTo() != null
-                && event.getTo().key().equals(guide.step().stationKey())) {
-            begin(event.getPlayer(), guide);
+        if (guide != null && guide.phase().kind() == Kind.RIDE && event.getTo() != null
+                && event.getTo().key().equals(guide.phase().stationKey())) {
+            gotOff(event.getPlayer(), guide);
         }
     }
 
@@ -263,21 +348,17 @@ public final class JourneyGuide implements Listener {
             return;
         }
         Guide guide = guides.get(player.getUniqueId());
-        if (guide == null || guide.stage != Stage.WAITING) {
+        if (guide == null || guide.phase().kind() != Kind.RIDE) {
             return;
         }
-        Step step = guide.step();
-        Station station = plugin.network().network().byKey(step.stationKey());
-        // Where the train we came on stops: that line's platform, else the station's location.
-        StationLocation stop = station == null ? null
-                : step.arrivingLine() == null ? station.location() : station.locationOn(step.arrivingLine());
+        StationLocation stop = stationSpot(guide.phase());
         if (stop == null) {
-            return; // no location for the station: tapping out there still works for a place
+            return; // no location for the station: tapping out there still counts
         }
         Location at = event.getVehicle().getLocation();
         double away = at.getWorld() == null ? -1 : stop.horizontalDistance(at.getWorld().getName(), at.getX(), at.getZ());
         if (away >= 0 && away <= stationRadius) {
-            begin(player, guide);
+            gotOff(player, guide);
         }
     }
 
@@ -294,7 +375,9 @@ public final class JourneyGuide implements Listener {
         for (Map.Entry<UUID, Guide> entry : new ArrayList<>(guides.entrySet())) {
             Guide guide = entry.getValue();
             Player player = Bukkit.getPlayer(entry.getKey());
-            long limit = guide.stage == Stage.WAITING ? waitingMillis : guidingMillis;
+            // Riding and getting to the first station can take a while; a change or the last walk can't.
+            Phase phase = guide.phase();
+            long limit = phase.kind() == Kind.RIDE || "start".equals(phase.what()) ? waitingMillis : guidingMillis;
             if (player == null || now - guide.since > limit) {
                 stop(entry.getKey());
                 if (player != null) {
@@ -302,30 +385,107 @@ public final class JourneyGuide implements Listener {
                 }
                 continue;
             }
-            if (guide.stage == Stage.GUIDING) {
-                guideStep(player, guide);
+            if (guide.phase().kind() == Kind.WALK) {
+                walkStep(player, guide);
+            } else {
+                rideBar(player, guide);
             }
         }
     }
 
-    private void guideStep(Player player, Guide guide) {
-        Step step = guide.step();
-        StationLocation target = step.target();
+    /** While riding: which line, where to get off, how many stops are left, and "get off here". */
+    private void rideBar(Player player, Guide guide) {
+        Phase phase = guide.phase();
+        StationLocation getOff = stationSpot(phase);
+        Location l = player.getLocation();
+        double toGetOff = getOff == null ? -1 : distance(l, getOff);
+        int left = stopsLeft(player, phase);
+        // Pulling into the station to get off at (not while still waiting at the one before it).
+        boolean arriving = player.isInsideVehicle() && toGetOff >= 0 && toGetOff <= stationRadius + 32;
+        boolean nextIsIt = left == 1 || arriving;
+        if (guide.bar != null) {
+            guide.bar.setColor(arriving ? BarColor.RED : nextIsIt ? BarColor.YELLOW : BarColor.BLUE);
+            int total = Math.max(1, phase.rideStops());
+            guide.bar.setProgress(arriving ? 1 : left < 0 ? 0 : Math.max(0, Math.min(1, 1 - (double) left / total)));
+            String title;
+            if (arriving) {
+                title = plugin.msg().get("guide.bar-get-off", "station", phase.stationName());
+            } else if (nextIsIt) {
+                title = plugin.msg().get("guide.bar-next-stop", "station", phase.stationName(), "line", phase.lineName());
+            } else {
+                title = plugin.msg().get("guide.bar-ride", "line", phase.lineName(), "towards", phase.towards(),
+                        "station", phase.stationName(), "left", left < 0
+                                ? plugin.msg().get("guide.stops-unknown")
+                                : plugin.msg().get("guide.stops-left", "count", left));
+            }
+            guide.bar.setTitle(title);
+        }
+        if (arriving && !guide.warnedGetOff) {
+            guide.warnedGetOff = true;
+            player.sendTitle(plugin.msg().get("guide.get-off-title"),
+                    plugin.msg().get("guide.get-off-subtitle", "station", phase.stationName()), 5, 60, 10);
+            player.playSound(l, Sound.BLOCK_NOTE_BLOCK_BELL, 0.8f, 1.2f);
+        }
+        // Got off near the station without the event noticing (or no train involved): carry on.
+        if (!player.isInsideVehicle() && toGetOff >= 0 && toGetOff <= Math.min(stationRadius, 24)
+                && System.currentTimeMillis() - guide.since > 5000) {
+            gotOff(player, guide);
+        }
+    }
+
+    /** Stops left on this ride, from the station the player is nearest to (within 100 blocks), or -1. */
+    private int stopsLeft(Player player, Phase phase) {
+        List<String> stops = phase.stops();
+        if (stops.size() < 2) {
+            return -1;
+        }
+        Network network = plugin.network().network();
+        Location l = player.getLocation();
+        int nearest = -1;
+        double best = 100;
+        for (int i = 0; i < stops.size(); i++) {
+            Station s = network.byKey(stops.get(i));
+            StationLocation at = s == null ? null : s.locationOn(phase.lineCode());
+            double d = at == null ? -1 : distance(l, at);
+            if (d >= 0 && d < best) {
+                best = d;
+                nearest = i;
+            }
+        }
+        if (nearest < 0) {
+            return -1;
+        }
+        // Near a station we've just left counts as heading to the next one.
+        return Math.max(1, stops.size() - 1 - nearest);
+    }
+
+    private void walkStep(Player player, Guide guide) {
+        Phase phase = guide.phase();
+        StationLocation target = phase.target();
         Location l = player.getLocation();
         double distance = distance(l, target);
         if (distance < 0) {
             if (guide.bar != null) {
-                guide.bar.setTitle(plugin.msg().get("guide.bar-other-world", "place", step.targetName()));
+                guide.bar.setTitle(plugin.msg().get("guide.bar-other-world", "place", phase.targetName()));
             }
             return;
         }
-        if (distance <= arriveRadius) {
-            arrive(player, guide);
+        if (distance <= radius(phase)) {
+            arrive(player, guide, true);
+            return;
+        }
+        if (!"place".equals(phase.what()) && player.isInsideVehicle() && distance <= stationRadius) {
+            arrive(player, guide, false); // already on the train at this station
             return;
         }
         if (guide.bar != null) {
-            guide.bar.setTitle(plugin.msg().get(step.transfer() ? "guide.bar-to-platform" : "guide.bar",
-                    "place", step.targetName(), "line", step.lineName(), "towards", step.towards(),
+            String key = switch (phase.what()) {
+                case "start" -> "guide.bar-to-station";
+                case "change" -> "guide.bar-to-platform";
+                default -> "guide.bar";
+            };
+            guide.bar.setTitle(plugin.msg().get(key, "place", phase.targetName(), "station", phase.targetName(),
+                    "line", phase.lineName(), "towards", phase.towards(),
                     "distance", Math.round(distance), "arrow", arrow(l, target)));
             guide.bar.setProgress(Math.max(0, Math.min(1, 1 - distance / guide.startDistance)));
         }
@@ -356,13 +516,12 @@ public final class JourneyGuide implements Listener {
      * one click: xaero-waypoint:name:initials:x:y:z:colour:false:0:Internal-dimension. Only sent to
      * players who turned it on (/route xaero), as other players would just see the raw line.
      */
-    private void sendXaeroWaypoint(Player player, Step step) {
-        StationLocation target = step.target();
-        String name = step.targetName().replace(':', ' ').trim();
+    private void sendXaeroWaypoint(Player player, String placeName, StationLocation target) {
+        String name = placeName.replace(':', ' ').trim();
         String line = "xaero-waypoint:" + name + ":" + initials(name) + ":"
                 + (int) Math.floor(target.x()) + ":" + (int) Math.floor(target.y()) + ":"
                 + (int) Math.floor(target.z()) + ":" + xaeroColor + ":false:0:Internal-" + dimension(target.world());
-        plugin.msg().send(player, "guide.xaero-intro", "place", step.targetName());
+        plugin.msg().send(player, "guide.xaero-intro", "place", placeName);
         player.sendMessage("<Lumina> " + line);
     }
 

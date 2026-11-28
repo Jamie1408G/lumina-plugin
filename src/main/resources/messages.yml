@@ -5,7 +5,7 @@
 
 # Goes up when the texts change: an older messages.yml on the server is then put aside as
 # messages-old.yml and replaced by the new texts. Leave it as it is.
-version: 2
+version: 3
 
 prefix: "&8[&bLumina&8] &7"
 
@@ -253,26 +253,38 @@ route:
   alight-for: "&a➜ Alight at &f{station}&a for &f{place}"
   destination-info: "&7ℹ {info}"
 
-# Guiding players from the station to a place (/route <place>).
+# Guiding players along their trip, every step (/route, the Journey Planner menu).
 guide:
-  hint: "&7Get off at &f{station}&7 and you'll be guided to {place}. &8(/route stop to stop)"
-  hint-change: "&7When you get off at &f{station}&7, the way to your next platform is shown. &8(/route stop to stop)"
-  start-change: "&a➜ Change to {line}&a towards &f{towards}&7: the platform is &f{distance} m&7 to the {direction}. Follow the green trail."
-  change-here: "&e↔ Change here to {line}&e towards &f{towards}&e."
+  hint: "&7Follow the bar at the top and your &bcompass&7, step by step. &8(/route stop to stop)"
+  # Walking to the first platform
+  start-walk: "&a➜ Go to &f{station}&a, {line}&a platform: &f{distance} m&7 to the {direction}. Follow the green trail and your compass."
+  bar-to-station: "&a➜ {station} &7· {line} &7platform &f{distance} m &a{arrow}"
+  go-to-station: "&e➜ Go to &f{station}&e and take the {line}&e."
+  # On the platform, then riding
   platform-title: "{line}"
-  platform-subtitle: "&7towards &f{towards}"
-  # Boss bar during the trip, and while walking to the place. {arrow} points where to go.
-  bar-waiting: "&bAlight at &f{station}&b for &f{place}"
-  bar-change: "&bChange at &f{station}&b to {line} &btowards &f{towards}"
+  platform-subtitle: "&7Board towards &f{towards}"
+  board: "&b↪ Board the {line}&b towards &f{towards}&b. Get off at &f{station}&b, {stops} stops from here."
+  board-one: "&b↪ Board the {line}&b towards &f{towards}&b. Get off at the next stop, &f{station}&b."
+  bar-ride: "{line} &7towards &f{towards} &8| &7get off at &f{station}&7, {left}"
+  stops-left: "{count} stops to go"
+  stops-unknown: "watch the bar"
+  bar-next-stop: "&eNext stop: &f&l{station} &7- get off there"
+  bar-get-off: "&c&lGet off here: &f&l{station}"
+  get-off-title: "&e&lGet off here"
+  get-off-subtitle: "&f{station}"
+  # Changing lines: walking to the next platform
+  start-change: "&a➜ Change to {line}&a towards &f{towards}&7: the platform is &f{distance} m&7 to the {direction}. Follow the green trail."
   bar-to-platform: "&a➜ {line} &atowards {towards} &f{distance} m &a{arrow}"
+  # Walking to the place at the end
+  start: "&a➜ {place}&7 is &f{distance} m&7 to the {direction}. Follow the green trail and the bar at the top."
   bar: "&a➜ {place} &f{distance} m &a{arrow}"
   bar-other-world: "&7{place} is in another world"
-  start: "&a➜ {place}&7 is &f{distance} m&7 to the {direction}. Follow the green trail and the bar at the top."
   arrived-title: "&a{place}"
   arrived-subtitle: "&7You've arrived"
+  arrived-station-subtitle: "&7You've arrived - walk out through the gates"
   timeout: "&7Stopped guiding your journey."
   stopped: "&7Stopped guiding you."
-  none: "&7You're not being guided anywhere. Plan a trip to a place with &f/route <place>"
+  none: "&7You're not being guided anywhere. Plan a trip with your &bJourney Planner&7 (right-click the compass)"
   xaero-on: "&aDestinations will also be sent as Xaero's Minimap waypoints.&7 Click &f[Add]&7 in chat when it appears. Turn it off with &f/route xaero off"
   xaero-off: "&7Xaero's Minimap waypoints turned off."
   xaero-intro: "&7Waypoint for Xaero's Minimap:"
