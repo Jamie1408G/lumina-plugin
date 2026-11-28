@@ -5,6 +5,7 @@ Eén plugin voor Minecraft Lumina (Spigot/Paper/Purpur 1.21.x, getest tegen de 1
 - **Reisplanner**: een menu zonder typen (de **Journey Planner**, een kompas dat spelers krijgen), plus `/route`, met overstappen, afstand, reistijd, tarief en begeleiding.
 - **Netwerkinfo**: `/metro` met lijnen, stations en het dichtstbijzijnde station.
 - **LumiCoins**: een eigen munt, los van de economie van de rest van de server.
+- **Deelfietsen (Bike Share)**: E-Steps en E-Bikes in docks bij hubs, betaald per 10 seconden van je LumiCoins; terugzetten kan alleen bij een hub.
 - **Reizen zonder kaartjes**: poortjes (faregates) die vanzelf opengaan als je ernaartoe loopt, met een tarief op basis van afstand dat bij het uitgaan van je LumiCoins gaat. Plus een Monthly Pass voor onbeperkt reizen.
 - **Stadsbanen**: LUPA Builder, Lumina Authority en MRT Staff. Spelers kiezen zelf een baan, melden zich aan of af (beschikbaarheid) en krijgen salaris.
 - **Quests**: spelers verdienen LumiCoins met ritten, bezochte stations, afstand en werktijd.
@@ -102,6 +103,21 @@ Uitstappen wordt herkend als je de trein verlaat binnen `guide.station-radius` b
 **Kompas kwijt na doodgaan?** Kan niet meer: het kompas valt niet op de grond als je doodgaat en zit na het respawnen gewoon weer in je inventaris.
 
 **Xaero's Minimap:** spelers met Xaero's Minimap/World Map doen één keer `/route xaero`. Op weg naar een plaats krijgen ze dan ook een waypoint in de chat in het deelformaat van Xaero (`xaero-waypoint:…`), waar ze op *[Add]* klikken; dan staat de bestemming op de minimap, de wereldkaart en als baken in de wereld. Het staat standaard uit, omdat spelers zonder de mod alleen een onleesbare regel zouden zien. Uitzetten: `/route xaero off`.
+
+## Bike Share (E-Steps en E-Bikes)
+
+Deelsteps en deelfietsen die je overal in de stad bij een **hub** pakt en ook weer bij een hub terugzet.
+
+- **Hub maken:** ga op de plek van de eerste dock staan en kijk de kant op waar de fietsen naartoe moeten wijzen. Doe `/lumina bikehub add Sungei Bedok 10` (naam, en eventueel het aantal docks, standaard 8, maximaal 24). De docks komen in een rij **naar je rechts**, elk met een paaltje met een lampje (groen = fiets, rood = leeg) en een bord erboven met hoeveel E-Steps, E-Bikes en vrije docks er zijn. Een nieuwe hub begint vol op 2 docks na, om en om E-Step en E-Bike.
+- **Fietsen verdelen:** `/lumina bikehub stock sungei-bedok 4 4` (E-Steps, E-Bikes). Verder zijn er alleen de fietsen die spelers terugbrengen, net als in het echt: een hub kan leeg of vol raken.
+- **Beheren:** `/lumina bikehub list` (alle hubs, en wie er nu rijdt), `/lumina bikehub remove <hub>`, `/lumina bikehub rebuild`. Permissie: `lumina.admin.bikes`.
+- **Rijden:** **rechtsklik** een fiets in een dock (je hebt minstens LC 5 nodig). Je zit op de E-Step of E-Bike en stuurt met WASD; de E-Bike is sneller. De actiebalk toont de tijd, wat het tot nu toe kost en de dichtstbijzijnde hub met een vrije dock (met pijl).
+- **Prijs:** **LC 1 per begonnen 10 seconden**, vanaf het ontgrendelen tot de fiets weer in een dock staat, afgerekend aan het eind. De Monthly Pass geldt hier niet. Raken je LumiCoins op tijdens het rijden, dan gaat de fiets nog maar wandeltempo.
+- **Terugzetten:** stap af (**sneak**) binnen 4 blokken van een hub met een vrije dock: de fiets gaat in de dichtstbijzijnde vrije dock en de rit is klaar (*Ride ended*). Is de hub vol, dan wijst de chat de dichtstbijzijnde hub met plek aan.
+- **Ergens anders afgestapt?** Dan blijft de fiets daar staan en **loopt de meter door**. Rechtsklik hem om verder te rijden. Na **15 minuten** wordt hij weggesleept naar de dichtstbijzijnde hub, met een **boete van LC 25** (staat hij bij een volle hub, dan zonder boete). Een minuut van tevoren komt er een waarschuwing.
+- **Uitloggen** beëindigt de rit: bij een hub wordt de fiets geparkeerd, anders weggesleept met de boete. Een **herstart** van de server beëindigt alle ritten zonder boete; na een crash gaan fietsen die nog onderweg waren vanzelf terug naar een hub.
+- **Spelers:** `/bike` toont je rit (of waar je fiets staat) of anders de dichtstbijzijnde hubs; `/bike hubs` toont ze allemaal.
+- **Instellingen** in `config.yml` onder `bikeshare:`: prijs per 10 seconden, snelheid, naam en kleur per type, minimum om te starten, sleeptijd, boete, de afstand tot een dock om te parkeren en hoe hoog je zit (`mount-scale`). Hubs staan in `bikes.yml`.
 
 ## Monthly Pass
 

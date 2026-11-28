@@ -103,6 +103,27 @@ jobs:
           YML
           # An old messages.yml (no version): must be put aside for the new texts.
           printf 'prefix: "&8[old] "\n' > plugins/Lumina/messages.yml
+          # A Bike Share hub at spawn (built in the loaded spawn chunks), and an E-Bike still out
+          # from a crash that must go back into a free dock.
+          cat > plugins/Lumina/bikes.yml <<'YML'
+          hubs:
+            test-hub:
+              name: Test Hub
+              world: world
+              x: 3
+              y: -60
+              z: 3
+              yaw: 90.0
+              docks: [estep, ebike, '-', '-']
+          out:
+            11111111-2222-3333-4444-555555555555:
+              type: ebike
+              player: Tester
+              world: world
+              x: 4.0
+              y: -60.0
+              z: 4.0
+          YML
 
       - name: Run server with Lumina
         working-directory: server
@@ -118,7 +139,9 @@ jobs:
                      "route tanjong gateway awards center" "route the gateway skyline plaza" "lumina place list" "route stop" "lumicoins top" \
                      "lumina trips Tester" "lumicoins top" "travel" "lumina card" "route" "lumina planner" \
                      "lumina lag" "lumina lag scan" "lumina lag history" \
-                     "luminajob list" "luminajob who" "luminajob requests" "lumina gate list" "lulaws" "lulaws griefing" "lumina city" "lumina district list" "lumina shop" "lumina fares" "lumina walkthrough" "lumina version" "property list" "lquests" "lumina reload" "lumina help"; do
+                     "luminajob list" "luminajob who" "luminajob requests" "lumina gate list" "lulaws" "lulaws griefing" "lumina city" "lumina district list" "lumina shop" "lumina fares" "lumina walkthrough" "lumina version" "property list" "lquests" "lumina reload" "lumina help" \
+                     "bike" "bike hubs" "lumina bikehub list" "lumina bikehub stock test-hub 1 2" "lumina bikehub stock nope 1 1" \
+                     "lumina bikehub stock test-hub 9 9" "lumina bikehub rebuild" "lumina bikehub list"; do
             echo "$cmd" >&3
             sleep 1
           done
@@ -157,3 +180,9 @@ jobs:
           # The old messages.yml was put aside and the new texts are in use.
           test -f plugins/Lumina/messages-old.yml && grep -q '^version:' plugins/Lumina/messages.yml || { echo "::error::old messages.yml was not replaced"; exit 1; }
           ! grep -q '\[old\]' lumina.log || { echo "::error::the old messages are still used"; exit 1; }
+          # Bike share: the crashed E-Bike went back, the hub was built, and stock was saved.
+          grep -q 'bikes that were out when the server stopped are back in a hub' lumina.log || { echo "::error::the E-Bike out after a crash did not go back to a hub"; exit 1; }
+          grep -q 'Test Hub now has 1 E-Steps and 2 E-Bikes' lumina.log || { echo "::error::/lumina bikehub stock did not work"; exit 1; }
+          grep -q 'only has 4 docks' lumina.log || { echo "::error::stock beyond the docks was not refused"; exit 1; }
+          cat plugins/Lumina/bikes.yml
+          grep -A8 'test-hub:' plugins/Lumina/bikes.yml | grep -q 'estep' && ! grep -q '^out:' plugins/Lumina/bikes.yml || { echo "::error::bikes.yml was not saved right"; exit 1; }
