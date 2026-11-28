@@ -37,16 +37,18 @@ import java.util.UUID;
 /**
  * Guides a player along a planned journey, every step of it, so nobody needs to know the network:
  *
- *  0. From outside the station, if it has exits (/lumina exit add): WALK to an entrance, the exit
- *     linked to the place you start from or else the nearest one ("Enter Tanjong Gateway at
- *     Exit B"), until you tap in (or reach it).
+ *  0. From outside an MRT station with entrances (/lumina entrance add, ground level): WALK to an
+ *     entrance, the one linked to the place you start from or else the nearest ("Enter Tanjong
+ *     Gateway at Entrance B"), until you reach it or tap in.
  *  1. WALK to the platform of the first line ("Go to Tanjong Gateway, Lumina Line platform").
  *  2. RIDE: "Board the Lumina Line towards Bukit Simei"; while riding the bar counts the stops left,
  *     and near the station to get off at it says "Next stop: Civic Skyline - get off here".
- *  3. At a change: WALK to the next line's platform (its own spot from /lumina setstation CT2, else
- *     the station's), then RIDE again.
- *  4. At the end, if the place has an exit at this station (/lumina exit link): WALK to that exit
- *     ("Take Exit A for Awards Center"), until they tap out (or reach the exit).
+ *  3. At a change: if getting off an MRT line where an exit is linked to the next line (/lumina exit
+ *     link LM2 B CTL), WALK to that exit first; then WALK to the next line's platform (its own spot
+ *     from /lumina setstation CT2, else the station's), then RIDE again.
+ *  4. At the end, getting off an MRT line, if the place has an exit at this station (/lumina exit
+ *     link, platform level): WALK to that exit ("Take Exit A for Awards Center"); once there, "tap
+ *     out"; tapping out (or walking well away) moves on.
  *  5. WALK to the place, or just "You've arrived".
  *
  * While walking the spot is highlighted: a bar with the distance and an arrow that follows where
@@ -60,8 +62,9 @@ public final class JourneyGuide implements Listener {
     private enum Kind { WALK, RIDE }
 
     /**
-     * One phase. WALK: to target (what: "entrance", "start", "change", "exit" or "place"; for an
-     * entrance or exit, targetName is the exit's name, and for an exit placeName the place it leads to). RIDE: on line towards towards, getting
+     * One phase. WALK: to target (what: "entrance", "start", "transfer", "change", "exit" or "place";
+     * for an entrance or exit, targetName is its name, and for an exit placeName the place it leads
+     * to; for an entrance or transfer, lineCode is the line to board next). RIDE: on line towards towards, getting
      * off at the station (stops: the stations of this ride in order, from the boarding station to the
      * one to get off at).
      */
@@ -78,6 +81,7 @@ public final class JourneyGuide implements Listener {
         long since = System.currentTimeMillis();
         double startDistance = 1;
         boolean warnedGetOff;
+        boolean passedExit;
 
         Guide(List<Phase> phases, BossBar bar) {
             this.phases = phases;
@@ -167,9 +171,16 @@ public final class JourneyGuide implements Listener {
             // Walk to this line's platform (at a change: from the platform you got off at).
             StationLocation platform = leg.from().locationOn(line.code());
             if (i == 0) {
-                Exit entrance = entrance(player, leg.from(), platform, fromPlace);
+                Exit entrance = line.isLrt() ? null : entrance(player, leg.from(), platform, fromPlace);
                 if (entrance != null) {
                     phases.add(new Phase(Kind.WALK, "entrance", entrance.location(), entrance.name(),
+                            line.code(), lineName, leg.towards(), leg.from().key(), leg.from().name(), List.of(), 0, null));
+                }
+            } else if (!legs.get(i - 1).line().isLrt()) {
+                // Changing lines: through the exit linked to the next line, off an MRT platform.
+                Exit via = leg.from().exitForLine(line.code());
+                if (via != null && via.location() != null) {
+                    phases.add(new Phase(Kind.WALK, "transfer", via.location(), via.name(),
                             line.code(), lineName, leg.towards(), leg.from().key(), leg.from().name(), List.of(), 0, null));
                 }
             }
@@ -182,7 +193,9 @@ public final class JourneyGuide implements Listener {
             // The exit for the place, after getting off. When the place is at the station they're at
             // already, only if they're still inside the gates there.
             Station end = route.to();
-            Exit exit = end == null ? null : end.exitFor(place);
+            boolean mrt = end != null && (legs.isEmpty() ? end.hasMrt(plugin.network().network())
+                    : !legs.get(legs.size() - 1).line().isLrt());
+            Exit exit = mrt ? end.exitFor(place) : null;
             boolean inside = !alreadyThere || end.key().equals(plugin.data(player).tappedIn());
             if (exit != null && exit.location() != null && inside) {
                 phases.add(new Phase(Kind.WALK, "exit", exit.location(), exit.name(), null, null, null,
@@ -220,7 +233,7 @@ public final class JourneyGuide implements Listener {
         Location l = player.getLocation();
         Exit best = null;
         double bestDistance = Double.MAX_VALUE;
-        for (Exit exit : station.exits()) {
+        for (Exit exit : station.entrances()) {
             double d = distance3d(l, exit.location());
             if (d >= 0 && d < bestDistance) {
                 best = exit;
@@ -234,7 +247,7 @@ public final class JourneyGuide implements Listener {
         if (toPlatform >= 0 && toPlatform < INSIDE_RADIUS && toPlatform < bestDistance) {
             return null;
         }
-        Exit linked = station.exitFor(fromPlace);
+        Exit linked = station.entranceFor(fromPlace);
         return linked != null && linked.location() != null ? linked : best;
     }
 
@@ -249,9 +262,12 @@ public final class JourneyGuide implements Listener {
         return Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 
-    /** The platform a WALK phase is about (its target, or for an entrance its station's platform), or null. */
+    /**
+     * The platform a WALK phase is about (its target, or for an entrance or transfer exit the
+     * platform of the line to board next), or null.
+     */
     private StationLocation platformOf(Phase phase) {
-        if (!"entrance".equals(phase.what())) {
+        if (!"entrance".equals(phase.what()) && !"transfer".equals(phase.what())) {
             return phase.target();
         }
         Station station = plugin.network().network().byKey(phase.stationKey());
@@ -260,7 +276,7 @@ public final class JourneyGuide implements Listener {
 
     /** Exits and entrances: yellow, and reached in 3D. */
     private static boolean door(Phase phase) {
-        return "exit".equals(phase.what()) || "entrance".equals(phase.what());
+        return "exit".equals(phase.what()) || "entrance".equals(phase.what()) || "transfer".equals(phase.what());
     }
 
     /** The stations of one ride in order (boarding station first), or empty if that can't be worked out. */
@@ -318,6 +334,7 @@ public final class JourneyGuide implements Listener {
         Phase phase = guide.phase();
         guide.since = System.currentTimeMillis();
         guide.warnedGetOff = false;
+        guide.passedExit = false;
         if (phase.kind() == Kind.RIDE) {
             point(player, stationSpot(phase));
             int count = Math.max(1, phase.rideStops());
@@ -351,6 +368,12 @@ public final class JourneyGuide implements Listener {
                         "line", phase.lineName(), "distance", Math.round(Math.max(0, distance)), "direction", direction);
                 player.sendTitle(plugin.msg().get("guide.entrance-title", "station", phase.stationName()),
                         plugin.msg().get("guide.entrance-subtitle", "exit", phase.targetName()), 5, 50, 10);
+            }
+            case "transfer" -> {
+                plugin.msg().send(player, "guide.start-transfer", "exit", phase.targetName(), "line", phase.lineName(),
+                        "towards", phase.towards(), "distance", Math.round(Math.max(0, distance)), "direction", direction);
+                player.sendTitle(plugin.msg().get("guide.transfer-title", "exit", phase.targetName()),
+                        plugin.msg().get("guide.transfer-subtitle", "line", phase.lineName()), 5, 50, 10);
             }
             case "start" -> plugin.msg().send(player, "guide.start-walk", "station", phase.targetName(), "line", phase.lineName(),
                     "distance", Math.round(Math.max(0, distance)), "direction", direction);
@@ -403,11 +426,16 @@ public final class JourneyGuide implements Listener {
     private void arrive(Player player, Guide guide, boolean title) {
         Phase phase = guide.phase();
         if ("exit".equals(phase.what())) {
-            outThroughExit(player, guide);
+            // At the exit (platform level): now through the gates; tapping out moves on to the place.
+            if (!guide.passedExit) {
+                guide.passedExit = true;
+                plugin.msg().actionBar(player, "guide.exit-reached-bar", "place", phase.placeName());
+                player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.6f);
+            }
             return;
         }
-        if ("entrance".equals(phase.what())) {
-            next(player, guide); // in: on to the platform
+        if ("entrance".equals(phase.what()) || "transfer".equals(phase.what())) {
+            next(player, guide); // in, or through: on to the platform
             return;
         }
         if ("place".equals(phase.what())) {
@@ -605,7 +633,8 @@ public final class JourneyGuide implements Listener {
         if (arriving && !guide.warnedGetOff) {
             guide.warnedGetOff = true;
             Phase after = guide.index + 1 < guide.phases.size() ? guide.phases.get(guide.index + 1) : null;
-            player.sendTitle(plugin.msg().get("guide.get-off-title"), after != null && "exit".equals(after.what())
+            player.sendTitle(plugin.msg().get("guide.get-off-title"), after != null
+                    && ("exit".equals(after.what()) || "transfer".equals(after.what()))
                     ? plugin.msg().get("guide.get-off-subtitle-exit", "station", phase.stationName(), "exit", after.targetName())
                     : plugin.msg().get("guide.get-off-subtitle", "station", phase.stationName()), 5, 60, 10);
             player.playSound(l, Sound.BLOCK_NOTE_BLOCK_BELL, 0.8f, 1.2f);
@@ -654,12 +683,24 @@ public final class JourneyGuide implements Listener {
             }
             return;
         }
+        if (guide.passedExit) {
+            // Past the exit: waiting for the tap-out. Walked well away without one (no gates?): out.
+            if (guide.bar != null) {
+                guide.bar.setColor(BarColor.YELLOW);
+                guide.bar.setProgress(1);
+                guide.bar.setTitle(plugin.msg().get("guide.bar-tap-out", "place", phase.placeName()));
+            }
+            if (distance > stationRadius) {
+                outThroughExit(player, guide);
+            }
+            return;
+        }
         if (reached(l, phase, distance)) {
             arrive(player, guide, true);
             return;
         }
-        if (("entrance".equals(phase.what()) || "start".equals(phase.what()) || "change".equals(phase.what()))
-                && player.isInsideVehicle()) {
+        if (("entrance".equals(phase.what()) || "start".equals(phase.what()) || "transfer".equals(phase.what())
+                || "change".equals(phase.what())) && player.isInsideVehicle()) {
             StationLocation platform = platformOf(phase);
             double toPlatform = platform == null ? -1 : distance(l, platform);
             if (toPlatform >= 0 && toPlatform <= stationRadius) {
@@ -673,6 +714,7 @@ public final class JourneyGuide implements Listener {
                 case "change" -> "guide.bar-to-platform";
                 case "exit" -> "guide.bar-exit";
                 case "entrance" -> "guide.bar-entrance";
+                case "transfer" -> "guide.bar-transfer";
                 default -> "guide.bar";
             };
             guide.bar.setColor(door(phase) ? BarColor.YELLOW : BarColor.GREEN);

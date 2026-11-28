@@ -114,38 +114,10 @@ public final class NetworkService {
             }
         }
 
-        // exits: per station, Exit A / B / ... with a spot and the places they lead to.
-        ConfigurationSection exits = yaml.getConfigurationSection("exits");
-        if (exits != null) {
-            for (String stationName : exits.getKeys(false)) {
-                Station station = fresh.findStation(stationName);
-                ConfigurationSection ofStation = exits.getConfigurationSection(stationName);
-                if (station == null || ofStation == null) {
-                    plugin.getLogger().warning("network.yml: exits: unknown station '" + stationName + "'.");
-                    continue;
-                }
-                for (String exitName : ofStation.getKeys(false)) {
-                    ConfigurationSection e = ofStation.getConfigurationSection(exitName);
-                    String clean = Exit.cleanName(exitName);
-                    if (e == null || clean == null) {
-                        continue;
-                    }
-                    StationLocation spot = e.contains("x") ? new StationLocation(e.getString("world", "world"),
-                            e.getDouble("x"), e.getDouble("y"), e.getDouble("z")) : null;
-                    List<String> placeKeys = new ArrayList<>();
-                    for (String placeName : e.getStringList("places")) {
-                        Place place = fresh.findPlace(placeName);
-                        if (place == null) {
-                            plugin.getLogger().warning("network.yml: exit " + clean + " of " + station.name()
-                                    + ": unknown place '" + placeName + "'.");
-                        } else if (!placeKeys.contains(place.key())) {
-                            placeKeys.add(place.key());
-                        }
-                    }
-                    station.setExit(new Exit(clean, spot, placeKeys));
-                }
-            }
-        }
+        // exits (platform level: to places and lines) and entrances (ground level: from places),
+        // per station: A / B / ... with a spot.
+        loadDoors(fresh, "exits");
+        loadDoors(fresh, "entrances");
 
         for (String warning : fresh.warnings()) {
             plugin.getLogger().warning("network.yml: " + warning);
@@ -219,20 +191,19 @@ public final class NetworkService {
         if (locationKey != null) {
             yaml.set("place-locations." + locationKey, null);
         }
-        // Exits that led there don't any more.
-        ConfigurationSection exits = yaml.getConfigurationSection("exits");
-        if (exits != null) {
-            for (String stationKey : exits.getKeys(false)) {
-                ConfigurationSection ofStation = exits.getConfigurationSection(stationKey);
+        // Exits and entrances that were linked to it aren't any more.
+        for (String section : List.of("exits", "entrances")) {
+            ConfigurationSection doors = yaml.getConfigurationSection(section);
+            if (doors == null) {
+                continue;
+            }
+            for (String stationKey : doors.getKeys(false)) {
+                ConfigurationSection ofStation = doors.getConfigurationSection(stationKey);
                 if (ofStation == null) {
                     continue;
                 }
-                for (String exitKey : ofStation.getKeys(false)) {
-                    String path = "exits." + stationKey + "." + exitKey + ".places";
-                    List<String> places = new ArrayList<>(yaml.getStringList(path));
-                    if (places.removeIf(p -> Station.keyOf(p).equals(Station.keyOf(name)))) {
-                        yaml.set(path, places);
-                    }
+                for (String doorKey : ofStation.getKeys(false)) {
+                    removeFrom(section + "." + stationKey + "." + doorKey + ".places", Station.keyOf(name), Station::keyOf);
                 }
             }
         }
@@ -259,19 +230,122 @@ public final class NetworkService {
         load();
     }
 
-    // ------------------------------------------------------------ exits
+    // ------------------------------------------------------------ exits and entrances
+
+    private void loadDoors(Network fresh, String section) {
+        boolean exits = section.equals("exits");
+        ConfigurationSection all = yaml.getConfigurationSection(section);
+        if (all == null) {
+            return;
+        }
+        for (String stationName : all.getKeys(false)) {
+            Station station = fresh.findStation(stationName);
+            ConfigurationSection ofStation = all.getConfigurationSection(stationName);
+            if (station == null || ofStation == null) {
+                plugin.getLogger().warning("network.yml: " + section + ": unknown station '" + stationName + "'.");
+                continue;
+            }
+            for (String doorName : ofStation.getKeys(false)) {
+                ConfigurationSection e = ofStation.getConfigurationSection(doorName);
+                String clean = cleanDoorName(section, doorName);
+                if (e == null || clean == null) {
+                    continue;
+                }
+                String label = (exits ? "exit " : "entrance ") + clean + " of " + station.name();
+                StationLocation spot = e.contains("x") ? new StationLocation(e.getString("world", "world"),
+                        e.getDouble("x"), e.getDouble("y"), e.getDouble("z")) : null;
+                List<String> placeKeys = new ArrayList<>();
+                for (String placeName : e.getStringList("places")) {
+                    Place place = fresh.findPlace(placeName);
+                    if (place == null) {
+                        plugin.getLogger().warning("network.yml: " + label + ": unknown place '" + placeName + "'.");
+                    } else if (!placeKeys.contains(place.key())) {
+                        placeKeys.add(place.key());
+                    }
+                }
+                List<String> lineCodes = new ArrayList<>();
+                if (exits) {
+                    for (String code : e.getStringList("lines")) {
+                        Line line = fresh.line(code.trim().toUpperCase(java.util.Locale.ROOT));
+                        if (line == null || station.codeOn(line.code()) == null) {
+                            plugin.getLogger().warning("network.yml: " + label + ": line '" + code + "' doesn't stop there.");
+                        } else if (!lineCodes.contains(line.code())) {
+                            lineCodes.add(line.code());
+                        }
+                    }
+                }
+                Exit door = new Exit(clean, spot, placeKeys, lineCodes);
+                if (exits) {
+                    station.setExit(door);
+                } else {
+                    station.setEntrance(door);
+                }
+            }
+        }
+    }
+
+    /** "Exit A" / "Entrance A" / "a" become "A"; null if unusable (empty or with a dot). */
+    private static String cleanDoorName(String section, String name) {
+        String clean = Exit.cleanName(section.equals("entrances") ? Exit.withoutWord(name, "entrance") : name);
+        return clean == null || clean.contains(".") ? null : clean;
+    }
+
+    /** Puts an exit (platform level) at a spot; see {@link #setDoor}. */
+    public String setExit(Station station, String name, String world, double x, double y, double z) {
+        return setDoor("exits", station, name, world, x, y, z);
+    }
+
+    /** Puts an entrance (ground level) at a spot; see {@link #setDoor}. */
+    public String setEntrance(Station station, String name, String world, double x, double y, double z) {
+        return setDoor("entrances", station, name, world, x, y, z);
+    }
+
+    public boolean removeExit(Station station, String name) {
+        return removeDoor("exits", station, name);
+    }
+
+    public boolean removeEntrance(Station station, String name) {
+        return removeDoor("entrances", station, name);
+    }
+
+    /** Travellers to this place take this exit (one exit per place per station). */
+    public boolean linkExit(Station station, String exitName, Place place) {
+        return link("exits", "places", station, exitName, place.key(), place.name(), Station::keyOf);
+    }
+
+    /** Trips starting from this place start at this entrance (one entrance per place per station). */
+    public boolean linkEntrance(Station station, String name, Place place) {
+        return link("entrances", "places", station, name, place.key(), place.name(), Station::keyOf);
+    }
+
+    /** People changing to this line here take this exit (one exit per line per station). */
+    public boolean linkExitLine(Station station, String exitName, Line line) {
+        return link("exits", "lines", station, exitName, line.code(), line.code(), c -> c.trim().toUpperCase(java.util.Locale.ROOT));
+    }
+
+    public boolean unlinkExit(Station station, String exitName, Place place) {
+        return unlink("exits", "places", station, exitName, place.key(), Station::keyOf);
+    }
+
+    public boolean unlinkEntrance(Station station, String name, Place place) {
+        return unlink("entrances", "places", station, name, place.key(), Station::keyOf);
+    }
+
+    public boolean unlinkExitLine(Station station, String exitName, Line line) {
+        return unlink("exits", "lines", station, exitName, line.code(), c -> c.trim().toUpperCase(java.util.Locale.ROOT));
+    }
 
     /**
-     * Puts an exit of this station at a spot (a new exit, or moves an existing one and keeps its
-     * places), saves network.yml and reloads the network. Returns the exit's clean name, or null if
-     * the name can't be used (empty or with a dot).
+     * Puts an exit or entrance of this station at a spot (a new one, or moves an existing one and
+     * keeps its links), saves network.yml and reloads the network. Returns its clean name, or null
+     * if the name can't be used (empty or with a dot).
      */
-    public String setExit(Station station, String name, String world, double x, double y, double z) {
-        String clean = Exit.cleanName(name);
-        if (clean == null || clean.contains(".")) {
+    private String setDoor(String section, Station station, String name, String world, double x, double y, double z) {
+        String clean = cleanDoorName(section, name);
+        if (clean == null) {
             return null;
         }
-        String base = exitPath(station, clean) + ".";
+        String base = doorPath(section, station, clean) + ".";
         yaml.set(base + "world", world);
         yaml.set(base + "x", Math.round(x * 10) / 10.0);
         yaml.set(base + "y", Math.round(y * 10) / 10.0);
@@ -284,9 +358,8 @@ public final class NetworkService {
         return clean;
     }
 
-    /** Removes an exit of this station. False if there's no such exit. */
-    public boolean removeExit(Station station, String name) {
-        String path = existingExitPath(station, name);
+    private boolean removeDoor(String section, Station station, String name) {
+        String path = existingDoorPath(section, station, name);
         if (path == null) {
             return false;
         }
@@ -302,34 +375,39 @@ public final class NetworkService {
     }
 
     /**
-     * Players going to this place take this exit (at this station). A place has one exit per
-     * station, so it's taken off the station's other exits. False if there's no such exit.
+     * Adds a place or line (list: "places" or "lines"; key: how it's compared, written: how it's
+     * written) to one exit or entrance, and takes it off the station's others of that kind.
      */
-    public boolean linkExit(Station station, String exitName, Place place) {
-        String path = existingExitPath(station, exitName);
+    private boolean link(String section, String list, Station station, String doorName, String key, String written,
+                         java.util.function.Function<String, String> keyOf) {
+        String path = existingDoorPath(section, station, doorName);
         if (path == null) {
             return false;
         }
-        for (Exit other : station.exits()) {
-            String otherPath = existingExitPath(station, other.name());
-            if (otherPath != null && !otherPath.equals(path)) {
-                removePlaceFrom(otherPath, place);
+        String stationPath = path.substring(0, path.lastIndexOf('.'));
+        ConfigurationSection ofStation = yaml.getConfigurationSection(stationPath);
+        if (ofStation != null) {
+            for (String other : ofStation.getKeys(false)) {
+                String otherPath = stationPath + "." + other;
+                if (!otherPath.equals(path)) {
+                    removeFrom(otherPath + "." + list, key, keyOf);
+                }
             }
         }
-        List<String> places = new ArrayList<>(yaml.getStringList(path + ".places"));
-        if (places.stream().noneMatch(p -> Station.keyOf(p).equals(place.key()))) {
-            places.add(place.name());
+        List<String> items = new ArrayList<>(yaml.getStringList(path + "." + list));
+        if (items.stream().noneMatch(i -> keyOf.apply(i).equals(key))) {
+            items.add(written);
         }
-        yaml.set(path + ".places", places);
+        yaml.set(path + "." + list, items);
         save();
         load();
         return true;
     }
 
-    /** Takes a place off an exit. False if the exit doesn't exist or didn't lead there. */
-    public boolean unlinkExit(Station station, String exitName, Place place) {
-        String path = existingExitPath(station, exitName);
-        if (path == null || !removePlaceFrom(path, place)) {
+    private boolean unlink(String section, String list, Station station, String doorName, String key,
+                           java.util.function.Function<String, String> keyOf) {
+        String path = existingDoorPath(section, station, doorName);
+        if (path == null || !removeFrom(path + "." + list, key, keyOf)) {
             return false;
         }
         save();
@@ -337,48 +415,51 @@ public final class NetworkService {
         return true;
     }
 
-    private boolean removePlaceFrom(String exitPath, Place place) {
-        List<String> places = new ArrayList<>(yaml.getStringList(exitPath + ".places"));
-        boolean removed = places.removeIf(p -> Station.keyOf(p).equals(place.key()));
+    private boolean removeFrom(String listPath, String key, java.util.function.Function<String, String> keyOf) {
+        List<String> items = new ArrayList<>(yaml.getStringList(listPath));
+        boolean removed = items.removeIf(i -> keyOf.apply(i).equals(key));
         if (removed) {
-            yaml.set(exitPath + ".places", places);
+            yaml.set(listPath, items);
         }
         return removed;
     }
 
-    /** "exits.<station>.<exit>" for an exit that's already in network.yml (any spelling), or null. */
-    private String existingExitPath(Station station, String exitName) {
-        String stationKey = exitStationKey(station);
-        ConfigurationSection exits = stationKey == null ? null : yaml.getConfigurationSection("exits." + stationKey);
-        if (exits == null) {
+    /** "<section>.<station>.<name>" for one that's already in network.yml (any spelling), or null. */
+    private String existingDoorPath(String section, Station station, String name) {
+        String stationKey = doorStationKey(section, station);
+        ConfigurationSection doors = stationKey == null ? null : yaml.getConfigurationSection(section + "." + stationKey);
+        if (doors == null) {
             return null;
         }
-        String wanted = Exit.keyOf(exitName);
-        for (String key : exits.getKeys(false)) {
-            if (Exit.keyOf(key).equals(wanted)) {
-                return "exits." + stationKey + "." + key;
+        String wanted = cleanDoorName(section, name);
+        if (wanted == null) {
+            return null;
+        }
+        for (String key : doors.getKeys(false)) {
+            String clean = cleanDoorName(section, key);
+            if (clean != null && clean.equalsIgnoreCase(wanted)) {
+                return section + "." + stationKey + "." + key;
             }
         }
         return null;
     }
 
-    /** Path for an exit: the existing one, or a new one under the station's name. */
-    private String exitPath(Station station, String cleanName) {
-        String existing = existingExitPath(station, cleanName);
+    private String doorPath(String section, Station station, String cleanName) {
+        String existing = existingDoorPath(section, station, cleanName);
         if (existing != null) {
             return existing;
         }
-        String stationKey = exitStationKey(station);
-        return "exits." + (stationKey == null ? station.name() : stationKey) + "." + cleanName;
+        String stationKey = doorStationKey(section, station);
+        return section + "." + (stationKey == null ? station.name() : stationKey) + "." + cleanName;
     }
 
-    /** The key under exits: in network.yml for this station (name or code), or null. */
-    private String exitStationKey(Station station) {
-        ConfigurationSection exits = yaml.getConfigurationSection("exits");
-        if (exits == null) {
+    /** The key under exits: / entrances: in network.yml for this station (name or code), or null. */
+    private String doorStationKey(String section, Station station) {
+        ConfigurationSection all = yaml.getConfigurationSection(section);
+        if (all == null) {
             return null;
         }
-        for (String key : exits.getKeys(false)) {
+        for (String key : all.getKeys(false)) {
             if (network.findStation(key) == station) {
                 return key;
             }

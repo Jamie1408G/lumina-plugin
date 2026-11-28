@@ -115,11 +115,30 @@ public final class MetroCommand implements TabExecutor {
                             to.add(p.name());
                         }
                     }
+                    for (String lineCode : exit.lineCodes()) {
+                        var line = network.line(lineCode);
+                        to.add(line == null ? lineCode : line.name());
+                    }
                     exits.add(plugin.msg().get(to.isEmpty() ? "metro.station-exit" : "metro.station-exit-to",
                             "exit", exit.name(), "places", String.join(", ", to)));
                 }
                 if (!exits.isEmpty()) {
                     plugin.msg().line(sender, "metro.station-exits", "exits", String.join("&7, ", exits));
+                }
+                List<String> entrances = new ArrayList<>();
+                for (var entrance : station.entrances()) {
+                    List<String> from = new ArrayList<>();
+                    for (String key : entrance.placeKeys()) {
+                        Place p = network.findPlace(key);
+                        if (p != null) {
+                            from.add(p.name());
+                        }
+                    }
+                    entrances.add(plugin.msg().get(from.isEmpty() ? "metro.station-entrance" : "metro.station-entrance-from",
+                            "exit", entrance.name(), "places", String.join(", ", from)));
+                }
+                if (!entrances.isEmpty()) {
+                    plugin.msg().line(sender, "metro.station-entrances", "entrances", String.join("&7, ", entrances));
                 }
                 StationLocation loc = station.location();
                 if (loc != null && sender instanceof Player player && player.getWorld().getName().equals(loc.world())) {

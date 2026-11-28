@@ -10,6 +10,7 @@ import nl.jamie1408g.lumina.lag.DatapackGuard;
 import nl.jamie1408g.lumina.lag.DatapackTimer;
 import nl.jamie1408g.lumina.trains.RealtimeTrains;
 import nl.jamie1408g.lumina.network.Exit;
+import nl.jamie1408g.lumina.network.Line;
 import nl.jamie1408g.lumina.network.Network;
 import nl.jamie1408g.lumina.network.Place;
 import nl.jamie1408g.lumina.network.Station;
@@ -134,7 +135,8 @@ public final class LuminaCommand implements TabExecutor {
             case "pos", "positions" -> positions(sender, args);
             case "property" -> property(sender, args);
             case "place", "places" -> place(sender, args);
-            case "exit", "exits" -> exit(sender, args);
+            case "exit", "exits" -> door(sender, args, false);
+            case "entrance", "entrances" -> door(sender, args, true);
             case "gate", "gates" -> gate(sender, args);
             case "lag", "tps", "lagfinder" -> lag(sender, args);
             case "trains", "train" -> {
@@ -568,22 +570,23 @@ public final class LuminaCommand implements TabExecutor {
     }
 
     /**
-     * /lumina exit add <station> <exit> [x y z [world]] | link <station> <exit> <place> |
-     * unlink <station> <exit> <place> | remove <station> <exit> | list [station]: station exits, and
-     * which places they lead to. Travellers to such a place are guided to its exit after getting off.
+     * /lumina exit|entrance add <station> <name> [x y z [world]] | link <station> <name> <place or line> |
+     * unlink ... | remove <station> <name> | list [station]. Exits (platform level) lead to places and
+     * lines; entrances (ground level) are where trips start, optionally for a place. MRT only.
      */
-    private void exit(CommandSender sender, String[] args) {
+    private void door(CommandSender sender, String[] args, boolean entrance) {
         if (!check(sender, "lumina.admin.network")) {
             return;
         }
+        String k = entrance ? "admin.entrance-" : "admin.exit-";
         Network network = plugin.network().network();
         String action = args.length < 2 ? "list" : args[1].toLowerCase(Locale.ROOT);
         if (action.equals("list")) {
-            exitList(sender, args.length < 3 ? null : network.findStation(args[2]), args.length >= 3);
+            doorList(sender, args.length < 3 ? null : network.findStation(args[2]), args.length >= 3, entrance);
             return;
         }
         if (args.length < 4) {
-            plugin.msg().send(sender, "admin.exit-usage");
+            plugin.msg().send(sender, k + "usage");
             return;
         }
         Station station = network.findStation(args[2]);
@@ -591,6 +594,7 @@ public final class LuminaCommand implements TabExecutor {
             plugin.msg().send(sender, "route.unknown-station", "station", args[2]);
             return;
         }
+        String code = station.codes().isEmpty() ? station.name().replace(' ', '-') : station.codes().get(0);
         switch (action) {
             case "add", "set", "move", "here" -> {
                 String world;
@@ -603,7 +607,7 @@ public final class LuminaCommand implements TabExecutor {
                         y = Double.parseDouble(args[5]);
                         z = Double.parseDouble(args[6]);
                     } catch (NumberFormatException e) {
-                        plugin.msg().send(sender, "admin.exit-usage");
+                        plugin.msg().send(sender, k + "usage");
                         return;
                     }
                     world = args.length >= 8 ? args[7]
@@ -617,94 +621,150 @@ public final class LuminaCommand implements TabExecutor {
                     y = l.getY();
                     z = l.getZ();
                 } else {
-                    plugin.msg().send(sender, "admin.exit-usage");
+                    plugin.msg().send(sender, k + "usage");
                     return;
                 }
-                boolean existed = station.exit(args[3]) != null;
-                String name = plugin.network().setExit(station, args[3], world, x, y, z);
+                boolean existed = (entrance ? station.entrance(args[3]) : station.exit(args[3])) != null;
+                String name = entrance ? plugin.network().setEntrance(station, args[3], world, x, y, z)
+                        : plugin.network().setExit(station, args[3], world, x, y, z);
                 if (name == null) {
                     plugin.msg().send(sender, "admin.exit-bad-name");
                     return;
                 }
-                plugin.msg().send(sender, existed ? "admin.exit-moved" : "admin.exit-added", "exit", name,
-                        "station", station.name(), "x", Math.round(x), "y", Math.round(y), "z", Math.round(z),
-                        "code", station.codes().isEmpty() ? station.name().replace(' ', '-') : station.codes().get(0));
+                plugin.msg().send(sender, k + (existed ? "moved" : "added"), "exit", name,
+                        "station", station.name(), "x", Math.round(x), "y", Math.round(y), "z", Math.round(z), "code", code);
+                if (!station.hasMrt(network)) {
+                    plugin.msg().send(sender, "admin.door-no-mrt", "station", station.name());
+                }
             }
             case "link", "unlink" -> {
-                Exit exit = station.exit(args[3]);
-                if (exit == null) {
-                    plugin.msg().send(sender, "admin.exit-unknown", "exit", args[3], "station", station.name());
+                Exit door = entrance ? station.entrance(args[3]) : station.exit(args[3]);
+                if (door == null) {
+                    plugin.msg().send(sender, k + "unknown", "exit", args[3], "station", station.name());
                     return;
                 }
                 String query = args.length < 5 ? "" : Cmd.join(args, 4).trim();
+                boolean link = action.equals("link");
+                // Exits can lead to a line too (for changing there): a line code (CTL) or line name.
+                Line line = entrance ? null : findLine(network, query);
+                if (line != null) {
+                    if (station.codeOn(line.code()) == null) {
+                        plugin.msg().send(sender, "admin.exit-line-elsewhere", "line", line.color() + line.name(),
+                                "station", station.name());
+                        return;
+                    }
+                    boolean done = link ? plugin.network().linkExitLine(station, door.name(), line)
+                            : plugin.network().unlinkExitLine(station, door.name(), line);
+                    plugin.msg().send(sender, link ? "admin.exit-line-linked"
+                                    : done ? "admin.exit-line-unlinked" : "admin.exit-line-not-linked",
+                            "exit", door.name(), "station", station.name(), "line", line.color() + line.name());
+                    return;
+                }
                 Place place = network.findPlace(query);
                 if (place == null) {
                     plugin.msg().send(sender, "admin.place-unknown", "place", query);
                     return;
                 }
-                if (action.equals("unlink")) {
-                    plugin.msg().send(sender, plugin.network().unlinkExit(station, exit.name(), place)
-                            ? "admin.exit-unlinked" : "admin.exit-not-linked",
-                            "exit", exit.name(), "station", station.name(), "place", place.name());
+                if (!link) {
+                    boolean done = entrance ? plugin.network().unlinkEntrance(station, door.name(), place)
+                            : plugin.network().unlinkExit(station, door.name(), place);
+                    plugin.msg().send(sender, k + (done ? "unlinked" : "not-linked"),
+                            "exit", door.name(), "station", station.name(), "place", place.name());
                     return;
                 }
                 if (!place.stations().contains(station)) {
-                    plugin.msg().send(sender, "admin.exit-place-elsewhere", "place", place.name(),
-                            "station", station.name(), "stations", place.stationNames(),
-                            "code", station.codes().isEmpty() ? station.name().replace(' ', '-') : station.codes().get(0));
+                    plugin.msg().send(sender, k + "place-elsewhere", "place", place.name(),
+                            "station", station.name(), "stations", place.stationNames(), "code", code);
                     return;
                 }
-                plugin.network().linkExit(station, exit.name(), place);
-                plugin.msg().send(sender, "admin.exit-linked", "exit", exit.name(), "station", station.name(),
+                if (entrance) {
+                    plugin.network().linkEntrance(station, door.name(), place);
+                } else {
+                    plugin.network().linkExit(station, door.name(), place);
+                }
+                plugin.msg().send(sender, k + "linked", "exit", door.name(), "station", station.name(),
                         "place", place.name());
-                if (place.location() == null) {
+                if (!entrance && place.location() == null) {
                     plugin.msg().send(sender, "admin.exit-place-no-location", "place", place.name());
                 }
             }
             case "remove", "delete" -> {
-                Exit exit = station.exit(args[3]);
-                if (exit == null || !plugin.network().removeExit(station, exit.name())) {
-                    plugin.msg().send(sender, "admin.exit-unknown", "exit", args[3], "station", station.name());
+                Exit door = entrance ? station.entrance(args[3]) : station.exit(args[3]);
+                boolean removed = door != null && (entrance ? plugin.network().removeEntrance(station, door.name())
+                        : plugin.network().removeExit(station, door.name()));
+                if (!removed) {
+                    plugin.msg().send(sender, k + "unknown", "exit", args[3], "station", station.name());
                     return;
                 }
-                plugin.msg().send(sender, "admin.exit-removed", "exit", exit.name(), "station", station.name());
+                plugin.msg().send(sender, k + "removed", "exit", door.name(), "station", station.name());
             }
-            default -> plugin.msg().send(sender, "admin.exit-usage");
+            default -> plugin.msg().send(sender, k + "usage");
         }
     }
 
-    /** The exits of one station, or of all stations (one null and asked: unknown station). */
-    private void exitList(CommandSender sender, Station only, boolean asked) {
+    /** A line by code (CTL) or by name (CrossTown Line, crosstown-line), or null. */
+    private static Line findLine(Network network, String query) {
+        if (query == null || query.isBlank()) {
+            return null;
+        }
+        Line byCode = network.line(query.trim().toUpperCase(Locale.ROOT));
+        if (byCode != null) {
+            return byCode;
+        }
+        String key = Station.keyOf(query);
+        for (Line line : network.lines()) {
+            if (Station.keyOf(line.name()).equals(key)) {
+                return line;
+            }
+        }
+        return null;
+    }
+
+    /** The exits or entrances of one station, or of all stations (only null and asked: unknown station). */
+    private void doorList(CommandSender sender, Station only, boolean asked, boolean entrance) {
+        String k = entrance ? "admin.entrance-" : "admin.exit-";
         Network network = plugin.network().network();
         if (asked && only == null) {
-            plugin.msg().send(sender, "admin.exit-usage");
+            plugin.msg().send(sender, k + "usage");
             return;
         }
         int count = 0;
         for (Station station : only != null ? List.of(only) : network.stations()) {
-            List<Exit> exits = station.exits();
-            if (exits.isEmpty()) {
+            List<Exit> doors = entrance ? station.entrances() : station.exits();
+            if (doors.isEmpty()) {
                 continue;
             }
             plugin.msg().line(sender, "admin.exit-station", "station", station.name(), "codes", station.codeLabel());
-            for (Exit exit : exits) {
+            for (Exit door : doors) {
                 count++;
                 List<String> places = new ArrayList<>();
-                for (String key : exit.placeKeys()) {
+                for (String key : door.placeKeys()) {
                     Place place = network.findPlace(key);
                     places.add(place == null ? key : place.name());
                 }
-                var loc = exit.location();
-                plugin.msg().line(sender, "admin.exit-entry", "exit", exit.name(),
+                List<String> lines = new ArrayList<>();
+                for (String lineCode : door.lineCodes()) {
+                    Line line = network.line(lineCode);
+                    lines.add(line == null ? lineCode : line.color() + line.name());
+                }
+                var loc = door.location();
+                String placesText = places.isEmpty() ? (lines.isEmpty() ? plugin.msg().get(k + "no-places") : "")
+                        : String.join("&7, &f", places);
+                if (!lines.isEmpty()) {
+                    placesText += plugin.msg().get("admin.exit-entry-lines", "lines", String.join("&7, ", lines));
+                    if (places.isEmpty()) {
+                        placesText = placesText.replaceFirst("^&7, ", "&7");
+                    }
+                }
+                plugin.msg().line(sender, k + "entry", "exit", door.name(),
                         "where", loc == null ? "?" : Math.round(loc.x()) + ", " + Math.round(loc.y()) + ", " + Math.round(loc.z()),
-                        "places", places.isEmpty() ? plugin.msg().get("admin.exit-no-places")
-                                : String.join("&7, &f", places));
+                        "places", placesText);
             }
         }
         if (count == 0) {
-            plugin.msg().line(sender, only == null ? "admin.exit-none" : "admin.exit-none-here",
+            plugin.msg().line(sender, k + (only == null ? "none" : "none-here"),
                     "station", only == null ? "" : only.name());
-            plugin.msg().line(sender, "admin.exit-usage");
+            plugin.msg().line(sender, k + "usage");
         }
     }
 
@@ -1125,7 +1185,7 @@ public final class LuminaCommand implements TabExecutor {
         if (args.length == 1) {
             List<String> subs = new ArrayList<>(List.of("help", "where", "shop", "walkthrough", "planner"));
             if (sender.hasPermission("lumina.admin")) {
-                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "update", "version", "job", "questreset", "trains", "exit"));
+                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "update", "version", "job", "questreset", "trains", "exit", "entrance"));
             }
             return Cmd.filter(subs, args[0]);
         }
@@ -1142,7 +1202,7 @@ public final class LuminaCommand implements TabExecutor {
                 case "city" -> Cmd.filter(args[1], "set", "show", "info");
                 case "pos", "positions" -> Cmd.filter(args[1], "done", "clear");
                 case "place", "places" -> Cmd.filter(args[1], "add", "here", "remove", "list");
-                case "exit", "exits" -> Cmd.filter(args[1], "add", "link", "unlink", "remove", "list");
+                case "exit", "exits", "entrance", "entrances" -> Cmd.filter(args[1], "add", "link", "unlink", "remove", "list");
                 case "fares", "fare" -> Cmd.filter(args[1], "set");
                 case "walkthrough", "tour", "tutorial" -> Cmd.filter(args[1], "skip");
                 case "district", "districts" -> Cmd.filter(args[1], "add", "remove", "list");
@@ -1150,7 +1210,8 @@ public final class LuminaCommand implements TabExecutor {
                 default -> List.of();
             };
         }
-        if ((sub.equals("exit") || sub.equals("exits")) && args.length >= 3) {
+        boolean entranceSub = sub.equals("entrance") || sub.equals("entrances");
+        if ((sub.equals("exit") || sub.equals("exits") || entranceSub) && args.length >= 3) {
             Network network = plugin.network().network();
             if (args.length == 3) {
                 return network.completions(args[2]);
@@ -1159,7 +1220,7 @@ public final class LuminaCommand implements TabExecutor {
             String action = args[1].toLowerCase(Locale.ROOT);
             if (station != null && args.length == 4 && !action.equals("add")) {
                 List<String> names = new ArrayList<>();
-                for (Exit exit : station.exits()) {
+                for (Exit exit : entranceSub ? station.entrances() : station.exits()) {
                     names.add(exit.name());
                 }
                 return Cmd.filter(names, args[3]);
@@ -1168,6 +1229,13 @@ public final class LuminaCommand implements TabExecutor {
                 // Place names have spaces: complete the word being typed from the places at this station.
                 String typed = Cmd.join(args, 4).toLowerCase(Locale.ROOT);
                 List<String> words = new ArrayList<>();
+                if (!entranceSub && args.length == 5) {
+                    for (String lineCode : station.lineCodes()) {
+                        if (lineCode.toLowerCase(Locale.ROOT).startsWith(typed)) {
+                            words.add(lineCode); // exits can lead to a line too
+                        }
+                    }
+                }
                 for (Place place : network.placesAt(station)) {
                     if (place.name().toLowerCase(Locale.ROOT).startsWith(typed)) {
                         String[] parts = place.name().split(" ");

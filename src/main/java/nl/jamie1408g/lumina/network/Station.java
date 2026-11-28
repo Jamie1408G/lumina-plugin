@@ -20,6 +20,7 @@ public final class Station {
     private StationLocation location;
     private final Map<String, StationLocation> platforms = new LinkedHashMap<>();
     private final Map<String, Exit> exits = new LinkedHashMap<>();
+    private final Map<String, Exit> entrances = new LinkedHashMap<>();
 
     Station(String name) {
         this.name = name;
@@ -135,6 +136,54 @@ public final class Station {
             }
         }
         return null;
+    }
+
+    /** The exit to take when changing to this line here, or null when none is linked to it. */
+    public Exit exitForLine(String lineCode) {
+        for (Exit exit : exits.values()) {
+            if (exit.leadsToLine(lineCode)) {
+                return exit;
+            }
+        }
+        return null;
+    }
+
+    /** The entrances of this station (ground level), in the order they were added. */
+    public List<Exit> entrances() {
+        return List.copyOf(entrances.values());
+    }
+
+    /** An entrance by name ("A", "Entrance A", "a"), or null. */
+    public Exit entrance(String name) {
+        return entrances.get(Exit.keyOf(Exit.withoutWord(name, "entrance")));
+    }
+
+    void setEntrance(Exit entrance) {
+        entrances.put(entrance.key(), entrance);
+    }
+
+    /** The entrance to use coming from a place, or null when none is linked to it. */
+    public Exit entranceFor(Place place) {
+        if (place == null) {
+            return null;
+        }
+        for (Exit entrance : entrances.values()) {
+            if (entrance.leadsTo(place)) {
+                return entrance;
+            }
+        }
+        return null;
+    }
+
+    /** Whether an MRT line stops here (exits and entrances are only used for MRT). */
+    public boolean hasMrt(Network network) {
+        for (String code : codesByLine.keySet()) {
+            Line line = network.line(code);
+            if (line != null && !line.isLrt()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Where this line stops here: its own platform, or else the station's location (or null). */

@@ -122,8 +122,8 @@ public final class RouteCommand implements TabExecutor {
                 "fare", Money.format(fare));
         if (from.place() != null) {
             plugin.msg().line(sender, "route.start-at", "station", route.from().name(), "place", from.place().name());
-            var entrance = route.from().exitFor(from.place());
-            if (entrance != null) {
+            var entrance = route.from().entranceFor(from.place());
+            if (entrance != null && !route.legs().isEmpty() && !route.legs().get(0).line().isLrt()) {
                 plugin.msg().line(sender, "route.entrance", "exit", entrance.name(), "station", route.from().name());
             }
         }
@@ -133,6 +133,10 @@ public final class RouteCommand implements TabExecutor {
             if (i > 0) {
                 plugin.msg().line(sender, "route.transfer", "station", leg.from().name(),
                         "line", leg.line().color() + leg.line().name());
+                var via = route.legs().get(i - 1).line().isLrt() ? null : leg.from().exitForLine(leg.line().code());
+                if (via != null) {
+                    plugin.msg().line(sender, "route.transfer-exit", "exit", via.name());
+                }
             }
             String fromCode = leg.from().codeOn(leg.line().code());
             String toCode = leg.to().codeOn(leg.line().code());
@@ -145,7 +149,8 @@ public final class RouteCommand implements TabExecutor {
         }
         if (to.place() != null) {
             plugin.msg().line(sender, "route.alight-for", "station", route.to().name(), "place", to.place().name());
-            var exit = route.to().exitFor(to.place());
+            var exit = route.legs().isEmpty() || route.legs().get(route.legs().size() - 1).line().isLrt()
+                    ? null : route.to().exitFor(to.place());
             if (exit != null) {
                 plugin.msg().line(sender, "route.exit", "exit", exit.name(), "place", to.place().name());
             }
