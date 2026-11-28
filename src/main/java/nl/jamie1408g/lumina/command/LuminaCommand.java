@@ -484,6 +484,78 @@ public final class LuminaCommand implements TabExecutor {
         }
     }
 
+    /** /lumina place add <station> <place> | remove <place> | list: destinations for the journey planner. */
+    private void place(CommandSender sender, String[] args) {
+        if (!check(sender, "lumina.admin.network")) {
+            return;
+        }
+        String action = args.length < 2 ? "list" : args[1].toLowerCase(Locale.ROOT);
+        switch (action) {
+            case "add" -> {
+                if (args.length < 4) {
+                    plugin.msg().send(sender, "admin.place-usage");
+                    return;
+                }
+                Station station = plugin.network().network().findStation(args[2]);
+                if (station == null) {
+                    plugin.msg().send(sender, "route.unknown-station", "station", args[2]);
+                    return;
+                }
+                String name = Cmd.join(args, 3).trim();
+                if (name.contains(".")) {
+                    plugin.msg().send(sender, "admin.place-dot");
+                    return;
+                }
+                if (!plugin.network().addPlace(name, station)) {
+                    plugin.msg().send(sender, "admin.place-is-station", "place", name);
+                    return;
+                }
+                Place place = plugin.network().network().findPlace(name);
+                plugin.msg().send(sender, "admin.place-added", "place", place == null ? name : place.name(),
+                        "stations", place == null ? station.name() : place.stationNames());
+            }
+            case "here", "setlocation" -> {
+                if (!(sender instanceof Player player)) {
+                    playersOnly(sender);
+                    return;
+                }
+                String name = args.length < 3 ? "" : Cmd.join(args, 2).trim();
+                Place place = plugin.network().network().findPlace(name);
+                if (place == null) {
+                    plugin.msg().send(sender, "admin.place-unknown", "place", name);
+                    return;
+                }
+                plugin.network().setPlaceLocation(place, player.getLocation());
+                plugin.msg().send(sender, "admin.place-here", "place", place.name(),
+                        "x", player.getLocation().getBlockX(), "y", player.getLocation().getBlockY(),
+                        "z", player.getLocation().getBlockZ());
+            }
+            case "remove", "delete" -> {
+                String name = args.length < 3 ? "" : Cmd.join(args, 2).trim();
+                Place place = plugin.network().network().findPlace(name);
+                if (place == null || !plugin.network().removePlace(place.name())) {
+                    plugin.msg().send(sender, "admin.place-unknown", "place", name);
+                    return;
+                }
+                plugin.msg().send(sender, "admin.place-removed", "place", place.name());
+            }
+            case "list" -> {
+                var places = plugin.network().network().places();
+                plugin.msg().line(sender, "metro.places-header", "count", places.size());
+                for (Place place : places) {
+                    var loc = place.location();
+                    plugin.msg().line(sender, "admin.place-entry", "place", place.name(), "stations", place.stationNames(),
+                            "where", loc == null ? plugin.msg().get("admin.place-no-location", "place", place.name())
+                                    : plugin.msg().get("admin.place-location", "x", Math.round(loc.x()), "z", Math.round(loc.z())));
+                }
+                if (places.isEmpty()) {
+                    plugin.msg().line(sender, "admin.place-usage");
+                }
+            }
+            default -> plugin.msg().send(sender, "admin.place-usage");
+        }
+    }
+
     /** /lumina pos [done | clear]: the positions you've set; done makes the city border from them. */
     private void positions(CommandSender sender, String[] args) {
         if (!sender.hasPermission("lumina.admin.property") && !check(sender, "lumina.admin.city")) {
