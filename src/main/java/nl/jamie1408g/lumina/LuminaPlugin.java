@@ -1,6 +1,5 @@
 package nl.jamie1408g.lumina;
 
-import nl.jamie1408g.lumina.bike.BikeShare;
 import nl.jamie1408g.lumina.card.CardCleanup;
 import nl.jamie1408g.lumina.card.FaregateListener;
 import nl.jamie1408g.lumina.card.LrtFareListener;
@@ -12,7 +11,6 @@ import nl.jamie1408g.lumina.shop.ShopManager;
 import nl.jamie1408g.lumina.update.Updater;
 import nl.jamie1408g.lumina.command.TravelCommand;
 import nl.jamie1408g.lumina.command.JobCommand;
-import nl.jamie1408g.lumina.command.BikeCommand;
 import nl.jamie1408g.lumina.command.LawsCommand;
 import nl.jamie1408g.lumina.command.LumiCoinsCommand;
 import nl.jamie1408g.lumina.command.LuminaCommand;
@@ -67,7 +65,6 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
     private PassManager passes;
     private LagMonitor lag;
     private BukkitTask autosave;
-    private BikeShare bikes;
 
     @Override
     public void onEnable() {
@@ -112,8 +109,6 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         cardCleanup.load();
         lag = new LagMonitor(this);
         lag.load();
-        bikes = new BikeShare(this);
-        bikes.load();
 
         Bukkit.getPluginManager().registerEvents(this, this);
         Bukkit.getPluginManager().registerEvents(gates, this);
@@ -129,7 +124,6 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(passes, this);
         Bukkit.getPluginManager().registerEvents(cardCleanup, this);
         Bukkit.getPluginManager().registerEvents(lag, this);
-        Bukkit.getPluginManager().registerEvents(bikes, this);
 
         register("lumina", new LuminaCommand(this));
         register("route", new RouteCommand(this));
@@ -140,7 +134,6 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         register("lquests", new QuestCommand(this));
         register("property", new PropertyCommand(this));
         register("lulaws", new LawsCommand(this));
-        register("bike", new BikeCommand(this));
 
         for (Player player : Bukkit.getOnlinePlayers()) {
             data(player);
@@ -156,9 +149,6 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         }
         if (guide != null) {
             guide.stopAll();
-        }
-        if (bikes != null) {
-            bikes.shutdown(); // ends every ride (no fine) before the balances are saved
         }
         if (planner != null) {
             planner.closeAll();
@@ -198,8 +188,6 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         planner.load();
         passes.load();
         lag.load();
-        bikes.loadSettings();
-        bikes.reloadViews();
         startAutosave();
     }
 
@@ -230,10 +218,6 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
     public PlayerData data(Player player) {
         return storage.getOrCreate(player.getUniqueId(), player.getName(),
                 Money.fromDouble(getConfig().getDouble("lumicoins.starting-balance", 50)));
-    }
-
-    public BikeShare bikes() {
-        return bikes;
     }
 
     public Msg msg() {

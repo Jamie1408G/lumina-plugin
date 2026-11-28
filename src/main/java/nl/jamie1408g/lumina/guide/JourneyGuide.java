@@ -18,7 +18,6 @@ import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
 import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.entity.Minecart;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -345,8 +344,8 @@ public final class JourneyGuide implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onGetOff(VehicleExitEvent event) {
-        if (!(event.getExited() instanceof Player player) || !(event.getVehicle() instanceof Minecart)) {
-            return; // trains only (not a shared bike)
+        if (!(event.getExited() instanceof Player player)) {
+            return;
         }
         Guide guide = guides.get(player.getUniqueId());
         if (guide == null || guide.phase().kind() != Kind.RIDE) {
@@ -402,7 +401,7 @@ public final class JourneyGuide implements Listener {
         double toGetOff = getOff == null ? -1 : distance(l, getOff);
         int left = stopsLeft(player, phase);
         // Pulling into the station to get off at (not while still waiting at the one before it).
-        boolean arriving = onTrain(player) && toGetOff >= 0 && toGetOff <= stationRadius + 32;
+        boolean arriving = player.isInsideVehicle() && toGetOff >= 0 && toGetOff <= stationRadius + 32;
         boolean nextIsIt = left == 1 || arriving;
         if (guide.bar != null) {
             guide.bar.setColor(arriving ? BarColor.RED : nextIsIt ? BarColor.YELLOW : BarColor.BLUE);
@@ -428,15 +427,10 @@ public final class JourneyGuide implements Listener {
             player.playSound(l, Sound.BLOCK_NOTE_BLOCK_BELL, 0.8f, 1.2f);
         }
         // Got off near the station without the event noticing (or no train involved): carry on.
-        if (!onTrain(player) && toGetOff >= 0 && toGetOff <= Math.min(stationRadius, 24)
+        if (!player.isInsideVehicle() && toGetOff >= 0 && toGetOff <= Math.min(stationRadius, 24)
                 && System.currentTimeMillis() - guide.since > 5000) {
             gotOff(player, guide);
         }
-    }
-
-    /** In a train (a minecart), not on a shared bike. */
-    private static boolean onTrain(Player player) {
-        return player.getVehicle() instanceof Minecart;
     }
 
     /** Stops left on this ride, from the station the player is nearest to (within 100 blocks), or -1. */
@@ -480,7 +474,7 @@ public final class JourneyGuide implements Listener {
             arrive(player, guide, true);
             return;
         }
-        if (!"place".equals(phase.what()) && onTrain(player) && distance <= stationRadius) {
+        if (!"place".equals(phase.what()) && player.isInsideVehicle() && distance <= stationRadius) {
             arrive(player, guide, false); // already on the train at this station
             return;
         }
@@ -566,7 +560,7 @@ public final class JourneyGuide implements Listener {
     }
 
     /** Minecraft yaw: 0 = south (+z), 90 = west (-x); turning right makes it bigger. */
-    public static String arrow(float yaw, double dx, double dz) {
+    static String arrow(float yaw, double dx, double dz) {
         double towards = Math.toDegrees(Math.atan2(-dx, dz));
         double relative = ((towards - yaw) % 360 + 540) % 360 - 180; // -180 .. 180, 0 = straight ahead
         int index = (int) Math.round(relative / 45);

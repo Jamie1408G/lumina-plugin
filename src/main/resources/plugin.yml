@@ -30,11 +30,6 @@ commands:
     usage: /travel [info|history|pass]
     aliases: [luminacard, lcard, card, trips]
     permission: lumina.use
-  bike:
-    description: Bike share - your E-Step or E-Bike ride, and the nearest hubs
-    usage: /bike [hubs]
-    aliases: [bikes, bikeshare, ebike, estep]
-    permission: lumina.use
   luminajob:
     description: City jobs in Lumina
     usage: /luminajob <list|join|leave|duty|who|info|request|requests|accept|done|drop|cancel>
@@ -76,7 +71,6 @@ permissions:
       lumina.admin.city: true
       lumina.admin.update: true
       lumina.admin.lag: true
-      lumina.admin.bikes: true
       lumina.property.bypass: true
   lumina.admin.reload:
     description: Reload Lumina configs
@@ -113,7 +107,4 @@ permissions:
     default: op
   lumina.property.bypass:
     description: Build in any Lumina property
-    default: op
-  lumina.admin.bikes:
-    description: Make, fill and remove Bike Share hubs (/lumina bikehub)
     default: op

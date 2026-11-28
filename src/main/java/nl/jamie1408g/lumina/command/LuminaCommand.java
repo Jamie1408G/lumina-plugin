@@ -130,11 +130,6 @@ public final class LuminaCommand implements TabExecutor {
             case "property" -> property(sender, args);
             case "place", "places" -> place(sender, args);
             case "gate", "gates" -> gate(sender, args);
-            case "bikehub", "bikehubs", "bikeshare" -> {
-                if (check(sender, "lumina.admin.bikes")) {
-                    plugin.bikes().admin(sender, args);
-                }
-            }
             case "lag", "tps", "lagfinder" -> lag(sender, args);
             case "where" -> {
                 if (!(sender instanceof Player player)) {
@@ -867,7 +862,7 @@ public final class LuminaCommand implements TabExecutor {
         if (args.length == 1) {
             List<String> subs = new ArrayList<>(List.of("help", "where", "shop", "walkthrough", "planner"));
             if (sender.hasPermission("lumina.admin")) {
-                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "bikehub", "fares", "update", "version", "job", "questreset"));
+                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "update", "version", "job", "questreset"));
             }
             return Cmd.filter(subs, args[0]);
         }
@@ -880,7 +875,6 @@ public final class LuminaCommand implements TabExecutor {
                 case "setstation" -> plugin.network().network().completions(args[1]);
                 case "property" -> Cmd.filter(args[1], "create", "delete", "price", "evict");
                 case "gate", "gates" -> Cmd.filter(args[1], "place", "remove", "rebuild", "list");
-                case "bikehub", "bikehubs", "bikeshare" -> Cmd.filter(args[1], "add", "stock", "remove", "list", "rebuild");
                 case "lag", "tps", "lagfinder" -> Cmd.filter(args[1], "scan", "history", "tp", "alerts");
                 case "city" -> Cmd.filter(args[1], "set", "show", "info");
                 case "pos", "positions" -> Cmd.filter(args[1], "done", "clear");
@@ -904,10 +898,6 @@ public final class LuminaCommand implements TabExecutor {
                 }
                 return Cmd.filter(names, args[2]);
             }
-        }
-        if (args.length == 3 && (sub.equals("bikehub") || sub.equals("bikehubs") || sub.equals("bikeshare"))
-                && (args[1].equalsIgnoreCase("stock") || args[1].equalsIgnoreCase("remove"))) {
-            return Cmd.filter(plugin.bikes().hubIds(), args[2]);
         }
         if (args.length == 3 && sub.equals("trips")) {
             return Cmd.filter(args[2], "reset");
