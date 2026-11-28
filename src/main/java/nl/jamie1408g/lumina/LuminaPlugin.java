@@ -5,6 +5,7 @@ import nl.jamie1408g.lumina.card.FaregateListener;
 import nl.jamie1408g.lumina.card.LrtFareListener;
 import nl.jamie1408g.lumina.card.ModelGateManager;
 import nl.jamie1408g.lumina.card.PassManager;
+import nl.jamie1408g.lumina.lag.LagMonitor;
 import nl.jamie1408g.lumina.machine.MachineMenu;
 import nl.jamie1408g.lumina.machine.TicketMachineManager;
 import nl.jamie1408g.lumina.city.CityManager;
@@ -64,6 +65,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
     private PassManager passes;
     private TicketMachineManager machines;
     private MachineMenu machineMenu;
+    private LagMonitor lag;
     private BukkitTask autosave;
 
     @Override
@@ -109,6 +111,8 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         machines.load();
         machineMenu = new MachineMenu(this);
         machineMenu.load();
+        lag = new LagMonitor(this);
+        lag.load();
 
         Bukkit.getPluginManager().registerEvents(this, this);
         Bukkit.getPluginManager().registerEvents(gates, this);
@@ -123,6 +127,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(passes, this);
         Bukkit.getPluginManager().registerEvents(machines, this);
         Bukkit.getPluginManager().registerEvents(machineMenu, this);
+        Bukkit.getPluginManager().registerEvents(lag, this);
 
         register("lumina", new LuminaCommand(this));
         register("route", new RouteCommand(this));
@@ -151,6 +156,9 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         }
         if (machineMenu != null) {
             machineMenu.closeAll();
+        }
+        if (lag != null) {
+            lag.stop();
         }
         if (gates != null) {
             gates.closeAll();
@@ -184,6 +192,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         guide.load();
         passes.load();
         machineMenu.load();
+        lag.load();
         startAutosave();
     }
 
@@ -270,6 +279,10 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
 
     public MachineMenu machineMenu() {
         return machineMenu;
+    }
+
+    public LagMonitor lag() {
+        return lag;
     }
 
     public JobManager jobs() {

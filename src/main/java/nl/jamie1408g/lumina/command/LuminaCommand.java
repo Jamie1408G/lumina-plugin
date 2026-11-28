@@ -139,6 +139,7 @@ public final class LuminaCommand implements TabExecutor {
             case "place", "places" -> place(sender, args);
             case "gate", "gates" -> gate(sender, args);
             case "machine", "machines", "ticketmachine" -> machine(sender, args);
+            case "lag", "tps", "lagfinder" -> lag(sender, args);
             case "where" -> {
                 if (!(sender instanceof Player player)) {
                     playersOnly(sender);
@@ -638,6 +639,117 @@ public final class LuminaCommand implements TabExecutor {
         }
     }
 
+    /** /lumina lag [scan | history | tp <n> | alerts on|off]: where on the server lag comes from. */
+    private void lag(CommandSender sender, String[] args) {
+        if (!check(sender, "lumina.admin.lag")) {
+            return;
+        }
+        var lag = plugin.lag();
+        String action = args.length < 2 ? "status" : args[1].toLowerCase(Locale.ROOT);
+        switch (action) {
+            case "status" -> {
+                if (!lag.enabled()) {
+                    plugin.msg().send(sender, "lag.disabled");
+                    return;
+                }
+                int[] totals = lag.totals();
+                double mspt = lag.mspt();
+                plugin.msg().line(sender, "lag.status", "tps1", nl.jamie1408g.lumina.lag.LagMonitor.fmt(lag.tps(1)),
+                        "tps10", nl.jamie1408g.lumina.lag.LagMonitor.fmt(lag.tps(10)),
+                        "tps60", nl.jamie1408g.lumina.lag.LagMonitor.fmt(lag.tps(60)),
+                        "worst", lag.worstTick(60), "spikes", lag.spikes(60), "spike-ms", lag.spikeMs(),
+                        "mspt", mspt < 0 ? "-" : String.format(Locale.ROOT, "%.1f", mspt),
+                        "chunks", String.format("%,d", totals[0]), "entities", String.format("%,d", totals[1]));
+                plugin.msg().line(sender, "lag.top-header");
+                suspects(sender, lag.lastSuspects(), 5);
+            }
+            case "scan" -> {
+                plugin.msg().line(sender, "lag.scan-header");
+                suspects(sender, lag.scan(10), 10);
+            }
+            case "history", "log" -> {
+                var events = lag.history();
+                plugin.msg().line(sender, "lag.history-header", "count", events.size());
+                for (int i = 0; i < events.size() && i < 10; i++) {
+                    var e = events.get(i);
+                    var top = e.suspects().isEmpty() ? null : e.suspects().get(0);
+                    plugin.msg().line(sender, "lag.history-entry", "time", e.time(),
+                            "tps", nl.jamie1408g.lumina.lag.LagMonitor.fmt(e.tps()), "worst", e.worstTickMs(),
+                            "where", top == null ? "-" : top.world + " " + top.blockX() + ", " + top.blockZ(),
+                            "reasons", top == null ? "" : top.reasons(2));
+                }
+                if (events.isEmpty()) {
+                    plugin.msg().line(sender, "lag.history-none");
+                } else {
+                    plugin.msg().line(sender, "lag.history-file");
+                    if (sender instanceof Player player && !events.isEmpty()) {
+                        lag.remember(player, events.get(0).suspects());
+                    }
+                }
+            }
+            case "tp" -> {
+                if (!(sender instanceof Player player)) {
+                    playersOnly(sender);
+                    return;
+                }
+                int rank;
+                try {
+                    rank = args.length < 3 ? 1 : Integer.parseInt(args[2]);
+                } catch (NumberFormatException e) {
+                    rank = -1;
+                }
+                var s = lag.shownTo(player, rank);
+                var world = s == null ? null : Bukkit.getWorld(s.world);
+                if (world == null) {
+                    plugin.msg().send(sender, "lag.tp-unknown");
+                    return;
+                }
+                int y = world.getHighestBlockYAt(s.blockX(), s.blockZ()) + 1;
+                player.teleport(new Location(world, s.blockX() + 0.5, y, s.blockZ() + 0.5, player.getLocation().getYaw(), 30f));
+                plugin.msg().send(sender, "lag.tp", "world", s.world, "x", s.blockX(), "y", y, "z", s.blockZ(),
+                        "reasons", s.reasons(4));
+            }
+            case "alerts" -> {
+                if (!(sender instanceof Player player)) {
+                    playersOnly(sender);
+                    return;
+                }
+                boolean on = args.length < 3 ? !lag.alertsOn(player) : !args[2].equalsIgnoreCase("off");
+                lag.setAlerts(player, on);
+                plugin.msg().send(sender, on ? "lag.alerts-on" : "lag.alerts-off");
+            }
+            default -> plugin.msg().send(sender, "lag.usage");
+        }
+    }
+
+    /** Lists chunks with their causes; for players each line can be clicked to teleport there. */
+    private void suspects(CommandSender sender, List<nl.jamie1408g.lumina.lag.LagMonitor.Suspect> list, int max) {
+        if (list.isEmpty()) {
+            plugin.msg().line(sender, "lag.none");
+            return;
+        }
+        if (sender instanceof Player player) {
+            plugin.lag().remember(player, list);
+        }
+        for (int i = 0; i < list.size() && i < max; i++) {
+            var s = list.get(i);
+            String text = plugin.msg().get("lag.entry", "rank", i + 1, "world", s.world, "x", s.blockX(), "z", s.blockZ(),
+                    "cx", s.cx, "cz", s.cz, "score", String.format("%,d", Math.round(s.score)), "reasons", s.reasons(4),
+                    "near", s.nearPlayer == null ? "" : plugin.msg().get("lag.near", "player", s.nearPlayer));
+            if (sender instanceof Player player) {
+                net.md_5.bungee.api.chat.TextComponent line = new net.md_5.bungee.api.chat.TextComponent(
+                        net.md_5.bungee.api.chat.TextComponent.fromLegacyText(text));
+                line.setClickEvent(new net.md_5.bungee.api.chat.ClickEvent(
+                        net.md_5.bungee.api.chat.ClickEvent.Action.RUN_COMMAND, "/lumina lag tp " + (i + 1)));
+                line.setHoverEvent(new net.md_5.bungee.api.chat.HoverEvent(net.md_5.bungee.api.chat.HoverEvent.Action.SHOW_TEXT,
+                        new net.md_5.bungee.api.chat.hover.content.Text(plugin.msg().get("lag.click-tp"))));
+                player.spigot().sendMessage(line);
+            } else {
+                sender.sendMessage(text);
+            }
+        }
+    }
+
     /** /lumina machine place | remove | rebuild | list: ticket machines. */
     private void machine(CommandSender sender, String[] args) {
         if (!check(sender, "lumina.admin.signs")) {
@@ -772,7 +884,7 @@ public final class LuminaCommand implements TabExecutor {
         if (args.length == 1) {
             List<String> subs = new ArrayList<>(List.of("help", "where", "shop", "walkthrough"));
             if (sender.hasPermission("lumina.admin")) {
-                subs.addAll(List.of("reload", "setstation", "network", "machine", "pos1", "pos2", "pos3", "pos4", "pos5", "pos6", "pos", "city", "place", "district", "property", "gate", "fares", "update", "version", "givecard",
+                subs.addAll(List.of("reload", "setstation", "network", "machine", "lag", "pos1", "pos2", "pos3", "pos4", "pos5", "pos6", "pos", "city", "place", "district", "property", "gate", "fares", "update", "version", "givecard",
                         "card", "blockcard", "unblockcard", "job", "questreset"));
             }
             return Cmd.filter(subs, args[0]);
@@ -787,6 +899,7 @@ public final class LuminaCommand implements TabExecutor {
                 case "property" -> Cmd.filter(args[1], "create", "delete", "price", "evict");
                 case "gate", "gates" -> Cmd.filter(args[1], "place", "remove", "rebuild", "list");
                 case "machine", "machines", "ticketmachine" -> Cmd.filter(args[1], "place", "remove", "rebuild", "list");
+                case "lag", "tps", "lagfinder" -> Cmd.filter(args[1], "scan", "history", "tp", "alerts");
                 case "city" -> Cmd.filter(args[1], "set", "show", "info");
                 case "pos", "positions" -> Cmd.filter(args[1], "clear");
                 case "place", "places" -> Cmd.filter(args[1], "add", "here", "remove", "list");

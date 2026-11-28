@@ -70,6 +70,7 @@ permissions:
       lumina.admin.property: true
       lumina.admin.city: true
       lumina.admin.update: true
+      lumina.admin.lag: true
       lumina.property.bypass: true
   lumina.admin.reload:
     description: Reload Lumina configs
@@ -100,6 +101,9 @@ permissions:
     default: op
   lumina.admin.update:
     description: Check for and download Lumina updates, and get told about them
+    default: op
+  lumina.admin.lag:
+    description: See where on the server lag comes from (/lumina lag), and get lag alerts
     default: op
   lumina.property.bypass:
     description: Build in any Lumina property

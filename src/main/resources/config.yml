@@ -77,6 +77,20 @@ pass:
   price: 100.00
   days: 30
 
+# ---------- Lag finder ----------
+# Measures the TPS and counts per chunk, in every world, what's going on (redstone, pistons,
+# flowing water/lava, mob spawns, dropped items, explosions, new chunks, mobs, items, minecarts,
+# hoppers). When the TPS drops below alert-below-tps or one tick takes spike-ms or longer, the
+# busiest places are reported to staff (lumina.admin.lag) and written to lag.log. /lumina lag
+lag:
+  enabled: true
+  alert-below-tps: 18.0
+  spike-ms: 250
+  # Counting window; the busiest chunks are worked out at the end of each.
+  window-seconds: 10
+  # At most one chat alert per this many seconds (reports are still logged).
+  alert-cooldown-seconds: 60
+
 # ---------- Ticket machines ----------
 # Placed with /lumina machine place. The amounts on the Top up screen (up to 7).
 machine:
