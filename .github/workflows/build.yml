@@ -115,12 +115,16 @@ jobs:
           echo 'scoreboard objectives add luminatest dummy' > $D/data/luminatest/function/load.mcfunction
           for i in $(seq 1 3000); do echo 'scoreboard players add #t luminatest 1'; done > $D/data/luminatest/function/tick.mcfunction
           for i in $(seq 1 500); do echo 'scoreboard players add #s luminatest 1'; done > $D/data/luminatest/function/second.mcfunction
+          # Out of the box the guard must be off: nothing (powers included) gets slowed down.
+          unzip -p plugins/Lumina.jar config.yml | grep -q '^    guard: false' || { echo "::error::lag.datapacks.guard must be false by default"; exit 1; }
           # The normal config, but the guard acts on any datapack, so it can be seen working.
           mkdir -p plugins/Lumina
           unzip -p plugins/Lumina.jar config.yml \
             | sed -e 's/slow-down-above-mspt: 45/slow-down-above-mspt: 0/' \
                   -e 's/speed-up-below-mspt: 35/speed-up-below-mspt: -1/' \
-                  -e 's/    min-ms: 2.0/    min-ms: 0.01/' > plugins/Lumina/config.yml
+                  -e 's/    min-ms: 2.0/    min-ms: 0.01/' \
+                  -e 's/    guard: false/    guard: true/' > plugins/Lumina/config.yml
+          grep -q '    guard: true' plugins/Lumina/config.yml
           grep -q 'slow-down-above-mspt: 0' plugins/Lumina/config.yml
 
       - name: Run server with Lumina

@@ -30,7 +30,7 @@ import java.util.Set;
  * puts a {@link DatapackTimer} in front of the list of #minecraft:tick functions. That shows per
  * datapack how much of every tick it costs (/lumina lag datapacks).
  *
- * With the guard on, while the server can't keep up (MSPT above the limit) the most expensive
+ * The guard is off by default: timing alone changes nothing. With the guard on, while the server can't keep up (MSPT above the limit) the most expensive
  * datapack runs its tick functions every 2nd tick instead of every tick, then every 3rd, ... up to
  * the maximum, one step every 5 seconds, until the server keeps up again. When it does, they go
  * back step by step. A lagging server slows everything down for everyone (at 10 TPS everything
@@ -51,7 +51,7 @@ public final class DatapackGuard {
     private final Map<Class<?>, Method> idMethods = new HashMap<>();
 
     private boolean timingEnabled = true;
-    private boolean guardEnabled = true;
+    private boolean guardEnabled = false;
     private Boolean guardOverride; // set with /lumina lag datapacks guard on|off, until restart
     private DatapackTimer.Settings settings =
             new DatapackTimer.Settings(45, 35, 2.0, 3, Set.of());
@@ -74,7 +74,7 @@ public final class DatapackGuard {
     public void load() {
         FileConfiguration c = plugin.getConfig();
         timingEnabled = c.getBoolean("lag.datapacks.timing", true);
-        guardEnabled = c.getBoolean("lag.datapacks.guard", true);
+        guardEnabled = c.getBoolean("lag.datapacks.guard", false);
         double above = c.getDouble("lag.datapacks.slow-down-above-mspt", 45);
         double below = Math.min(above - 1, c.getDouble("lag.datapacks.speed-up-below-mspt", 35));
         Set<String> never = new HashSet<>();
