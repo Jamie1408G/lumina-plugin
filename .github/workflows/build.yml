@@ -156,8 +156,15 @@ jobs:
             echo "$cmd" >&3
             sleep 1
           done
-          # The datapack guard waits a minute after starting, then acts every 5 seconds.
-          sleep 45
+          # Station exits (meanwhile the datapack guard waits a minute after starting, then acts every 5 seconds).
+          for cmd in "lumina exit add LM3 A 100 64 100" "lumina exit add LM3 B 120 64 100" \
+                     "lumina exit link LM3 A Awards Center" "lumina exit list" "route tanjong gateway awards center" \
+                     "metro station bukit simei" "lumina exit add LM3 a 101 64 100" "lumina exit link LM1 A Awards Center" \
+                     "lumina exit unlink LM3 A Awards Center" "lumina exit remove LM3 B" "lumina exit list LM3"; do
+            echo "$cmd" >&3
+            sleep 1
+          done
+          sleep 34
           for cmd in "lumina lag datapacks" "lumina lag" "lumina lag datapacks normal luminatest" "lumina lag datapacks"; do
             echo "$cmd" >&3
             sleep 1
@@ -190,6 +197,14 @@ jobs:
             exit 1
           fi
           grep -q 'Lumina is running' lumina.log || { echo "::error::Lumina did not start"; exit 1; }
+          # Station exits: added, linked to a place, shown in the route and station info, moved, unlinked, removed.
+          for want in 'Exit A of Bukit Simei is here' 'Players going to Awards Center are now sent to Exit A' \
+                      'Exit A (100, 64, 100)' 'Take Exit A for Awards Center' 'Exits: Exit A (Awards Center), Exit B' \
+                      'Exit A of Bukit Simei moved here' 'Tanjong Gateway has no exit A' \
+                      'no longer leads to Awards Center' 'Exit B of Bukit Simei removed'; do
+            grep -qF "$want" lumina.log || { echo "::error::Station exits: missing '$want'"; exit 1; }
+          done
+          grep -q '^exits:' plugins/Lumina/network.yml || { echo "::error::Exits were not saved to network.yml"; exit 1; }
           # Realtime trains: TrainCarts' methods were found and /lumina trains works.
           grep -qE 'TrainCarts .* found: trains inside the city border keep their real speed' lumina.log || { echo "::error::Realtime trains did not find TrainCarts"; exit 1; }
           grep -q "Realtime trains don't work" lumina.log && { echo "::error::Realtime trains don't work with this TrainCarts"; exit 1; }

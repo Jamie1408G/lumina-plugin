@@ -2,6 +2,7 @@ package nl.jamie1408g.lumina.guide;
 
 import nl.jamie1408g.lumina.LuminaPlugin;
 import nl.jamie1408g.lumina.api.TripCompletedEvent;
+import nl.jamie1408g.lumina.network.Exit;
 import nl.jamie1408g.lumina.network.Line;
 import nl.jamie1408g.lumina.network.Network;
 import nl.jamie1408g.lumina.network.Place;
@@ -41,7 +42,9 @@ import java.util.UUID;
  *     and near the station to get off at it says "Next stop: Civic Skyline - get off here".
  *  3. At a change: WALK to the next line's platform (its own spot from /lumina setstation CT2, else
  *     the station's), then RIDE again.
- *  4. At the end: WALK to the place, or just "You've arrived".
+ *  4. At the end, if the place has an exit at this station (/lumina exit link): WALK to that exit
+ *     ("Take Exit A for Awards Center"), until they tap out (or reach the exit).
+ *  5. WALK to the place, or just "You've arrived".
  *
  * While walking the spot is highlighted: a bar with the distance and an arrow that follows where
  * they look, a particle trail, a light column on the spot, and the compass needle (the Journey
@@ -54,13 +57,15 @@ public final class JourneyGuide implements Listener {
     private enum Kind { WALK, RIDE }
 
     /**
-     * One phase. WALK: to target (what: "start", "change" or "place"). RIDE: on line towards
-     * towards, getting off at the station (stops: the stations of this ride in order, from the
-     * boarding station to the one to get off at).
+     * One phase. WALK: to target (what: "start", "change", "exit" or "place"; for an exit, targetName
+     * is the exit's name and placeName the place it leads to). RIDE: on line towards towards, getting
+     * off at the station (stops: the stations of this ride in order, from the boarding station to the
+     * one to get off at).
      */
     private record Phase(Kind kind, String what, StationLocation target, String targetName,
                          String lineCode, String lineName, String towards,
-                         String stationKey, String stationName, List<String> stops, int rideStops) {
+                         String stationKey, String stationName, List<String> stops, int rideStops,
+                         String placeName) {
     }
 
     private static final class Guide {
@@ -83,6 +88,10 @@ public final class JourneyGuide implements Listener {
 
     private static final String[] ARROWS = {"↑", "↗", "→", "↘", "↓", "↙", "←", "↖"};
     private static final Particle.DustOptions TRAIL = new Particle.DustOptions(Color.fromRGB(0x55, 0xFF, 0x55), 1.2f);
+    /** Exits get a yellow trail, like the exit signs. */
+    private static final Particle.DustOptions EXIT_TRAIL = new Particle.DustOptions(Color.fromRGB(0xFF, 0xD2, 0x1F), 1.3f);
+    /** An exit counts as reached this close (in 3D, so an exit right above the platform doesn't count from below). */
+    private static final double EXIT_RADIUS = 4;
 
     private final LuminaPlugin plugin;
     private final Map<UUID, Guide> guides = new HashMap<>();
@@ -145,13 +154,24 @@ public final class JourneyGuide implements Listener {
             // Walk to this line's platform (at a change: from the platform you got off at).
             StationLocation platform = leg.from().locationOn(line.code());
             phases.add(new Phase(Kind.WALK, i == 0 ? "start" : "change", platform, leg.from().name(),
-                    line.code(), lineName, leg.towards(), leg.from().key(), leg.from().name(), List.of(), 0));
+                    line.code(), lineName, leg.towards(), leg.from().key(), leg.from().name(), List.of(), 0, null));
             phases.add(new Phase(Kind.RIDE, "ride", null, leg.to().name(), line.code(), lineName, leg.towards(),
-                    leg.to().key(), leg.to().name(), stopsOf(line, leg.from(), leg.to(), leg.stops()), leg.stops()));
+                    leg.to().key(), leg.to().name(), stopsOf(line, leg.from(), leg.to(), leg.stops()), leg.stops(), null));
+        }
+        if (place != null) {
+            // The exit for the place, after getting off. When the place is at the station they're at
+            // already, only if they're still inside the gates there.
+            Station end = route.to();
+            Exit exit = end == null ? null : end.exitFor(place);
+            boolean inside = !alreadyThere || end.key().equals(plugin.data(player).tappedIn());
+            if (exit != null && exit.location() != null && inside) {
+                phases.add(new Phase(Kind.WALK, "exit", exit.location(), exit.name(), null, null, null,
+                        end.key(), end.name(), List.of(), 0, place.name()));
+            }
         }
         if (place != null && place.location() != null) {
             phases.add(new Phase(Kind.WALK, "place", place.location(), place.name(), null, null, null,
-                    route.to().key(), route.to().name(), List.of(), 0));
+                    route.to().key(), route.to().name(), List.of(), 0, place.name()));
         }
         if (phases.isEmpty()) {
             return false;
@@ -238,14 +258,14 @@ public final class JourneyGuide implements Listener {
             return;
         }
         double distance = distance(player.getLocation(), phase.target());
-        if (distance >= 0 && distance <= radius(phase)) {
+        if (reached(player.getLocation(), phase, distance)) {
             arrive(player, guide, true); // already there
             return;
         }
         guide.startDistance = Math.max(1, distance);
         point(player, phase.target());
         if (guide.bar != null) {
-            guide.bar.setColor(BarColor.GREEN);
+            guide.bar.setColor("exit".equals(phase.what()) ? BarColor.YELLOW : BarColor.GREEN);
             guide.bar.setProgress(0);
         }
         String direction = distance < 0 ? "?" : compass(player.getLocation(), phase.target());
@@ -254,7 +274,19 @@ public final class JourneyGuide implements Listener {
                     "distance", Math.round(Math.max(0, distance)), "direction", direction);
             case "change" -> plugin.msg().send(player, "guide.start-change", "line", phase.lineName(), "towards", phase.towards(),
                     "distance", Math.round(Math.max(0, distance)), "direction", direction);
+            case "exit" -> {
+                plugin.msg().send(player, "guide.start-exit", "exit", phase.targetName(), "place", phase.placeName(),
+                        "distance", Math.round(Math.max(0, distance)), "direction", direction);
+                player.sendTitle(plugin.msg().get("guide.exit-title", "exit", phase.targetName()),
+                        plugin.msg().get("guide.exit-subtitle", "place", phase.placeName()), 5, 50, 10);
+            }
             default -> {
+                if (guide.index > 0 && "exit".equals(guide.phases.get(guide.index - 1).what())) {
+                    // Just tapped out: now the place itself.
+                    player.sendTitle(plugin.msg().get("guide.place-title", "place", phase.targetName()),
+                            plugin.msg().get("guide.place-subtitle", "distance", Math.round(Math.max(0, distance)),
+                                    "direction", direction), 5, 50, 10);
+                }
                 plugin.msg().send(player, "guide.start", "place", phase.targetName(),
                         "distance", Math.round(Math.max(0, distance)), "direction", direction);
                 if (plugin.data(player).xaeroWaypoints()) {
@@ -270,9 +302,28 @@ public final class JourneyGuide implements Listener {
         return "place".equals(phase.what()) ? arriveRadius : platformRadius;
     }
 
+    /**
+     * Whether the spot of a WALK phase is reached (distance: horizontal, already worked out). Exits
+     * count in 3D and close by: the exit is often right above the platform.
+     */
+    private boolean reached(Location l, Phase phase, double distance) {
+        if (distance < 0) {
+            return false;
+        }
+        if ("exit".equals(phase.what())) {
+            double dy = l.getY() - phase.target().y();
+            return Math.sqrt(distance * distance + dy * dy) <= EXIT_RADIUS;
+        }
+        return distance <= radius(phase);
+    }
+
     /** Reached the spot of a WALK phase (title: say which train to take; not when already on it). */
     private void arrive(Player player, Guide guide, boolean title) {
         Phase phase = guide.phase();
+        if ("exit".equals(phase.what())) {
+            outThroughExit(player, guide);
+            return;
+        }
         if ("place".equals(phase.what())) {
             stop(player.getUniqueId());
             player.sendTitle(plugin.msg().get("guide.arrived-title", "place", phase.targetName()),
@@ -298,6 +349,19 @@ public final class JourneyGuide implements Listener {
             stop(player.getUniqueId());
             player.sendTitle(plugin.msg().get("guide.arrived-title", "place", phase.stationName()),
                     plugin.msg().get("guide.arrived-station-subtitle"), 10, 50, 15);
+            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 2f);
+            return;
+        }
+        next(player, guide);
+    }
+
+    /** Tapped out (or reached the exit): on to the place, or arrived when the place has no spot. */
+    private void outThroughExit(Player player, Guide guide) {
+        Phase phase = guide.phase();
+        if (guide.index == guide.phases.size() - 1) {
+            stop(player.getUniqueId());
+            player.sendTitle(plugin.msg().get("guide.arrived-title", "place", phase.placeName()),
+                    plugin.msg().get("guide.arrived-exit-subtitle", "exit", phase.targetName()), 10, 50, 15);
             player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 2f);
             return;
         }
@@ -332,6 +396,29 @@ public final class JourneyGuide implements Listener {
     }
 
     // ------------------------------------------------------------ getting off
+
+    /**
+     * Someone went out through a faregate (any tap-out, also without a tap-in). Getting off at the
+     * station of the ride counts, and on the way to an exit of this station it means they're out:
+     * on to the place.
+     */
+    public void tappedOut(Player player, Station station) {
+        Guide guide = guides.get(player.getUniqueId());
+        if (guide == null || station == null) {
+            return;
+        }
+        if (guide.phase().kind() == Kind.RIDE && station.key().equals(guide.phase().stationKey())) {
+            gotOff(player, guide);
+            guide = guides.get(player.getUniqueId());
+            if (guide == null) {
+                return;
+            }
+        }
+        Phase phase = guide.phase();
+        if (phase.kind() == Kind.WALK && "exit".equals(phase.what()) && station.key().equals(phase.stationKey())) {
+            outThroughExit(player, guide);
+        }
+    }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onTapOut(TripCompletedEvent event) {
@@ -422,8 +509,10 @@ public final class JourneyGuide implements Listener {
         }
         if (arriving && !guide.warnedGetOff) {
             guide.warnedGetOff = true;
-            player.sendTitle(plugin.msg().get("guide.get-off-title"),
-                    plugin.msg().get("guide.get-off-subtitle", "station", phase.stationName()), 5, 60, 10);
+            Phase after = guide.index + 1 < guide.phases.size() ? guide.phases.get(guide.index + 1) : null;
+            player.sendTitle(plugin.msg().get("guide.get-off-title"), after != null && "exit".equals(after.what())
+                    ? plugin.msg().get("guide.get-off-subtitle-exit", "station", phase.stationName(), "exit", after.targetName())
+                    : plugin.msg().get("guide.get-off-subtitle", "station", phase.stationName()), 5, 60, 10);
             player.playSound(l, Sound.BLOCK_NOTE_BLOCK_BELL, 0.8f, 1.2f);
         }
         // Got off near the station without the event noticing (or no train involved): carry on.
@@ -470,11 +559,12 @@ public final class JourneyGuide implements Listener {
             }
             return;
         }
-        if (distance <= radius(phase)) {
+        if (reached(l, phase, distance)) {
             arrive(player, guide, true);
             return;
         }
-        if (!"place".equals(phase.what()) && player.isInsideVehicle() && distance <= stationRadius) {
+        if (("start".equals(phase.what()) || "change".equals(phase.what()))
+                && player.isInsideVehicle() && distance <= stationRadius) {
             arrive(player, guide, false); // already on the train at this station
             return;
         }
@@ -482,9 +572,12 @@ public final class JourneyGuide implements Listener {
             String key = switch (phase.what()) {
                 case "start" -> "guide.bar-to-station";
                 case "change" -> "guide.bar-to-platform";
+                case "exit" -> "guide.bar-exit";
                 default -> "guide.bar";
             };
-            guide.bar.setTitle(plugin.msg().get(key, "place", phase.targetName(), "station", phase.targetName(),
+            guide.bar.setColor("exit".equals(phase.what()) ? BarColor.YELLOW : BarColor.GREEN);
+            guide.bar.setTitle(plugin.msg().get(key, "place", "exit".equals(phase.what()) ? phase.placeName() : phase.targetName(),
+                    "station", phase.targetName(), "exit", phase.targetName(),
                     "line", phase.lineName(), "towards", phase.towards(),
                     "distance", Math.round(distance), "arrow", arrow(l, target)));
             guide.bar.setProgress(Math.max(0, Math.min(1, 1 - distance / guide.startDistance)));
@@ -492,13 +585,22 @@ public final class JourneyGuide implements Listener {
         double dx = target.x() - l.getX();
         double dz = target.z() - l.getZ();
         double length = Math.hypot(dx, dz);
+        Particle.DustOptions colour = "exit".equals(phase.what()) ? EXIT_TRAIL : TRAIL;
         if (trail && length > 0) {
             // Dots on the ground, from just ahead of the player towards the spot.
             double ux = dx / length;
             double uz = dz / length;
             double y = l.getY() + 0.25;
             for (double s = 1.5; s <= Math.min(12, length); s += 1) {
-                player.spawnParticle(Particle.DUST, l.getX() + ux * s, y, l.getZ() + uz * s, 1, 0, 0, 0, 0, TRAIL);
+                player.spawnParticle(Particle.DUST, l.getX() + ux * s, y, l.getZ() + uz * s, 1, 0, 0, 0, 0, colour);
+            }
+        }
+        if ("exit".equals(phase.what()) && distance <= 48) {
+            // The exit itself: a yellow ring around the spot, so it stands out from the place's column.
+            for (int i = 0; i < 16; i++) {
+                double angle = Math.PI * 2 * i / 16;
+                player.spawnParticle(Particle.DUST, target.x() + Math.cos(angle) * 1.5, target.y() + 0.3,
+                        target.z() + Math.sin(angle) * 1.5, 1, 0, 0, 0, 0, EXIT_TRAIL);
             }
         }
         if (distance <= 48) {

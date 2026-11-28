@@ -19,6 +19,7 @@ public final class Station {
     private String info = "";
     private StationLocation location;
     private final Map<String, StationLocation> platforms = new LinkedHashMap<>();
+    private final Map<String, Exit> exits = new LinkedHashMap<>();
 
     Station(String name) {
         this.name = name;
@@ -106,6 +107,34 @@ public final class Station {
         } else {
             platforms.put(lineCode, platform);
         }
+    }
+
+    /** The exits of this station (Exit A, Exit B, ...), in the order they were added. */
+    public List<Exit> exits() {
+        return List.copyOf(exits.values());
+    }
+
+    /** An exit by name ("A", "Exit A", "a"), or null. */
+    public Exit exit(String name) {
+        return exits.get(Exit.keyOf(name));
+    }
+
+    /** Adds or replaces an exit. */
+    void setExit(Exit exit) {
+        exits.put(exit.key(), exit);
+    }
+
+    /** The exit to take for a place, or null when none is linked to it. */
+    public Exit exitFor(Place place) {
+        if (place == null) {
+            return null;
+        }
+        for (Exit exit : exits.values()) {
+            if (exit.leadsTo(place)) {
+                return exit;
+            }
+        }
+        return null;
     }
 
     /** Where this line stops here: its own platform, or else the station's location (or null). */

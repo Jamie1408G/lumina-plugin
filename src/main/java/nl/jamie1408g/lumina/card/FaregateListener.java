@@ -241,6 +241,7 @@ public final class FaregateListener implements Listener {
             tapIn(player, data, station, gate);
         } else {
             tapOut(player, data, station, gate);
+            plugin.guide().tappedOut(player, station); // guided to an exit: now on to the place
         }
     }
 

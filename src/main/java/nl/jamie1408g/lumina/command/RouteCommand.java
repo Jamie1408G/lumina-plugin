@@ -141,6 +141,10 @@ public final class RouteCommand implements TabExecutor {
         }
         if (to.place() != null) {
             plugin.msg().line(sender, "route.alight-for", "station", route.to().name(), "place", to.place().name());
+            var exit = route.to().exitFor(to.place());
+            if (exit != null) {
+                plugin.msg().line(sender, "route.exit", "exit", exit.name(), "place", to.place().name());
+            }
         }
         if (!route.to().info().isEmpty()) {
             plugin.msg().line(sender, "route.destination-info", "info", route.to().info());
