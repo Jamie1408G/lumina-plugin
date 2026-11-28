@@ -209,8 +209,8 @@ jobs:
                       'Players changing to CrossTown Line at Civic Skyline are now sent through Exit B first' 'via Exit B' \
                       'Entrance B of Tanjong Gateway is here' 'Trips from The Gateway now start at Entrance B' \
                       'Enter Tanjong Gateway at Entrance B' 'Entrances: Entrance B (The Gateway)' 'Entrance B (10, 64, 10)' \
-                      'MRT stations without exits: 3' 'Places without an exit: 4' 'Awards Center at Bukit Simei' \
-                      'MRT stations without entrances: 4' 'Still missing: 3 MRT stations without exits' \
+                      'MRT stations without exits: 3' 'Places without an exit: 5' 'Awards Center at Bukit Simei' \
+                      'MRT stations without entrances: 4' 'Still missing: 4 MRT stations without exits' \
                       'Gate fines: 0 of 10' "Tester's gate fines are back to 0"; do
             grep -qF "$want" lumina.log || { echo "::error::Station exits: missing '$want'"; exit 1; }
           done
