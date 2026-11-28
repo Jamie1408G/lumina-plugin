@@ -127,8 +127,36 @@ public final class PlannerMenu implements Listener {
         if (!player.getInventory().addItem(item()).isEmpty()) {
             return false;
         }
-        plugin.msg().send(player, "planner.item-given");
+        announce(player);
         return true;
+    }
+
+    /**
+     * Tells them they got the planner: a title on screen, a sound, a chat message and a clickable
+     * button. If the Lumina walkthrough is on screen (first visit), it waits until that's done, so the
+     * title isn't lost under it.
+     */
+    private void announce(Player player) {
+        new org.bukkit.scheduler.BukkitRunnable() {
+            private int tries;
+
+            @Override
+            public void run() {
+                if (!player.isOnline()) {
+                    cancel();
+                    return;
+                }
+                if (plugin.city().walkthrough().isRunning(player) && tries++ < 90) {
+                    return; // check again in 2 seconds (at most 3 minutes)
+                }
+                cancel();
+                player.sendTitle(plugin.msg().get("planner.item-given-title"), plugin.msg().get("planner.item-given-subtitle"),
+                        10, 70, 20);
+                player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.2f);
+                plugin.msg().send(player, "planner.item-given");
+                sendButton(player);
+            }
+        }.runTaskTimer(plugin, 20L, 40L);
     }
 
     /** The first time someone is in Lumina: hand them the planner (once; signs and /lumina planner give it again). */

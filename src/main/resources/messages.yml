@@ -281,7 +281,10 @@ guide:
 planner:
   item-name: "&b&lJourney Planner"
   item-lore: "&7Right-click to plan a trip\n&7anywhere in Lumina.\n&8Pick where you want to go;\n&8the bar at the top guides you."
-  item-given: "&aYou got the &bJourney Planner&a: right-click it to plan a trip, no typing needed."
+  # When someone gets the Journey Planner (on screen, then in chat with a button to open it).
+  item-given-title: "&b&lJourney Planner"
+  item-given-subtitle: "&7You got a route planner! &fRight-click the compass"
+  item-given: "&b&lYou got a Journey Planner!&7 It's the &bcompass&7 in your inventory: &fright-click it&7 to plan a trip anywhere in Lumina. Pick where you want to go and the bar at the top guides you, no typing needed."
   no-room: "&cYour inventory is full, so here's the planner without the item. Make room and try again for the item."
   button: "&b&l[Plan a journey]&7 &8- click, or right-click your Journey Planner"
   button-hover: "&7Open the journey planner"
