@@ -3,7 +3,7 @@ version: '${project.version}.${build.number}'
 main: nl.jamie1408g.lumina.LuminaPlugin
 api-version: '1.21'
 author: Jamie1408G
-description: 'Minecraft Lumina: journey planner, LumiCoins, Lumina Card faregates, city jobs, quests, property, laws and districts.'
+description: 'Minecraft Lumina: journey planner, LumiCoins, faregates that open as you walk up, city jobs, quests, property, laws and districts.'
 
 commands:
   lumina:
@@ -25,10 +25,10 @@ commands:
     usage: /lumicoins [balance|pay|top]
     aliases: [lc, lumicoin, coins]
     permission: lumina.use
-  luminacard:
-    description: Your Lumina Card
-    usage: /luminacard <buy|info|topup|history|replace>
-    aliases: [lcard, card]
+  travel:
+    description: Your trips, LumiCoins at the gates and the Monthly Pass
+    usage: /travel [info|history|pass]
+    aliases: [luminacard, lcard, card, trips]
     permission: lumina.use
   luminajob:
     description: City jobs in Lumina
@@ -85,7 +85,7 @@ permissions:
     description: Give, take and set LumiCoins
     default: op
   lumina.admin.card:
-    description: Inspect and block Lumina Cards
+    description: See and reset players' trips (/lumina trips)
     default: op
   lumina.admin.jobs:
     description: Manage player jobs

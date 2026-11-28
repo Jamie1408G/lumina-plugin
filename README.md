@@ -5,7 +5,7 @@ Eén plugin voor Minecraft Lumina (Spigot/Paper/Purpur 1.21.x, getest tegen de 1
 - **Reisplanner**: `/route` met overstappen, afstand, reistijd en tarief.
 - **Netwerkinfo**: `/metro` met lijnen, stations en het dichtstbijzijnde station.
 - **LumiCoins**: een eigen munt, los van de economie van de rest van de server.
-- **Lumina Card**: een kaart met tegoed, poortjes (faregates) met een tarief op basis van afstand, opwaardeermachines en kaartautomaten.
+- **Reizen zonder kaartjes**: poortjes (faregates) die vanzelf opengaan als je ernaartoe loopt, met een tarief op basis van afstand dat bij het uitgaan van je LumiCoins gaat. Plus een Monthly Pass voor onbeperkt reizen.
 - **Stadsbanen**: LUPA Builder, Lumina Authority en MRT Staff. Spelers kiezen zelf een baan, melden zich aan of af (beschikbaarheid) en krijgen salaris.
 - **Quests**: spelers verdienen LumiCoins met ritten, bezochte stations, afstand en werktijd.
 - **Woningen**: appartementen kopen en verkopen met LumiCoins, met optionele bescherming.
@@ -27,37 +27,36 @@ Eén plugin voor Minecraft Lumina (Spigot/Paper/Purpur 1.21.x, getest tegen de 1
    LM1
    in        ← of: out, of leeg laten voor in én uit
    ```
-   Spelers houden hun Lumina Card vast en klikken op het bord. Het hek gaat dan even open.
-   **Moderne poortjes (3D-model):** ga vóór de plek staan waar het poortje moet komen, kijk in de looprichting en doe `/lumina gate place LM1` (eventueel met `in`, `out` of `both` erachter). Het poortje komt in het blok vóór je; die ruimte moet 2 blokken hoog leeg zijn. Zet er meer naast elkaar voor een rij. Het model lijkt op echte MRT-poortjes in Singapore: stalen kasten van 1,4 m, glazen kleppen in het midden die in de kast schuiven, een kaartlezer en schermpje aan beide kanten, LED-balken en richtingslampjes. Bij een geldige kaart wordt alles groen en gaan de kleppen open, anders wordt alles rood. Er zit geen resourcepack voor nodig. Spelers klikken met hun Lumina Card op het poortje. Weghalen: `/lumina gate remove` (dichtstbijzijnde), overzicht: `/lumina gate list`, na een update van het model: `/lumina gate rebuild`.
-4. **Opwaarderen:** een bord met `[Top Up]` en op regel 2 een bedrag (bijv. `10`).
-5. **Kaartautomaat:** een bord met `[Card Machine]`.
-6. **Woningen:** ga in de ene hoek staan en doe `/lumina pos1`, dan in de andere hoek `/lumina pos2`. Doe daarna `/lumina property create LM-A01 250 Virelia` (id, prijs, wijk).
+   Spelers klikken op het bord. Het hek gaat dan even open.
+   **Moderne poortjes (3D-model):** ga vóór de plek staan waar het poortje moet komen, kijk in de looprichting en doe `/lumina gate place LM1` (eventueel met `in`, `out` of `both` erachter). Het poortje komt in het blok vóór je; die ruimte moet 2 blokken hoog leeg zijn. Zet er meer naast elkaar voor een rij. Het model lijkt op echte MRT-poortjes in Singapore: stalen kasten van 1,4 m, glazen kleppen in het midden die in de kast schuiven, een kaartlezer en schermpje aan beide kanten, LED-balken en richtingslampjes. Mag je erdoor, dan wordt alles groen en gaan de kleppen open, anders wordt alles rood. Er zit geen resourcepack voor nodig. **Het poortje gaat vanzelf open als je ernaartoe loopt**: stap op het blok vóór het poortje en kijk ernaar. Een poortje met `in` of `out` reageert alleen aan de kant waar je naar binnen loopt (de kant waar jij stond bij het plaatsen); een `both`-poortje aan beide kanten. Bukken (sneak) loopt er gewoon langs; klikken werkt ook. Zet `faregates.open-when-walking-up: false` voor alleen klikken. Weghalen: `/lumina gate remove` (dichtstbijzijnde), overzicht: `/lumina gate list`, na een update van het model: `/lumina gate rebuild`.
+4. **Woningen:** ga in de ene hoek staan en doe `/lumina pos1`, dan in de andere hoek `/lumina pos2`. Doe daarna `/lumina property create LM-A01 250 Virelia` (id, prijs, wijk).
 
 ## Commando's
 
 | Commando | Wat het doet |
 |---|---|
-| `/lumina` | Je overzicht (wallet, kaart, baan, ritten) + hulp |
+| `/lumina` | Je overzicht (wallet, Monthly Pass, baan, ritten) + hulp |
 | `/route <van> <naar>` of `/route <naar>` | Reis plannen naar een station of een plaats (zonder "van" start je bij het dichtstbijzijnde station) |
 | `/metro lines \| line <code> \| station <naam> \| places \| nearest` | Netwerkinfo |
 | `/lumicoins` · `pay` · `top` | Wallet, betalen, ranglijst |
-| `/luminacard buy \| info \| topup <bedrag> \| auto <off\|10\|20> \| pass [buy\|stop\|renew] \| history \| replace` | Lumina Card, auto top-up en Monthly Pass |
+| `/travel [info] \| history \| pass [buy\|stop\|renew]` | Je LumiCoins, of je binnen de poortjes bent, je laatste ritten en de Monthly Pass (ook `/luminacard`, `/card`) |
 | `/luminajob list \| join \| leave \| duty \| who \| info` | Stadsbanen |
 | `/luminajob request <baan> <wat je nodig hebt> \| requests \| accept [id] \| done [id] \| drop \| cancel [id]` | Klussen aanvragen en aannemen |
 | `/lquests` | Quests en voortgang |
 | `/property list \| info \| buy \| sell \| mine \| trust \| untrust` | Woningen |
 
-Admin: `/lumina reload | network | setstation | pos1 … pos6 | pos [clear] | city set|show | district … | property … | givecard | card | blockcard | job | questreset` en `/lumicoins give|take|set`. Alle admin-rechten zitten onder `lumina.admin` (standaard alleen voor ops).
+Admin: `/lumina reload | network | setstation | pos1 … pos6 | pos [clear] | city set|show | district … | property … | trips <speler> [reset] | lag … | job | questreset` en `/lumicoins give|take|set`. Alle admin-rechten zitten onder `lumina.admin` (standaard alleen voor ops).
 
 **Banen met permissie:** Lumina Authority vraagt standaard `lumina.job.authority`. Geef die permissie aan wie het mag worden, of maak `permission: ""` leeg in `config.yml`.
 
 ## Goed om te weten
 
 - **Tarief:** een starttarief, plus een vast bedrag per afgelegde stap van een aantal blokken, begrensd tussen min en max (zie `fares` in `config.yml`). Standaard: LC 1,60, plus LC 1,00 per 150 blokken, maximaal LC 6,00 (0–149 blokken LC 1,60, 150–299 LC 2,60, 300–449 LC 3,60 enz.). In-game bekijken met `/lumina fares`, aanpassen met bijv. `/lumina fares set per-step 1` of `/lumina fares set step-blocks 150`. De afstand is de kortste route over het netwerk. Overstappen binnen de poortjes is gratis.
-- **Vergeten uit te checken?** Bij de volgende keer inchecken betaal je het `incomplete-trip-fare`. Wie binnen 5 minuten bij hetzelfde station weer uitcheckt, betaalt niets.
-- **Gratis reizen voor banen, alleen als de klus echt af is.** Iemand vraagt hulp met `/luminajob request mrt-staff lift kapot bij LM3`. Wie on duty is in die baan, neemt de klus aan met `/luminajob accept <id>`. Banen met `free-travel` (MRT Staff, Lumina Authority) komen daarna gratis door de poortjes, maar de ritprijzen worden bijgehouden. Ze vervallen pas als de aanvrager met `/luminajob done` bevestigt dat de klus af is; dan is ook de rit terug gratis (binnen 30 min). Bij `drop`, ontslag of als de tijd om is (60 min), wordt de bijgehouden ritprijs alsnog van de kaart afgeschreven. Annuleert de aanvrager, dan betaalt de werker niets.
+- **Geen kaartjes:** er valt niets te kopen of op te waarderen. Bij het **uitgaan** door een poortje gaat het tarief van je LumiCoins (overstappen binnen de poortjes is gratis). Om naar binnen te gaan heb je minstens `fares.min-value-to-enter` nodig (LC 1,60). Is de rit duurder dan wat je hebt, dan mag je er toch uit en komen je LumiCoins onder nul; dan moet je eerst weer verdienen voor je volgende rit. Zo komt niemand vast te zitten. `/travel` toont je ritten.
+- **Een poortje overgeslagen?** Ga je naar binnen terwijl je nog binnen was, of naar buiten zonder dat je binnen bent gegaan (achter iemand aan gelopen), dan betaal je het `incomplete-trip-fare` (LC 6,00). Wie binnen 5 minuten bij hetzelfde station weer naar buiten gaat, betaalt niets. Staat iemand vast binnen? `/lumina trips <speler> reset`.
+- **Van kaarten naar LumiCoins:** bij de eerste start van deze versie gaat het tegoed van elke oude Lumina Card naar de LumiCoins van de eigenaar (in `transactions.log`), en `cards.yml` wordt `cards-migrated.yml`. Oude kaartitems verdwijnen bij het inloggen, met een bericht hoeveel er is overgezet. Geplaatste kaartautomaten verdwijnen vanzelf zodra hun chunk laadt; oude `[Top Up]`- en `[Card Machine]`-borden doen niets meer.
+- **Gratis reizen voor banen, alleen als de klus echt af is.** Iemand vraagt hulp met `/luminajob request mrt-staff lift kapot bij LM3`. Wie on duty is in die baan, neemt de klus aan met `/luminajob accept <id>`. Banen met `free-travel` (MRT Staff, Lumina Authority) komen daarna gratis door de poortjes, maar de ritprijzen worden bijgehouden. Ze vervallen pas als de aanvrager met `/luminajob done` bevestigt dat de klus af is; dan is ook de rit terug gratis (binnen 30 min). Bij `drop`, ontslag of als de tijd om is (60 min), wordt de bijgehouden ritprijs alsnog van je LumiCoins afgeschreven. Annuleert de aanvrager, dan betaalt de werker niets.
 - **Salaris:** je verdient alleen tijdens actieve tijd on duty. Wie 5 minuten niet beweegt, verdient tijdelijk niets.
-- **Veilig tegoed:** het kaarttegoed staat op de server, niet op het item. Een gekopieerde kaart levert dus geen extra geld op.
 - **Bescherming van woningen** kan uit met `property.protection: false` als een andere plugin dat al regelt.
 - **Andere plugins** kunnen luisteren naar `nl.jamie1408g.lumina.api.TripCompletedEvent`.
 - **Teksten** staan in `messages.yml` (Engels). Je kunt ze vrij vertalen of aanpassen.
@@ -93,23 +92,9 @@ Sta je al op het goede station, dan begint het meteen. `/route stop` stopt de be
 
 **Xaero's Minimap:** spelers met Xaero's Minimap/World Map doen één keer `/route xaero`. Bij het uitstappen krijgen ze dan ook een waypoint in de chat in het deelformaat van Xaero (`xaero-waypoint:…`), waar ze op *[Add]* klikken; dan staat de bestemming op de minimap, de wereldkaart en als baken in de wereld. Het staat standaard uit, omdat spelers zonder de mod alleen een onleesbare regel zouden zien. Uitzetten: `/route xaero off`.
 
-## Kaartautomaten (ticket machines)
+## Monthly Pass
 
-Een kaartautomaat is een 3D-automaat op het station, net als de poortjes gemaakt van display-entities (geen resourcepack nodig): een witte kast van 2 m hoog met een blauwe kop met *LUMINA Tickets*, een schuin aanraakscherm, een kaartlezer, een geldgleuf en een kaartbakje.
-
-- **Twee soorten:** de **MRT**-automaat (wit, 2 m, blauwe kop *LUMINA MRT Tickets*, met geldgleuf) en de compacte **LRT**-automaat voor LRT-perrons (1,75 m, groene kop *LUMINA LRT*, alleen voor de kaart). Het menu is hetzelfde; de titel zegt MRT of LRT.
-- **Plaatsen:** ga staan waar de reiziger straks staat, kijk naar de plek waar de automaat moet komen en doe `/lumina machine place mrt` of `/lumina machine place lrt` (zonder type wordt het MRT). De voorkant wijst naar jou; het blok vóór je moet 2 hoog leeg zijn. Verder: `/lumina machine remove` (dichtstbijzijnde), `/lumina machine list` en `/lumina machine rebuild` (na een update van het model).
-- Of een bord met `[Ticket Machine]` op regel 1: klikken opent hetzelfde menu.
-
-Spelers klikken met rechts op de automaat. Het menu:
-
-- **Top up:** LC 5, 10, 20, 50 of 100 van je LumiCoins op je kaart (bedragen in `config.yml` onder `machine.top-up-amounts`). Je hoeft de kaart niet vast te houden.
-- **Auto top-up:** uit, LC 10 of LC 20. Zakt je kaart onder het starttarief of kan hij een rit niet betalen, dan gaat dat bedrag vanzelf van je LumiCoins erop (ook bij de poortjes en in de LRT). Ook met `/luminacard auto 10|20|off`.
-- **Buy a card:** de **Lumina Card** (LC 5), de **Lumina Auto Card** met LC 10 of LC 20 automatisch opwaarderen (LC 5), en de **Monthly Pass**. Heb je al een kaart, dan maak je hem met één klik (gratis) een gewone of Auto Card. Ook: een verloren kaart vervangen.
-- **Monthly Pass:** een abonnement van **LC 100 per 30 dagen** voor onbeperkt reizen met MRT en LRT; bij de poortjes betaal je niets en in de reisgeschiedenis staat *Monthly Pass*. Heb je nog geen kaart, dan krijg je er een bij. De pass verlengt zichzelf van je LumiCoins als hij afloopt (alleen als je online bent, dus je betaalt niet voor maanden dat je niet speelt); dat kun je in het menu of met `/luminacard pass stop` uitzetten (`pass renew` zet het weer aan). Is er niet genoeg LumiCoins, dan stopt de pass gewoon. De pass hoort bij je account, dus blijft als je een verloren kaart vervangt. Prijs en duur: `pass:` in `config.yml`.
-- **Recent trips:** je laatste ritten.
-
-Bij een betaling knippert de kaartlezer groen, bij een fout rood. Het kaartitem krijgt de naam van het type (*Lumina Card*, *Lumina Auto Card*, *Lumina Pass*), met de pass-datum en het opwaardeerbedrag in de beschrijving. `/luminacard info` laat ook auto top-up en de pass zien.
+Een abonnement van **LC 100 per 30 dagen** voor onbeperkt reizen met MRT en LRT: bij de poortjes en in de LRT betaal je niets, en in je reisgeschiedenis staat *Monthly Pass*. Kopen met `/travel pass buy`. De pass verlengt zichzelf van je LumiCoins als hij afloopt (alleen als je online bent, dus je betaalt niet voor maanden dat je niet speelt); uitzetten met `/travel pass stop`, weer aan met `/travel pass renew`. Is er niet genoeg LumiCoins, dan stopt de pass gewoon. Prijs en duur: `pass:` in `config.yml`.
 
 ## Lagzoeker (`/lumina lag`)
 
@@ -168,9 +153,10 @@ Elke push naar `main` maakt een genummerde release (`v1.0.0.<build>`) met `Lumin
 
 ## LRT: betalen bij het instappen
 
-Zet bij een lijn in `network.yml` `type: lrt` (standaard is `mrt`). Een LRT heeft geen poortjes, maar kost precies hetzelfde als de MRT: het tarief voor de afstand, met dezelfde instellingen (`fares:` in `config.yml`). Wie bij een LRT-station in een trein (minecart) stapt, betaalt meteen het starttarief (LC 1,60) van zijn Lumina Card; bij het uitstappen op een ander LRT-station gaat de rest voor de afstand eraf. De kaart mag in je hand of ergens in je inventaris zitten.
+Zet bij een lijn in `network.yml` `type: lrt` (standaard is `mrt`). Een LRT heeft geen poortjes, maar kost precies hetzelfde als de MRT: het tarief voor de afstand, met dezelfde instellingen (`fares:` in `config.yml`). Wie bij een LRT-station in een trein (minecart) stapt, betaalt meteen het starttarief (LC 1,60) van zijn LumiCoins; bij het uitstappen op een ander LRT-station gaat de rest voor de afstand eraf.
 
-- **Geen geldig kaartje?** Stap je in zonder Lumina Card, met een geblokkeerde kaart of met te weinig tegoed voor het starttarief (ook na auto top-up), dan krijg je een **boete van 200 LumiCoins** van je portemonnee en is de rit verder gratis. Kun je de boete niet betalen, dan kun je niet instappen. Het bedrag staat in `config.yml` onder `lrt.fine` (0 = geen boetes, dan kun je gewoon niet instappen). Kom je bij het uitstappen tekort, dan komt je kaart onder nul en moet je eerst opwaarderen.
+- **Te weinig LumiCoins** voor het starttarief? Dan kun je niet instappen. Kom je bij het uitstappen tekort, dan komen je LumiCoins onder nul en moet je eerst weer verdienen. Zwartrijden kan niet (je betaalt automatisch), dus er is geen boete meer.
+- **Monthly Pass:** rijdt gratis mee.
 - **Gratis met een baan:** wie een klus heeft aangenomen in een baan met `free-travel`, rijdt gratis mee. Net als bij de poortjes wordt de ritprijs bijgehouden en vervalt die pas als de aanvrager de klus bevestigt. Ook de gratis rit terug na een klus geldt.
 - **Al ingecheckt via een MRT-poortje?** Dan hoort de LRT-rit bij die reis en betaal je bij het uitchecken.
 - Overstappen, uitstappen en weer instappen of van stoel wisselen binnen 2 minuten telt als dezelfde rit.

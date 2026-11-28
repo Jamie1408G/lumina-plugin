@@ -10,11 +10,11 @@ import java.util.List;
  *  - brushed-steel cabinets about 0.95 m tall and 1.4 m long; each gate has half a cabinet on
  *    each side, so a row of gates shares 0.3 m cabinets between lanes, like a real gate line
  *  - a 0.7 m lane with two central flaps (frosted panel, red leading edge) that retract into the
- *    cabinets when a card is accepted
+ *    cabinets when someone may pass
  *  - a card reader at each end (bidirectional), on the cabinet to the walker's right, with a yellow
  *    target that turns green or red, and an angled fare screen beside it
  *  - an LED lane bar along the top inner edge of each cabinet and LED direction signs on the end faces
- *  - every light on the gate (readers, screens, lane bars, signs) turns green when a card is accepted
+ *  - every light on the gate (readers, screens, lane bars, signs) turns green when someone may pass
  *    and red when it's refused
  *
  * Coordinates are the gate's own: the middle of the lane's floor is (0, 0, 0), x runs across the lane,

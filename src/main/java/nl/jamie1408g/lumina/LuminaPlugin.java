@@ -1,17 +1,15 @@
 package nl.jamie1408g.lumina;
 
-import nl.jamie1408g.lumina.card.CardManager;
+import nl.jamie1408g.lumina.card.CardCleanup;
 import nl.jamie1408g.lumina.card.FaregateListener;
 import nl.jamie1408g.lumina.card.LrtFareListener;
 import nl.jamie1408g.lumina.card.ModelGateManager;
 import nl.jamie1408g.lumina.card.PassManager;
 import nl.jamie1408g.lumina.lag.LagMonitor;
-import nl.jamie1408g.lumina.machine.MachineMenu;
-import nl.jamie1408g.lumina.machine.TicketMachineManager;
 import nl.jamie1408g.lumina.city.CityManager;
 import nl.jamie1408g.lumina.shop.ShopManager;
 import nl.jamie1408g.lumina.update.Updater;
-import nl.jamie1408g.lumina.command.CardCommand;
+import nl.jamie1408g.lumina.command.TravelCommand;
 import nl.jamie1408g.lumina.command.JobCommand;
 import nl.jamie1408g.lumina.command.LawsCommand;
 import nl.jamie1408g.lumina.command.LumiCoinsCommand;
@@ -42,7 +40,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
 /**
- * Lumina: journey planner, LumiCoins, Lumina Card faregates, city jobs, quests and property
+ * Lumina: journey planner, LumiCoins, faregates that open as you walk up, city jobs, quests and property
  * for Minecraft Lumina.
  */
 public final class LuminaPlugin extends JavaPlugin implements Listener {
@@ -51,7 +49,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
     private Storage storage;
     private Economy economy;
     private NetworkService network;
-    private CardManager cards;
+    private CardCleanup cardCleanup;
     private FaregateListener gates;
     private ModelGateManager modelGates;
     private LrtFareListener lrt;
@@ -63,8 +61,6 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
     private Updater updater;
     private JourneyGuide guide;
     private PassManager passes;
-    private TicketMachineManager machines;
-    private MachineMenu machineMenu;
     private LagMonitor lag;
     private BukkitTask autosave;
 
@@ -83,8 +79,6 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         network = new NetworkService(this);
         network.load();
 
-        cards = new CardManager(this);
-        cards.load();
         passes = new PassManager(this);
         passes.load();
         gates = new FaregateListener(this);
@@ -107,10 +101,8 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         updater.load();
         guide = new JourneyGuide(this);
         guide.load();
-        machines = new TicketMachineManager(this);
-        machines.load();
-        machineMenu = new MachineMenu(this);
-        machineMenu.load();
+        cardCleanup = new CardCleanup(this);
+        cardCleanup.load();
         lag = new LagMonitor(this);
         lag.load();
 
@@ -125,15 +117,14 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(updater, this);
         Bukkit.getPluginManager().registerEvents(guide, this);
         Bukkit.getPluginManager().registerEvents(passes, this);
-        Bukkit.getPluginManager().registerEvents(machines, this);
-        Bukkit.getPluginManager().registerEvents(machineMenu, this);
+        Bukkit.getPluginManager().registerEvents(cardCleanup, this);
         Bukkit.getPluginManager().registerEvents(lag, this);
 
         register("lumina", new LuminaCommand(this));
         register("route", new RouteCommand(this));
         register("metro", new MetroCommand(this));
         register("lumicoins", new LumiCoinsCommand(this));
-        register("luminacard", new CardCommand(this));
+        register("travel", new TravelCommand(this));
         register("luminajob", new JobCommand(this));
         register("lquests", new QuestCommand(this));
         register("property", new PropertyCommand(this));
@@ -154,9 +145,6 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         if (guide != null) {
             guide.stopAll();
         }
-        if (machineMenu != null) {
-            machineMenu.closeAll();
-        }
         if (lag != null) {
             lag.stop();
         }
@@ -174,13 +162,12 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         }
     }
 
-    /** Reloads all config files. Player data, cards and properties stay as they are. */
+    /** Reloads all config files. Player data and properties stay as they are. */
     public void reload() {
         reloadConfig();
         Money.setSymbol(getConfig().getString("lumicoins.symbol", "LC"));
         msg.load();
         network.load();
-        cards.load();
         gates.load();
         jobs.load();
         quests.load();
@@ -191,7 +178,6 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         lrt.load();
         guide.load();
         passes.load();
-        machineMenu.load();
         lag.load();
         startAutosave();
     }
@@ -241,10 +227,6 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         return network;
     }
 
-    public CardManager cards() {
-        return cards;
-    }
-
     public FaregateListener gates() {
         return gates;
     }
@@ -271,14 +253,6 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
 
     public PassManager passes() {
         return passes;
-    }
-
-    public TicketMachineManager machines() {
-        return machines;
-    }
-
-    public MachineMenu machineMenu() {
-        return machineMenu;
     }
 
     public LagMonitor lag() {

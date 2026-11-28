@@ -28,7 +28,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 
 /**
- * Player data and Lumina Cards, saved as YAML in the plugin folder.
+ * Player data, saved as YAML in the plugin folder. (Lumina Cards are gone: fares come straight from
+ * LumiCoins. An old cards.yml is moved onto the owners' wallets once, see migrateCards.)
  * Snapshots are taken on the main thread and written by one background thread.
  */
 public final class Storage {
@@ -41,7 +42,6 @@ public final class Storage {
     private final File logFile;
     private final Map<UUID, PlayerData> players = new HashMap<>();
     private final Map<String, UUID> nameIndex = new HashMap<>();
-    private final Map<String, CardRecord> cards = new HashMap<>();
     private final List<String> logBuffer = new ArrayList<>();
     private ExecutorService io = Executors.newSingleThreadExecutor(r -> new Thread(r, "Lumina-IO"));
     private boolean dirty;
@@ -95,27 +95,6 @@ public final class Storage {
         return names;
     }
 
-    // ------------------------------------------------------------ cards
-
-    public CardRecord card(String id) {
-        return id == null ? null : cards.get(id.toUpperCase(Locale.ROOT));
-    }
-
-    public void addCard(CardRecord card) {
-        cards.put(card.id().toUpperCase(Locale.ROOT), card);
-        dirty = true;
-    }
-
-    public List<CardRecord> cardsOf(UUID owner) {
-        List<CardRecord> result = new ArrayList<>();
-        for (CardRecord card : cards.values()) {
-            if (card.owner().equals(owner)) {
-                result.add(card);
-            }
-        }
-        return result;
-    }
-
     // ------------------------------------------------------------ saving
 
     public void markDirty() {
@@ -131,7 +110,6 @@ public final class Storage {
     public void load() {
         players.clear();
         nameIndex.clear();
-        cards.clear();
 
         YamlConfiguration playerYaml = YamlConfiguration.loadConfiguration(playersFile);
         ConfigurationSection root = playerYaml.getConfigurationSection("players");
@@ -160,6 +138,9 @@ public final class Storage {
                 data.setXaeroWaypoints(s.getBoolean("xaero-waypoints"));
                 data.setPassUntil(s.getLong("pass-until"));
                 data.setPassRenew(s.getBoolean("pass-renew"));
+                data.setTappedIn(s.getString("tapped-in"), s.getLong("tap-in-time"));
+                data.setCardRefund(s.getLong("card-refund"));
+                data.history().addAll(s.getStringList("history"));
                 data.visitedStations().addAll(s.getStringList("visited"));
                 ConfigurationSection quests = s.getConfigurationSection("quests");
                 if (quests != null) {
@@ -181,28 +162,61 @@ public final class Storage {
             }
         }
 
+        boolean migrated = migrateCards();
+        dirty = false;
+        if (migrated) {
+            // Save the new LumiCoins first, only then put the old cards file aside.
+            write(snapshot());
+            File old = new File(plugin.getDataFolder(), "cards-migrated.yml");
+            if (!cardsFile.renameTo(old)) {
+                plugin.getLogger().warning("Could not rename cards.yml; delete it by hand so cards aren't moved twice.");
+            }
+        }
+    }
+
+    /**
+     * Lumina Cards are gone. Once: whatever was on each card goes to its owner's LumiCoins, a trip in
+     * progress moves to the player, and cards.yml is kept as cards-migrated.yml. True if it did that.
+     */
+    private boolean migrateCards() {
+        if (!cardsFile.exists()) {
+            return false;
+        }
         YamlConfiguration cardYaml = YamlConfiguration.loadConfiguration(cardsFile);
         ConfigurationSection cardRoot = cardYaml.getConfigurationSection("cards");
+        int moved = 0;
         if (cardRoot != null) {
             for (String id : cardRoot.getKeys(false)) {
                 ConfigurationSection s = cardRoot.getConfigurationSection(id);
-                if (s == null) {
+                PlayerData owner;
+                try {
+                    owner = s == null ? null : players.get(UUID.fromString(s.getString("owner", "")));
+                } catch (IllegalArgumentException e) {
+                    owner = null;
+                }
+                if (owner == null) {
                     continue;
                 }
-                try {
-                    CardRecord card = new CardRecord(id, UUID.fromString(s.getString("owner", "")));
-                    card.setValue(s.getLong("value"));
-                    card.setTappedIn(s.getString("tapped-in"), s.getLong("tap-in-time"));
-                    card.setBlocked(s.getBoolean("blocked"));
-                    card.setAutoTopUp(s.getLong("auto-top-up"));
-                    card.history().addAll(s.getStringList("history"));
-                    cards.put(id.toUpperCase(Locale.ROOT), card);
-                } catch (IllegalArgumentException e) {
-                    plugin.getLogger().warning("Skipping card " + id + " with invalid owner.");
+                long value = s.getLong("value");
+                if (value != 0) {
+                    owner.setBalance(owner.balance() + value);
+                    owner.setCardRefund(owner.cardRefund() + value);
+                    log((value > 0 ? "+" : "") + nl.jamie1408g.lumina.util.Money.plain(value) + " " + owner.name()
+                            + " (Lumina Card " + id + " moved to LumiCoins) -> " + nl.jamie1408g.lumina.util.Money.plain(owner.balance()));
+                    moved++;
+                }
+                String tapped = s.getString("tapped-in");
+                if (tapped != null && owner.tappedIn() == null) {
+                    owner.setTappedIn(tapped, s.getLong("tap-in-time"));
+                }
+                for (String entry : s.getStringList("history")) {
+                    owner.addHistory(entry);
                 }
             }
         }
-        dirty = false;
+        plugin.getLogger().info("Lumina Cards are gone: moved the value of " + moved + " card(s) to the owners' LumiCoins"
+                + " (old file kept as cards-migrated.yml).");
+        return true;
     }
 
     /** Saves in the background if anything changed. Call from the main thread. */
@@ -231,7 +245,7 @@ public final class Storage {
         io = Executors.newSingleThreadExecutor(r -> new Thread(r, "Lumina-IO"));
     }
 
-    private record Snapshot(String players, String cards, List<String> log) {
+    private record Snapshot(String players, List<String> log) {
     }
 
     private Snapshot snapshot() {
@@ -250,6 +264,10 @@ public final class Storage {
             playerYaml.set(base + "xaero-waypoints", data.xaeroWaypoints() ? true : null);
             playerYaml.set(base + "pass-until", data.passUntil() > 0 ? data.passUntil() : null);
             playerYaml.set(base + "pass-renew", data.passRenew() ? true : null);
+            playerYaml.set(base + "tapped-in", data.tappedIn());
+            playerYaml.set(base + "tap-in-time", data.tappedIn() == null ? null : data.tapInTime());
+            playerYaml.set(base + "card-refund", data.cardRefund() != 0 ? data.cardRefund() : null);
+            playerYaml.set(base + "history", data.history().isEmpty() ? null : new ArrayList<>(data.history()));
             playerYaml.set(base + "visited", new ArrayList<>(data.visitedStations()));
             for (Map.Entry<String, PlayerData.QuestProgress> entry : data.quests().entrySet()) {
                 String q = base + "quests." + entry.getKey() + ".";
@@ -263,29 +281,16 @@ public final class Storage {
             }
         }
 
-        YamlConfiguration cardYaml = new YamlConfiguration();
-        for (CardRecord card : cards.values()) {
-            String base = "cards." + card.id() + ".";
-            cardYaml.set(base + "owner", card.owner().toString());
-            cardYaml.set(base + "value", card.value());
-            cardYaml.set(base + "tapped-in", card.tappedIn());
-            cardYaml.set(base + "tap-in-time", card.tapInTime());
-            cardYaml.set(base + "blocked", card.blocked());
-            cardYaml.set(base + "auto-top-up", card.autoTopUp() > 0 ? card.autoTopUp() : null);
-            cardYaml.set(base + "history", new ArrayList<>(card.history()));
-        }
-
         List<String> log = new ArrayList<>(logBuffer);
         logBuffer.clear();
         dirty = false;
-        return new Snapshot(playerYaml.saveToString(), cardYaml.saveToString(), log);
+        return new Snapshot(playerYaml.saveToString(), log);
     }
 
     private void write(Snapshot snapshot) {
         try {
             Files.createDirectories(plugin.getDataFolder().toPath());
             writeAtomic(playersFile.toPath(), snapshot.players());
-            writeAtomic(cardsFile.toPath(), snapshot.cards());
             if (!snapshot.log().isEmpty()) {
                 Files.write(logFile.toPath(), snapshot.log(), StandardCharsets.UTF_8,
                         StandardOpenOption.CREATE, StandardOpenOption.APPEND);

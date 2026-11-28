@@ -47,31 +47,9 @@ guide:
   # Colour of Xaero's Minimap waypoints (/route xaero): 0-15 like Minecraft colours, 11 = aqua.
   xaero-color: 11
 
-# ---------- Lumina Card & faregates ----------
-card:
-  # Item used for the card. Any Minecraft item name.
-  material: PAPER
-  name: "&b&lLumina Card"
-  price: 5.00
-  # Stored value already on a new card.
-  initial-value: 0.00
-  max-cards-per-player: 1
-  # Fee for /luminacard replace (lost card). The balance moves to the new card.
-  replace-fee: 2.00
-  # Allow /luminacard topup anywhere. If false, players must use a [Top Up] sign.
-  allow-command-topup: true
-  # Maximum stored value on one card.
-  max-value: 500.00
-  # Names of the other card types.
-  auto-name: "&b&lLumina Auto Card"
-  pass-name: "&6&lLumina Pass"
-  # Auto top-up amounts players can choose (ticket machine or /luminacard auto). When an Auto
-  # Card drops below the starting fare or can't pay a fare, this is moved from the wallet.
-  auto-top-up-amounts: [10, 20]
-
 # ---------- Monthly Pass ----------
-# A subscription for unlimited MRT and LRT rides with your Lumina Card. Renews by itself from the
-# wallet when it ends (while the player is online); players can stop that at a ticket machine.
+# A subscription for unlimited MRT and LRT rides (/travel pass buy). Renews by itself from the
+# LumiCoins when it ends (while the player is online); players can stop that with /travel pass stop.
 pass:
   enabled: true
   price: 100.00
@@ -91,11 +69,11 @@ lag:
   # At most one chat alert per this many seconds (reports are still logged).
   alert-cooldown-seconds: 60
 
-# ---------- Ticket machines ----------
-# Placed with /lumina machine place. The amounts on the Top up screen (up to 7).
-machine:
-  top-up-amounts: [5, 10, 20, 50, 100]
-
+# ---------- Fares ----------
+# No tickets or cards: walking through the faregates and riding the LRT pays straight from the
+# player's LumiCoins. The fare is taken when going out (changing lines inside is free). If it's more
+# than they have, they're still let out and their LumiCoins go below zero; they can't go in again
+# until they have min-value-to-enter.
 fares:
   # Fare = base, plus per-step for every full step-blocks travelled, between min and max.
   # With the defaults: 0-149 blocks LC 1.60, 150-299 LC 2.60, 300-449 LC 3.60, ... up to LC 6.00.
@@ -105,32 +83,31 @@ fares:
   step-blocks: 150
   min: 1.60
   max: 6.00
-  # Charged when a trip has no tap-in or no tap-out.
+  # Charged when a trip has no way in or no way out through a gate.
   incomplete-trip-fare: 6.00
   # Entering and leaving at the same station within this time is free.
   same-station-grace-minutes: 5
-  # Card value needed to tap in.
+  # LumiCoins needed to go in through a gate.
   min-value-to-enter: 1.60
 
 # LRT lines (type: lrt in network.yml) have no faregates but cost the same as the MRT (fares above):
-# getting into a train at an LRT station pays the starting fare from the Lumina Card (held or
-# anywhere in the inventory), getting off at another LRT station pays the rest for the distance.
-# Without a card, or with less than the starting fare, you can't get in. Free on a job pass (only
-# if the job gets confirmed), on the free ride home after a job, and when already tapped in
-# through an MRT faregate.
+# getting into a train at an LRT station pays the starting fare from the LumiCoins, getting off at
+# another LRT station pays the rest for the distance. With less than the starting fare you can't get
+# in. Free with a Monthly Pass, on a job pass (only if the job gets confirmed), on the free ride home
+# after a job, and when already inside the MRT faregates.
 lrt:
   enabled: true
-  # How close to the LRT station (set with /lumina setstation) the train must be, in blocks.
+  # How close to the LRT station (set with /lumina setstation; at an interchange the LRT line's own
+  # platform) the train must be, in blocks.
   boarding-radius: 12
   boarding-height: 12
   # Getting off and on again (changing seats or trains) within this time continues the same ride.
   reboard-grace-seconds: 120
-  # Getting in without a valid ticket (no Lumina Card, a blocked card, or not enough on it for the
-  # starting fare even after auto top-up) costs this fine from the wallet; the ride is then free.
-  # Can't pay the fine either? Then they can't get in. 0 = no fines: they just can't get in.
-  fine: 200.00
 
 faregates:
+  # The 3D gates open by themselves when someone walks up to them (steps onto the block in front of
+  # it, facing it; not while sneaking). false = players right-click the gate instead.
+  open-when-walking-up: true
   # How long the gate stays open (ticks, 20 ticks = 1 second).
   open-ticks: 50
   # How far from the sign to look for a gate (fence gate, door or trapdoor).

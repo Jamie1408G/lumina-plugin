@@ -81,6 +81,27 @@ jobs:
           echo "Paper: $URL"
           curl -fsSL -o paper.jar "$URL"
 
+      - name: Old Lumina Card data (to test moving it to LumiCoins)
+        working-directory: server
+        run: |
+          mkdir -p plugins/Lumina
+          cat > plugins/Lumina/players.yml <<'YML'
+          players:
+            11111111-2222-3333-4444-555555555555:
+              name: Tester
+              balance: 1000
+          YML
+          cat > plugins/Lumina/cards.yml <<'YML'
+          cards:
+            LC-TEST:
+              owner: 11111111-2222-3333-4444-555555555555
+              value: 1250
+              tapped-in: null
+              tap-in-time: 0
+              blocked: false
+              history: ["01-01 10:00 | Tanjong Gateway > Vivora | -3.60"]
+          YML
+
       - name: Run server with Lumina
         working-directory: server
         run: |
@@ -93,7 +114,7 @@ jobs:
           for cmd in "lumina network" "metro lines" "metro line LML" "metro station civic skyline" \
                      "route LM1 CT3" "route tanjong gateway vivora" "route LM1" "metro places" "metro station awards center" \
                      "route tanjong gateway awards center" "route the gateway skyline plaza" "lumina place list" "route stop" "lumicoins top" \
-                     "lumina machine list" "lumina machine rebuild" "luminacard pass" "luminacard auto" \
+                     "lumina trips Tester" "lumicoins top" "travel" "lumina card" \
                      "lumina lag" "lumina lag scan" "lumina lag history" \
                      "luminajob list" "luminajob who" "luminajob requests" "lumina gate list" "lulaws" "lulaws griefing" "lumina city" "lumina district list" "lumina shop" "lumina fares" "lumina walkthrough" "lumina version" "property list" "lquests" "lumina reload" "lumina help"; do
             echo "$cmd" >&3
@@ -127,3 +148,7 @@ jobs:
             exit 1
           fi
           grep -q 'Lumina is running' lumina.log || { echo "::error::Lumina did not start"; exit 1; }
+          # The old card's LC 12.50 must have moved to Tester's LumiCoins (LC 10.00 + 12.50).
+          grep -q 'moved the value of 1 card' lumina.log || { echo "::error::Old Lumina Card was not moved to LumiCoins"; exit 1; }
+          grep -q '22.50' lumina.log || { echo "::error::Tester should have LC 22.50 after the card was moved"; exit 1; }
+          test -f plugins/Lumina/cards-migrated.yml && ! test -f plugins/Lumina/cards.yml || { echo "::error::cards.yml should be renamed after moving"; exit 1; }

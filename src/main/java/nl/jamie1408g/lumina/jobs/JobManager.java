@@ -359,7 +359,7 @@ public final class JobManager implements Listener {
         }
     }
 
-    /** Charges the worker the fares noted on a job that wasn't completed: from their card, else their wallet. */
+    /** Charges the worker the fares noted on a job that wasn't completed, from their LumiCoins (like any fare). */
     private void chargeUnfinished(JobBoard.Job job, String reasonKey) {
         UUID worker = job.worker();
         if (worker == null) {
@@ -367,17 +367,11 @@ public final class JobManager implements Listener {
         }
         long owed = job.owed();
         if (owed > 0) {
-            var cards = plugin.cards().activeCards(worker);
-            if (!cards.isEmpty()) {
-                var card = cards.get(0);
-                card.setValue(card.value() - owed);
-                card.addHistory(java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("dd-MM HH:mm"))
+            plugin.economy().charge(worker, owed, "fares of job " + job.id + " (not completed)");
+            var data = plugin.storage().get(worker);
+            if (data != null) {
+                data.addHistory(java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("dd-MM HH:mm"))
                         + " | job #" + job.id + " not completed | -" + Money.plain(owed));
-            } else {
-                long take = Math.min(owed, plugin.economy().balance(worker));
-                if (take > 0) {
-                    plugin.economy().withdraw(worker, take, "job " + job.id + " not completed");
-                }
             }
             plugin.storage().markDirty();
         }

@@ -12,7 +12,6 @@ import nl.jamie1408g.lumina.property.Property;
 import nl.jamie1408g.lumina.property.PropertyManager;
 import nl.jamie1408g.lumina.shop.ShopManager;
 import nl.jamie1408g.lumina.update.Updater;
-import nl.jamie1408g.lumina.storage.CardRecord;
 import nl.jamie1408g.lumina.storage.PlayerData;
 import nl.jamie1408g.lumina.util.Money;
 import org.bukkit.Bukkit;
@@ -138,7 +137,6 @@ public final class LuminaCommand implements TabExecutor {
             case "property" -> property(sender, args);
             case "place", "places" -> place(sender, args);
             case "gate", "gates" -> gate(sender, args);
-            case "machine", "machines", "ticketmachine" -> machine(sender, args);
             case "lag", "tps", "lagfinder" -> lag(sender, args);
             case "where" -> {
                 if (!(sender instanceof Player player)) {
@@ -181,40 +179,33 @@ public final class LuminaCommand implements TabExecutor {
                 }
             }
             case "district", "districts" -> district(sender, args);
-            case "givecard" -> {
+            case "trips", "trip" -> {
+                // A player's trips: inside the gates or not, last fares; "reset" lets them out without paying.
                 if (!check(sender, "lumina.admin.card")) {
                     return true;
                 }
-                Player target = args.length < 2 ? null : Bukkit.getPlayerExact(args[1]);
+                PlayerData target = args.length < 2 ? null : plugin.storage().findByName(args[1]);
                 if (target == null) {
                     plugin.msg().send(sender, "general.unknown-player", "player", args.length < 2 ? "" : args[1]);
                     return true;
                 }
-                long value = args.length >= 3 ? Math.max(0, Money.parse(args[2])) : 0;
-                plugin.data(target);
-                CardRecord card = plugin.cards().giveFree(target, value);
-                plugin.msg().send(sender, "admin.card-given", "player", target.getName(), "id", card.id(),
-                        "value", Money.format(card.value()));
-            }
-            case "card", "blockcard", "unblockcard" -> {
-                if (!check(sender, "lumina.admin.card")) {
-                    return true;
-                }
-                CardRecord card = args.length < 2 ? null : plugin.storage().card(args[1]);
-                if (card == null) {
-                    plugin.msg().send(sender, "admin.unknown-card", "id", args.length < 2 ? "" : args[1]);
-                    return true;
-                }
-                if (!sub.equals("card")) {
-                    card.setBlocked(sub.equals("blockcard"));
+                if (args.length >= 3 && args[2].equalsIgnoreCase("reset")) {
+                    target.setTappedIn(null, 0);
                     plugin.storage().markDirty();
+                    plugin.msg().send(sender, "admin.trips-reset", "player", target.name());
+                    return true;
                 }
-                PlayerData owner = plugin.storage().get(card.owner());
-                plugin.msg().line(sender, "admin.card-info", "id", card.id(),
-                        "owner", owner == null ? card.owner().toString() : owner.name(),
-                        "value", Money.format(card.value()), "blocked", card.blocked(),
-                        "tapped", card.tappedIn() == null ? "-" : card.tappedIn());
+                Station inside = target.tappedIn() == null ? null : plugin.network().network().byKey(target.tappedIn());
+                plugin.msg().line(sender, "admin.trips-info", "player", target.name(),
+                        "balance", Money.format(target.balance()),
+                        "inside", target.tappedIn() == null ? "-" : inside == null ? target.tappedIn() : inside.name(),
+                        "trips", target.trips(), "pass", plugin.passes().status(target.uuid()));
+                for (int i = target.history().size() - 1; i >= 0; i--) {
+                    plugin.msg().line(sender, "travel.history-entry", "entry", target.history().get(i));
+                }
             }
+            case "givecard", "card", "blockcard", "unblockcard", "machine", "machines", "ticketmachine" ->
+                    plugin.msg().send(sender, "travel.cards-gone");
             case "job" -> {
                 if (!check(sender, "lumina.admin.jobs")) {
                     return true;
@@ -262,10 +253,9 @@ public final class LuminaCommand implements TabExecutor {
         }
         PlayerData data = plugin.data(player);
         JobManager.Role role = plugin.jobs().roleOf(data);
-        List<CardRecord> cards = plugin.cards().activeCards(player.getUniqueId());
         plugin.msg().line(player, "admin.overview", "player", player.getName(),
                 "balance", Money.format(data.balance()),
-                "card", cards.isEmpty() ? plugin.msg().get("admin.overview-no-card") : Money.format(cards.get(0).value()),
+                "card", plugin.passes().status(player.getUniqueId()),
                 "job", role == null ? plugin.msg().get("admin.overview-no-job") : role.name(),
                 "trips", data.trips(), "distance", Cmd.distance(data.distance()),
                 "stations", data.visitedStations().size(),
@@ -750,56 +740,6 @@ public final class LuminaCommand implements TabExecutor {
         }
     }
 
-    /** /lumina machine place | remove | rebuild | list: ticket machines. */
-    private void machine(CommandSender sender, String[] args) {
-        if (!check(sender, "lumina.admin.signs")) {
-            return;
-        }
-        var machines = plugin.machines();
-        String action = args.length < 2 ? "list" : args[1].toLowerCase(Locale.ROOT);
-        switch (action) {
-            case "list" -> {
-                plugin.msg().line(sender, "machine.list-header", "count", machines.all().size());
-                for (var m : machines.all()) {
-                    plugin.msg().line(sender, "machine.list-entry", "type", m.type().name(), "x", m.x(), "y", m.y(), "z", m.z(),
-                            "world", m.world());
-                }
-            }
-            case "place" -> {
-                if (!(sender instanceof Player player)) {
-                    playersOnly(sender);
-                    return;
-                }
-                var type = args.length < 3 ? nl.jamie1408g.lumina.machine.TicketMachineModel.Type.MRT
-                        : nl.jamie1408g.lumina.machine.TicketMachineModel.Type.parse(args[2]);
-                if (type == null) {
-                    plugin.msg().send(sender, "machine.usage");
-                    return;
-                }
-                String problem = machines.place(player, type);
-                plugin.msg().send(sender, problem == null ? "machine.placed" : problem, "type", type.name());
-            }
-            case "remove" -> {
-                if (!(sender instanceof Player player)) {
-                    playersOnly(sender);
-                    return;
-                }
-                var m = machines.near(player.getLocation(), 3);
-                if (m == null) {
-                    plugin.msg().send(sender, "machine.none-near");
-                    return;
-                }
-                machines.remove(m);
-                plugin.msg().send(sender, "machine.removed");
-            }
-            case "rebuild" -> {
-                int[] r = machines.rebuildAll();
-                plugin.msg().send(sender, "machine.rebuilt", "count", r[0], "skipped", r[1]);
-            }
-            default -> plugin.msg().send(sender, "machine.usage");
-        }
-    }
-
     /** /lumina gate place <station> [in|out|both] | remove | rebuild | list */
     private void gate(CommandSender sender, String[] args) {
         if (!check(sender, "lumina.admin.signs")) {
@@ -884,8 +824,7 @@ public final class LuminaCommand implements TabExecutor {
         if (args.length == 1) {
             List<String> subs = new ArrayList<>(List.of("help", "where", "shop", "walkthrough"));
             if (sender.hasPermission("lumina.admin")) {
-                subs.addAll(List.of("reload", "setstation", "network", "machine", "lag", "pos1", "pos2", "pos3", "pos4", "pos5", "pos6", "pos", "city", "place", "district", "property", "gate", "fares", "update", "version", "givecard",
-                        "card", "blockcard", "unblockcard", "job", "questreset"));
+                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos4", "pos5", "pos6", "pos", "city", "place", "district", "property", "gate", "fares", "update", "version", "job", "questreset"));
             }
             return Cmd.filter(subs, args[0]);
         }
@@ -898,7 +837,6 @@ public final class LuminaCommand implements TabExecutor {
                 case "setstation" -> plugin.network().network().completions(args[1]);
                 case "property" -> Cmd.filter(args[1], "create", "delete", "price", "evict");
                 case "gate", "gates" -> Cmd.filter(args[1], "place", "remove", "rebuild", "list");
-                case "machine", "machines", "ticketmachine" -> Cmd.filter(args[1], "place", "remove", "rebuild", "list");
                 case "lag", "tps", "lagfinder" -> Cmd.filter(args[1], "scan", "history", "tp", "alerts");
                 case "city" -> Cmd.filter(args[1], "set", "show", "info");
                 case "pos", "positions" -> Cmd.filter(args[1], "clear");
@@ -906,7 +844,7 @@ public final class LuminaCommand implements TabExecutor {
                 case "fares", "fare" -> Cmd.filter(args[1], "set");
                 case "walkthrough", "tour", "tutorial" -> Cmd.filter(args[1], "skip");
                 case "district", "districts" -> Cmd.filter(args[1], "add", "remove", "list");
-                case "givecard", "job", "questreset" -> Cmd.filter(plugin.storage().knownNames(), args[1]);
+                case "trips", "job", "questreset" -> Cmd.filter(plugin.storage().knownNames(), args[1]);
                 default -> List.of();
             };
         }
@@ -923,8 +861,8 @@ public final class LuminaCommand implements TabExecutor {
                 return Cmd.filter(names, args[2]);
             }
         }
-        if (args.length == 3 && (sub.equals("machine") || sub.equals("machines")) && args[1].equalsIgnoreCase("place")) {
-            return Cmd.filter(args[2], "mrt", "lrt");
+        if (args.length == 3 && sub.equals("trips")) {
+            return Cmd.filter(args[2], "reset");
         }
         if (args.length == 3 && sub.equals("job")) {
             List<String> ids = new ArrayList<>(List.of("none"));

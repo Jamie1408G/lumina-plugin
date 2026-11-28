@@ -3,7 +3,6 @@ package nl.jamie1408g.lumina.card;
 import nl.jamie1408g.lumina.LuminaPlugin;
 import nl.jamie1408g.lumina.api.TripCompletedEvent;
 import nl.jamie1408g.lumina.network.Station;
-import nl.jamie1408g.lumina.storage.CardRecord;
 import nl.jamie1408g.lumina.storage.PlayerData;
 import nl.jamie1408g.lumina.util.Money;
 import nl.jamie1408g.lumina.util.Msg;
@@ -38,14 +37,14 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Faregate, top-up and card-machine signs, and the tap-in/tap-out rules every faregate uses
- * (sign gates here, modern 3D gates in {@link ModelGateManager}).
+ * Faregate signs, and the tap-in/tap-out rules every faregate uses (sign gates here, the 3D gates
+ * that open by themselves in {@link ModelGateManager}). No tickets or cards: fares come straight
+ * from your LumiCoins when you tap out (changing lines inside the gates is free), except on a job
+ * pass or a Monthly Pass.
  *
  * Admins write on a sign:
  *   [Faregate]      / station code or name / in, out or both (empty = both)
- *   [Top Up]        / amount
- *   [Card Machine]
- *   [Ticket Machine]  (opens the ticket machine menu)
+ * Old [Top Up], [Card Machine] and [Ticket Machine] signs just say cards aren't needed anymore.
  */
 public final class FaregateListener implements Listener {
 
@@ -136,33 +135,7 @@ public final class FaregateListener implements Listener {
                 }));
                 plugin.msg().send(player, "signs.gate-created", "station", station.name());
             }
-            case TOP_UP -> {
-                long amount = Money.parse(Msg.strip(event.getLine(1)).replace(Money.symbol(), "").trim());
-                if (amount <= 0) {
-                    event.setCancelled(true);
-                    plugin.msg().send(player, "signs.invalid-amount");
-                    return;
-                }
-                event.setLine(0, Msg.color("&1[Top Up]"));
-                event.setLine(1, Msg.color("&0" + Money.format(amount)));
-                event.setLine(2, plugin.msg().get("signs.topup-line3"));
-                event.setLine(3, plugin.msg().get("signs.topup-line4"));
-                plugin.msg().send(player, "signs.topup-created", "amount", Money.format(amount));
-            }
-            case TICKET -> {
-                event.setLine(0, Msg.color("&1[Ticket Machine]"));
-                event.setLine(1, plugin.msg().get("signs.ticket-line2"));
-                event.setLine(2, plugin.msg().get("signs.ticket-line3"));
-                event.setLine(3, plugin.msg().get("signs.machine-line4"));
-                plugin.msg().send(player, "signs.ticket-created");
-            }
-            case MACHINE -> {
-                event.setLine(0, Msg.color("&1[Card Machine]"));
-                event.setLine(1, Msg.color("&0Lumina Card"));
-                event.setLine(2, Msg.color("&0" + Money.format(plugin.cards().price())));
-                event.setLine(3, plugin.msg().get("signs.machine-line4"));
-                plugin.msg().send(player, "signs.machine-created");
-            }
+            case TOP_UP, TICKET, MACHINE -> plugin.msg().send(player, "signs.cards-gone");
         }
     }
 
@@ -221,14 +194,7 @@ public final class FaregateListener implements Listener {
         Player player = event.getPlayer();
         switch (type) {
             case GATE -> useSignGate(player, block, lines);
-            case TOP_UP -> {
-                long amount = Money.parse(Msg.strip(lines[1]).replace(Money.symbol(), "").trim());
-                if (amount > 0) {
-                    plugin.cards().topUp(player, amount);
-                }
-            }
-            case MACHINE -> plugin.cards().buy(player);
-            case TICKET -> plugin.machineMenu().open(player, null);
+            case TOP_UP, MACHINE, TICKET -> plugin.msg().send(player, "signs.cards-gone");
         }
     }
 
@@ -242,25 +208,18 @@ public final class FaregateListener implements Listener {
         useGate(player, station, parseModeSign(lines[3]), () -> openGate(signBlock));
     }
 
-    /** A player taps their card at a gate of this station. The gate opens or refuses through the handle. */
+    /**
+     * A player goes through a gate of this station (walked up to a 3D gate, or clicked a sign gate).
+     * In or out depends on the gate and on whether they're inside already. The gate opens or
+     * refuses through the handle.
+     */
     public void useGate(Player player, Station station, Mode mode, GateHandle gate) {
-        CardRecord card = plugin.cards().cardInHand(player);
-        if (card == null) {
-            plugin.msg().actionBar(player, "gate.hold-card-bar");
-            plugin.msg().send(player, "card.hold-card");
-            deny(player, gate);
-            return;
-        }
-        if (card.blocked()) {
-            plugin.msg().send(player, "card.blocked");
-            deny(player, gate);
-            return;
-        }
-        boolean inside = card.tappedIn() != null;
+        PlayerData data = plugin.data(player);
+        boolean inside = data.tappedIn() != null;
         if (mode == Mode.IN || (mode == Mode.BOTH && !inside)) {
-            tapIn(player, card, station, gate);
+            tapIn(player, data, station, gate);
         } else {
-            tapOut(player, card, station, gate);
+            tapOut(player, data, station, gate);
         }
     }
 
@@ -273,57 +232,67 @@ public final class FaregateListener implements Listener {
         return openTicks;
     }
 
-    private void tapIn(Player player, CardRecord card, Station station, GateHandle gate) {
-        boolean pass = plugin.passes().active(card.owner());
+    public long minToEnter() {
+        return minToEnter;
+    }
+
+    private void tapIn(Player player, PlayerData data, Station station, GateHandle gate) {
+        boolean pass = plugin.passes().active(player.getUniqueId());
         boolean free = !pass && plugin.jobs().freeTravel(player);
         long now = System.currentTimeMillis();
-        if (card.tappedIn() != null) {
-            boolean turnedBack = card.tappedIn().equals(station.key()) && now - card.tapInTime() <= graceMillis;
-            if (!turnedBack && !pass) {
-                long penalty = free ? 0 : incompleteFare;
-                plugin.cards().ensureValue(player, card, penalty);
-                if (card.value() < penalty) {
-                    plugin.msg().send(player, "gate.penalty-topup", "fare", Money.format(penalty),
-                            "value", Money.format(card.value()));
-                    deny(player, gate);
-                    return;
-                }
-                card.setValue(card.value() - penalty);
-                card.addHistory(time() + " | incomplete trip | -" + Money.plain(penalty));
-                plugin.msg().send(player, "gate.incomplete-charged", "fare", Money.format(penalty));
+        if (data.tappedIn() != null) {
+            boolean turnedBack = data.tappedIn().equals(station.key()) && now - data.tapInTime() <= graceMillis;
+            if (turnedBack) {
+                // Walked back out and in at the same station: nothing to pay.
+            } else if (!pass && !free && incompleteFare > 0) {
+                // Never went out through a gate last time.
+                plugin.economy().charge(player.getUniqueId(), incompleteFare, "incomplete trip");
+                data.addHistory(time() + " | incomplete trip | -" + Money.plain(incompleteFare));
+                plugin.msg().send(player, "gate.incomplete-charged", "fare", Money.format(incompleteFare),
+                        "balance", Money.format(data.balance()));
             }
         }
-        if (!free && !pass && !plugin.cards().ensureValue(player, card, minToEnter)) {
+        if (!free && !pass && data.balance() < minToEnter) {
             plugin.msg().send(player, "gate.insufficient-enter", "min", Money.format(minToEnter),
-                    "value", Money.format(card.value()));
-            plugin.msg().actionBar(player, "gate.insufficient-bar", "value", Money.format(card.value()));
+                    "balance", Money.format(data.balance()));
+            plugin.msg().actionBar(player, "gate.insufficient-bar", "balance", Money.format(data.balance()));
             deny(player, gate);
             return;
         }
-        card.setTappedIn(station.key(), now);
+        data.setTappedIn(station.key(), now);
         plugin.storage().markDirty();
         gate.open();
         plugin.msg().actionBar(player, pass ? "gate.tap-in-pass-bar" : free ? "gate.tap-in-free-bar" : "gate.tap-in-bar",
-                "station", station.name(), "value", Money.format(card.value()));
+                "station", station.name(), "balance", Money.format(data.balance()));
         playSuccess(player);
         visit(player, station);
     }
 
-    private void tapOut(Player player, CardRecord card, Station station, GateHandle gate) {
-        if (card.tappedIn() == null) {
-            plugin.msg().send(player, "gate.not-tapped-in");
-            deny(player, gate);
+    private void tapOut(Player player, PlayerData data, Station station, GateHandle gate) {
+        boolean pass = plugin.passes().active(player.getUniqueId());
+        boolean free = !pass && plugin.jobs().freeTravel(player);
+        if (data.tappedIn() == null) {
+            // Slipped in behind someone, or was inside before cards were removed: the incomplete-trip
+            // fare, and out they go (nobody gets stuck behind the gates).
+            long fare = pass || free ? 0 : incompleteFare;
+            if (fare > 0) {
+                plugin.economy().charge(player.getUniqueId(), fare, "no tap-in");
+                data.addHistory(time() + " | out at " + station.name() + " without going in | -" + Money.plain(fare));
+            }
+            plugin.storage().markDirty();
+            gate.open();
+            plugin.msg().send(player, "gate.no-tap-in", "fare", Money.format(fare), "balance", Money.format(data.balance()));
+            playSuccess(player);
+            visit(player, station);
             return;
         }
-        boolean pass = plugin.passes().active(card.owner());
-        boolean free = !pass && plugin.jobs().freeTravel(player);
-        Station entry = plugin.network().network().byKey(card.tappedIn());
+        Station entry = plugin.network().network().byKey(data.tappedIn());
         int distance = 0;
         long fare;
         if (entry == null) {
             fare = plugin.network().fares().max();
         } else if (entry == station) {
-            boolean withinGrace = System.currentTimeMillis() - card.tapInTime() <= graceMillis;
+            boolean withinGrace = System.currentTimeMillis() - data.tapInTime() <= graceMillis;
             fare = withinGrace ? 0 : plugin.network().fares().fare(0);
         } else {
             distance = plugin.network().planner().shortestDistance(entry, station);
@@ -344,37 +313,33 @@ public final class FaregateListener implements Listener {
             rideHome = true;
             fare = 0;
         }
-        if (fare > 0 && !plugin.cards().ensureValue(player, card, fare)) {
-            plugin.msg().send(player, "gate.insufficient-exit", "fare", Money.format(fare),
-                    "value", Money.format(card.value()));
-            plugin.msg().actionBar(player, "gate.insufficient-bar", "value", Money.format(card.value()));
-            deny(player, gate);
-            return;
-        }
-        card.setValue(card.value() - fare);
-        card.setTappedIn(null, 0);
+        // Straight from the LumiCoins, even below zero: they're already through, so they're let out.
+        plugin.economy().charge(player.getUniqueId(), fare, "fare " + (entry == null ? "?" : entry.name()) + " > " + station.name());
+        data.setTappedIn(null, 0);
         String fromName = entry == null ? "?" : entry.name();
-        card.addHistory(time() + " | " + fromName + " > " + station.name() + " | "
-                + (pass ? plugin.msg().get("pass.history") : "-" + Money.plain(fare)));
+        data.addHistory(time() + " | " + fromName + " > " + station.name() + " | "
+                + (pass ? plugin.msg().get("pass.history") : free ? plugin.msg().get("gate.history-job")
+                : rideHome ? plugin.msg().get("gate.history-ride-home") : "-" + Money.plain(fare)));
         plugin.storage().markDirty();
         gate.open();
-        if (fare > 0) {
-            plugin.cards().afterCharge(player, card);
-        }
+        String balance = Money.format(data.balance());
         if (pass) {
             plugin.msg().actionBar(player, "gate.tap-out-pass-bar", "station", station.name(), "fare", Money.format(noted));
         } else if (free) {
             plugin.msg().actionBar(player, "gate.tap-out-job-bar", "fare", Money.format(noted));
         } else if (rideHome) {
-            plugin.msg().actionBar(player, "gate.tap-out-ride-home-bar", "value", Money.format(card.value()));
+            plugin.msg().actionBar(player, "gate.tap-out-ride-home-bar", "balance", balance);
         } else {
-            plugin.msg().actionBar(player, "gate.tap-out-bar", "fare", Money.format(fare), "value", Money.format(card.value()));
+            plugin.msg().actionBar(player, "gate.tap-out-bar", "fare", Money.format(fare), "balance", balance,
+                    "station", station.name());
+        }
+        if (fare > 0 && data.balance() < 0) {
+            plugin.msg().send(player, "gate.below-zero", "balance", balance, "min", Money.format(minToEnter));
         }
         playSuccess(player);
         visit(player, station);
 
         if (entry != null && entry != station) {
-            PlayerData data = plugin.data(player);
             data.setTrips(data.trips() + 1);
             data.setDistance(data.distance() + distance);
             plugin.quests().onTrip(player, entry, station, distance);

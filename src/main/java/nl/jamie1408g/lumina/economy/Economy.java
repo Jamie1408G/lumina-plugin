@@ -53,6 +53,19 @@ public final class Economy {
         return true;
     }
 
+    /**
+     * Takes the amount even if that puts the balance below zero: fares, which are only known once
+     * the trip is over. A negative balance has to be earned back before the next trip.
+     */
+    public void charge(UUID uuid, long amount, String reason) {
+        PlayerData data = storage.get(uuid);
+        if (data == null || amount <= 0) {
+            return;
+        }
+        data.setBalance(data.balance() - amount);
+        storage.log("-" + Money.plain(amount) + " " + data.name() + " (" + reason + ") -> " + Money.plain(data.balance()));
+    }
+
     public boolean transfer(UUID from, UUID to, long amount) {
         PlayerData receiver = storage.get(to);
         if (receiver == null || amount <= 0 || from.equals(to)) {

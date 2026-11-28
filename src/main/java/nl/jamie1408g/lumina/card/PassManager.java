@@ -18,8 +18,8 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * The Monthly Pass: a subscription (LC 100 for 30 days by default) for unlimited MRT and LRT rides
- * with your Lumina Card. It's on the player's account, so it stays when a lost card is replaced.
+ * The Monthly Pass: a subscription (LC 100 for 30 days by default) for unlimited MRT and LRT rides:
+ * the gates and the LRT charge nothing while it's valid. It's on the player's account.
  * It renews itself from the wallet when it runs out (only while the player is online, so nobody is
  * charged for months they weren't playing); without enough LumiCoins it simply ends.
  */
@@ -65,7 +65,7 @@ public final class PassManager implements Listener {
         return days;
     }
 
-    /** Whether this card owner's pass is valid right now (renewing it first if it's due and they're online). */
+    /** Whether this player's pass is valid right now (renewing it first if it's due and they're online). */
     public boolean active(UUID owner) {
         if (!enabled) {
             return false;
@@ -111,7 +111,6 @@ public final class PassManager implements Listener {
             data.setPassUntil(now + days * DAY);
             plugin.storage().markDirty();
             plugin.msg().send(player, "pass.renewed", "price", Money.format(price), "until", until(data.uuid()));
-            plugin.cards().refreshItems(player);
             return;
         }
         boolean triedToRenew = data.passRenew();
@@ -120,10 +119,9 @@ public final class PassManager implements Listener {
         plugin.storage().markDirty();
         plugin.msg().send(player, triedToRenew ? "pass.renew-failed" : "pass.ended",
                 "price", Money.format(price), "balance", Money.format(data.balance()));
-        plugin.cards().refreshItems(player);
     }
 
-    /** Buys the pass for days days. Comes with a free Lumina Card if they don't have one. */
+    /** Buys the pass for days days, paid from LumiCoins. */
     public void buy(Player player) {
         if (!enabled) {
             plugin.msg().send(player, "pass.disabled");
@@ -144,11 +142,6 @@ public final class PassManager implements Listener {
         data.setPassUntil(System.currentTimeMillis() + days * DAY);
         data.setPassRenew(true);
         plugin.storage().markDirty();
-        if (plugin.cards().activeCards(player.getUniqueId()).isEmpty()) {
-            var card = plugin.cards().giveFree(player, 0);
-            plugin.msg().send(player, "pass.card-included", "id", card.id());
-        }
-        plugin.cards().refreshItems(player);
         plugin.msg().send(player, "pass.bought", "price", Money.format(price), "days", days,
                 "until", until(player.getUniqueId()));
         plugin.gates().playSuccess(player);
@@ -167,7 +160,7 @@ public final class PassManager implements Listener {
                 "price", Money.format(price));
     }
 
-    /** One line about the pass, for /luminacard info and the ticket machine. */
+    /** One line about the pass, for /travel and the overview. */
     public String status(UUID owner) {
         String until = until(owner);
         if (until == null) {
@@ -183,7 +176,6 @@ public final class PassManager implements Listener {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (player.isOnline()) {
                 renewIfDue(plugin.data(player), player);
-                plugin.cards().refreshItems(player);
             }
         }, 40L);
     }

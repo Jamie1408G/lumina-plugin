@@ -1,6 +1,8 @@
 package nl.jamie1408g.lumina.storage;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -35,6 +37,10 @@ public final class PlayerData {
     private boolean xaeroWaypoints;
     private long passUntil;
     private boolean passRenew;
+    private String tappedIn;
+    private long tapInTime;
+    private long cardRefund;
+    private final List<String> history = new ArrayList<>();
     private final Set<String> visitedStations = new LinkedHashSet<>();
     private final Map<String, QuestProgress> quests = new HashMap<>();
 
@@ -144,6 +150,41 @@ public final class PlayerData {
 
     public void setPassRenew(boolean passRenew) {
         this.passRenew = passRenew;
+    }
+
+    /** Key of the station where this player went through the faregates, or null when outside. */
+    public String tappedIn() {
+        return tappedIn;
+    }
+
+    public void setTappedIn(String stationKey, long time) {
+        this.tappedIn = stationKey;
+        this.tapInTime = stationKey == null ? 0 : time;
+    }
+
+    public long tapInTime() {
+        return tapInTime;
+    }
+
+    /** Last trips and fares, newest last (at most 10). */
+    public List<String> history() {
+        return history;
+    }
+
+    public void addHistory(String entry) {
+        history.add(entry);
+        while (history.size() > 10) {
+            history.remove(0);
+        }
+    }
+
+    /** LumiCoins moved from their old Lumina Card that they haven't been told about yet. */
+    public long cardRefund() {
+        return cardRefund;
+    }
+
+    public void setCardRefund(long cardRefund) {
+        this.cardRefund = cardRefund;
     }
 
     /** Wants journey destinations as Xaero's Minimap waypoints in chat (/route xaero). */

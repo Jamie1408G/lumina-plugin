@@ -3,6 +3,7 @@ package nl.jamie1408g.lumina.card;
 import nl.jamie1408g.lumina.LuminaPlugin;
 import nl.jamie1408g.lumina.network.Station;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -20,6 +21,8 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.util.Transformation;
 import org.joml.AxisAngle4f;
@@ -37,9 +40,10 @@ import java.util.UUID;
 
 /**
  * Modern faregates: a 3D gate built from display entities (see {@link GateModel}), no resource
- * pack needed. While shut, two invisible barrier blocks fill the lane. Players right-click the gate
- * (or its card reader) with their Lumina Card; the same tap-in/tap-out rules as the sign gates apply.
- * Accepted: every light turns green and the flaps retract. Refused: everything turns red.
+ * pack needed. While shut, two invisible barrier blocks fill the lane. The gate opens by itself when
+ * someone walks up to it (steps onto the block in front of it, facing it); clicking it works too.
+ * The same tap-in/tap-out rules as the sign gates apply, paid from LumiCoins. Accepted: every light
+ * turns green and the flaps retract. Refused: everything turns red.
  */
 public final class ModelGateManager implements Listener {
 
@@ -65,6 +69,14 @@ public final class ModelGateManager implements Listener {
     private final List<Gate> gates = new ArrayList<>();
     private final Map<String, Long> openUntil = new HashMap<>();
     private final Map<String, Long> redUntil = new HashMap<>();
+
+    /** Walking up: the block in front of each end of a gate, to that gate and which end (-1 or +1). */
+    private record Approach(Gate gate, int side) {}
+    private final Map<String, List<Approach>> approaches = new HashMap<>();
+    /** The gate each player last walked up to, and when: so standing in front of it doesn't tap again. */
+    private final Map<UUID, String> lastGate = new HashMap<>();
+    private final Map<UUID, Long> lastGateTime = new HashMap<>();
+    private boolean walkUp = true;
 
     public ModelGateManager(LuminaPlugin plugin) {
         this.plugin = plugin;
@@ -101,6 +113,8 @@ public final class ModelGateManager implements Listener {
                 plugin.getLogger().warning("Skipping a damaged faregate in gates.yml (" + key + ")");
             }
         }
+        walkUp = plugin.getConfig().getBoolean("faregates.open-when-walking-up", true);
+        reindex();
     }
 
     public void save() {
@@ -166,6 +180,7 @@ public final class ModelGateManager implements Listener {
         low.setType(Material.BARRIER, false);
         high.setType(Material.BARRIER, false);
         gates.add(gate);
+        reindex();
         save();
         return null;
     }
@@ -219,6 +234,7 @@ public final class ModelGateManager implements Listener {
             }
         }
         gates.remove(g);
+        reindex();
         save();
     }
 
@@ -244,6 +260,7 @@ public final class ModelGateManager implements Listener {
             Gate fresh = build(w, g.x(), g.y(), g.z(), g.yaw(), g.stationKey(), g.mode());
             barrier(w, fresh, true);
             gates.set(gates.indexOf(g), fresh);
+            reindex();
             done++;
         }
         save();
@@ -297,6 +314,26 @@ public final class ModelGateManager implements Listener {
         return best;
     }
 
+    /** The blocks in front of both ends of every gate, for walking up to them. */
+    private void reindex() {
+        approaches.clear();
+        for (Gate g : gates) {
+            int[] f = GateModel.forward(g.yaw());
+            for (int side : new int[] {-1, 1}) {
+                // One-way gates (in or out) are walked through towards +z, so only from the -z end.
+                if (side == 1 && g.mode() != FaregateListener.Mode.BOTH) {
+                    continue;
+                }
+                approaches.computeIfAbsent(blockKey(g.world(), g.x() + f[0] * side, g.y(), g.z() + f[1] * side),
+                        k -> new ArrayList<>()).add(new Approach(g, side));
+            }
+        }
+    }
+
+    private static String blockKey(String world, int x, int y, int z) {
+        return world + ":" + x + ":" + y + ":" + z;
+    }
+
     private Gate byHitbox(UUID id) {
         for (Gate g : gates) {
             if (g.hitboxes().contains(id)) {
@@ -337,6 +374,67 @@ public final class ModelGateManager implements Listener {
         }
         event.setCancelled(true);
         tap(event.getPlayer(), g);
+    }
+
+    /**
+     * Walking up to a gate: stepping onto the block in front of one of its ends while facing it opens
+     * it (or turns it red when the gate says no). Not while sneaking, flying, riding or spectating,
+     * and not again for the same gate for a few seconds, so hesitating in front of it is fine.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onWalkUp(PlayerMoveEvent event) {
+        if (!walkUp || approaches.isEmpty()) {
+            return;
+        }
+        Location to = event.getTo();
+        if (to == null || to.getWorld() == null) {
+            return;
+        }
+        List<Approach> near = approaches.get(blockKey(to.getWorld().getName(), to.getBlockX(), to.getBlockY(), to.getBlockZ()));
+        if (near == null) {
+            return;
+        }
+        Player player = event.getPlayer();
+        if (player.isSneaking() || player.isFlying() || player.isInsideVehicle() || player.getGameMode() == GameMode.SPECTATOR) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        long quiet = plugin.gates().openTicks() * 50L + 4000L;
+        for (Approach a : near) {
+            Gate g = a.gate();
+            Long last = lastGateTime.get(player.getUniqueId());
+            if (g.id().equals(lastGate.get(player.getUniqueId())) && last != null && now - last < quiet) {
+                continue; // just used this gate: standing in front of it doesn't tap again
+            }
+            if (!facing(to, g)) {
+                continue;
+            }
+            lastGate.put(player.getUniqueId(), g.id());
+            lastGateTime.put(player.getUniqueId(), now);
+            tap(player, g);
+            return;
+        }
+    }
+
+    /** Whether the player looks roughly towards the middle of the gate. */
+    private static boolean facing(Location l, Gate g) {
+        double dx = g.x() + 0.5 - l.getX(), dz = g.z() + 0.5 - l.getZ();
+        double length = Math.hypot(dx, dz);
+        if (length < 0.01) {
+            return true;
+        }
+        org.bukkit.util.Vector look = l.getDirection();
+        double lookLength = Math.hypot(look.getX(), look.getZ());
+        if (lookLength < 0.01) {
+            return false; // looking straight up or down
+        }
+        return (dx * look.getX() + dz * look.getZ()) / (length * lookLength) > 0.4;
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        lastGate.remove(event.getPlayer().getUniqueId());
+        lastGateTime.remove(event.getPlayer().getUniqueId());
     }
 
     private void tap(Player player, Gate g) {
