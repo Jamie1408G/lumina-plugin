@@ -215,7 +215,7 @@ jobs:
                       'MRT stations without entrances: 4' 'Still missing: 4 MRT stations without exits' \
                       'Gate fines: 0 of 10' "Tester's gate fines are back to 0" \
                       'Modern faregate for Tanjong Gateway placed (in)' 'Modern faregate for Tanjong Gateway placed (out)' \
-                      'From the console: /lumina gate place <station> <in|out>' 'Test passed, count: 36' 'Modern faregates: 2'; do
+                      'From the console: /lumina gate place <station> <in|out>' 'Test passed. Count: 36' 'Modern faregates: 2'; do
             grep -qF "$want" lumina.log || { echo "::error::Station exits: missing '$want'"; exit 1; }
           done
           ! grep -q 'still two-way' lumina.log || { echo "::error::A gate was placed two-way"; exit 1; }
