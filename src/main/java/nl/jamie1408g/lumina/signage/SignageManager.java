@@ -367,7 +367,11 @@ public final class SignageManager implements Listener {
                             "width", cols, "height", rows);
                 }
                 if (spot.getType().isSolid() || hangingAt(spot, facing)) {
-                    return new Result("signage.blocked", "x", spot.getX(), "y", spot.getY(), "z", spot.getZ());
+                    String what = spot.getType().isSolid()
+                            ? spot.getType().getKey().getKey().replace('_', ' ')
+                            : "a frame, painting or another sign";
+                    return new Result("signage.blocked", "x", spot.getX(), "y", spot.getY(), "z", spot.getZ(),
+                            "what", what, "width", cols, "height", rows);
                 }
                 spots.add(spot);
             }
