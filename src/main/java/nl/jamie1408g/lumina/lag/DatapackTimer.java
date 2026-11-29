@@ -351,56 +351,94 @@ public final class DatapackTimer {
     }
 
     /**
-     * One step of the guard, after a window. Server above {@code slowDownAboveMs} per tick: the
-     * datapack that costs the most per tick (and at least {@code minMs} per run) runs one tick less
-     * often. Server below {@code speedUpBelowMs}: the slowed-down datapack that's cheapest to bring
-     * back runs one tick more often, if the server would still keep up. At most one change per call.
+     * Datapacks that are never slowed down, whatever the config says: svm (the powers), so its
+     * cooldowns and power speeds always run every tick. Matches the namespace and anything that
+     * starts with it (svm, svm_core, ...).
      */
-    public Change adjust(double mspt, Settings s) {
+    public static final List<String> ALWAYS_EVERY_TICK = List.of("svm");
+
+    /** Whether this datapack must always run every tick (built in, or on never-slow-down). */
+    public static boolean isProtected(String name, Settings s) {
+        if (s.neverSlowDown().contains(name)) {
+            return true;
+        }
+        for (String prefix : ALWAYS_EVERY_TICK) {
+            if (name.startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** What letting this datapack run one tick less often saves per tick. */
+    private static double saving(Pack p) {
+        return p.perRunMs * (1.0 / p.interval - 1.0 / (p.interval + 1));
+    }
+
+    /**
+     * The guard, after a window. Server above {@code slowDownAboveMs} per tick: the datapacks that
+     * save the most run less often, one step at a time, until the expected time per tick is
+     * halfway between the two limits (or nothing more can be slowed down). Only datapacks that take
+     * at least {@code minMs} per run, never protected ones (svm, never-slow-down, kept normal by
+     * staff). Server below {@code speedUpBelowMs}: slowed-down datapacks run more often again,
+     * cheapest first, as long as the server would stay under that same halfway line. Returns one
+     * change per datapack that changed (from its old to its new interval), possibly none.
+     */
+    public List<Change> adjust(double mspt, Settings s) {
+        Map<Pack, Integer> was = new LinkedHashMap<>();
+        double halfway = (s.slowDownAboveMs() + s.speedUpBelowMs()) / 2.0;
+        int maxSteps = Math.max(1, packs.size() * s.maxInterval());
         if (mspt > s.slowDownAboveMs()) {
-            Pack best = null;
-            for (Pack p : packs.values()) {
-                if (p.keepNormal || s.neverSlowDown().contains(p.name) || p.functions == 0
-                        || p.interval >= s.maxInterval() || p.perRunMs < s.minMs()) {
-                    continue;
+            double expected = mspt;
+            for (int step = 0; step < maxSteps && expected > halfway; step++) {
+                Pack best = null;
+                for (Pack p : packs.values()) {
+                    if (p.keepNormal || isProtected(p.name, s) || p.functions == 0
+                            || p.interval >= s.maxInterval() || p.perRunMs < s.minMs()) {
+                        continue;
+                    }
+                    if (best == null || saving(p) > saving(best)) {
+                        best = p;
+                    }
                 }
-                if (best == null || p.perTickMs > best.perTickMs) {
-                    best = p;
+                if (best == null) {
+                    break;
                 }
+                was.putIfAbsent(best, best.interval);
+                expected -= saving(best);
+                best.interval++;
             }
-            if (best == null) {
-                return null;
+        } else if (mspt < s.speedUpBelowMs()) {
+            double expected = mspt;
+            for (int step = 0; step < maxSteps; step++) {
+                Pack best = null;
+                double bestExtra = Double.MAX_VALUE;
+                for (Pack p : packs.values()) {
+                    if (p.interval <= 1) {
+                        continue;
+                    }
+                    double extra = p.functions == 0 ? 0 // its datapack is gone: just reset it
+                            : p.perRunMs * (1.0 / (p.interval - 1) - 1.0 / p.interval);
+                    if (expected + extra < halfway && extra < bestExtra) {
+                        best = p;
+                        bestExtra = extra;
+                    }
+                }
+                if (best == null) {
+                    break;
+                }
+                was.putIfAbsent(best, best.interval);
+                expected += bestExtra;
+                best.interval--;
             }
-            int from = best.interval;
-            best.interval++;
-            return new Change(best, from, best.interval);
         }
-        if (mspt < s.speedUpBelowMs()) {
-            // Leave room: only speed up if the server would stay halfway below the slow-down line.
-            double room = (s.slowDownAboveMs() + s.speedUpBelowMs()) / 2.0;
-            Pack best = null;
-            double bestExtra = Double.MAX_VALUE;
-            for (Pack p : packs.values()) {
-                if (p.interval <= 1) {
-                    continue;
-                }
-                double extra = p.perRunMs * (1.0 / (p.interval - 1) - 1.0 / p.interval);
-                if (p.functions == 0) {
-                    extra = 0; // its datapack is gone: just reset it
-                }
-                if (mspt + extra < room && extra < bestExtra) {
-                    best = p;
-                    bestExtra = extra;
-                }
+        List<Change> changes = new ArrayList<>();
+        for (Map.Entry<Pack, Integer> e : was.entrySet()) {
+            if (e.getKey().interval != e.getValue()) {
+                changes.add(new Change(e.getKey(), e.getValue(), e.getKey().interval));
             }
-            if (best == null) {
-                return null;
-            }
-            int from = best.interval;
-            best.interval--;
-            return new Change(best, from, best.interval);
         }
-        return null;
+        return changes;
     }
 
     /** Lets every datapack run every tick again; returns the ones that were slowed down. */

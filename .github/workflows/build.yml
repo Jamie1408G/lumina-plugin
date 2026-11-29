@@ -120,9 +120,9 @@ jobs:
           # The normal config, but the guard acts on any datapack, so it can be seen working.
           mkdir -p plugins/Lumina
           unzip -p plugins/Lumina.jar config.yml \
-            | sed -e 's/slow-down-above-mspt: 45/slow-down-above-mspt: 0/' \
-                  -e 's/speed-up-below-mspt: 35/speed-up-below-mspt: -1/' \
-                  -e 's/    min-ms: 2.0/    min-ms: 0.01/' \
+            | sed -e 's/slow-down-above-mspt: 40/slow-down-above-mspt: 0/' \
+                  -e 's/speed-up-below-mspt: 30/speed-up-below-mspt: -1/' \
+                  -e 's/    min-ms: 0.5/    min-ms: 0.01/' \
                   -e 's/    guard: false/    guard: true/' > plugins/Lumina/config.yml
           grep -q '    guard: true' plugins/Lumina/config.yml
           grep -q 'slow-down-above-mspt: 0' plugins/Lumina/config.yml
@@ -241,8 +241,8 @@ jobs:
           # Datapack timing: hooked into the server, measured the test datapack, and the guard slowed it down.
           grep -q 'Timing datapack tick functions: 2 in #minecraft:tick' lumina.log || { echo "::error::Datapack timing did not start (or did not see the 2 test tick functions)"; exit 1; }
           grep -qE '1\. luminatest [0-9.]+ ms per tick' lumina.log || { echo "::error::/lumina lag datapacks did not list the test datapack"; exit 1; }
-          grep -qE 'Datapack luminatest.* now runs every 2 ticks' lumina.log || { echo "::error::The datapack guard did not slow the test datapack down"; exit 1; }
-          grep -qE 'luminatest [0-9.]+ ms per tick \(runs every [23] ticks\)' lumina.log || { echo "::error::/lumina lag datapacks did not show the slowed-down datapack"; exit 1; }
+          grep -qE 'Datapack luminatest.* now runs every [2-5] ticks' lumina.log || { echo "::error::The datapack guard did not slow the test datapack down"; exit 1; }
+          grep -qE 'luminatest [0-9.]+ ms per tick \(runs every [2-5] ticks\)' lumina.log || { echo "::error::/lumina lag datapacks did not show the slowed-down datapack"; exit 1; }
           grep -q 'runs every tick again and won' lumina.log || { echo "::error::/lumina lag datapacks normal did not work"; exit 1; }
           # The old card's LC 12.50 must have moved to Tester's LumiCoins (LC 10.00 + 12.50).
           grep -q 'moved the value of 1 card' lumina.log || { echo "::error::Old Lumina Card was not moved to LumiCoins"; exit 1; }

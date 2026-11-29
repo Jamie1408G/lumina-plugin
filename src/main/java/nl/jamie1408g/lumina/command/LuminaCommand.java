@@ -1084,7 +1084,7 @@ public final class LuminaCommand implements TabExecutor {
                     }
                     rank++;
                     String every = p.interval() > 1 ? plugin.msg().get("lag.dp-every", "n", p.interval())
-                            : p.keepNormal() || settings.neverSlowDown().contains(p.name)
+                            : p.keepNormal() || DatapackTimer.isProtected(p.name, settings)
                             ? plugin.msg().get("lag.dp-kept-tag") : "";
                     plugin.msg().line(sender, "lag.dp-entry", "rank", rank, "name", p.name,
                             "ms", DatapackGuard.ms(p.perTickMs()), "every", every,

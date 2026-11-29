@@ -79,24 +79,26 @@ lag:
   window-seconds: 10
   # Datapacks: Lumina times every datapack's tick functions (#minecraft:tick); see
   # /lumina lag datapacks. Timing only watches: every datapack still runs every tick.
-  # The guard is OFF: it would slow datapacks down (powers included), so only turn it on if you
-  # really want that. With the guard on, while the server can't keep up it lets the datapack
-  # that costs the most run its tick functions every 2nd tick instead of every tick (then every
-  # 3rd, up to max-interval), one step every 5 seconds, and back step by step once the server keeps
-  # up again. Only how often a datapack's tick functions run changes: no datapack files, worlds or
-  # other plugins are touched, and when Lumina stops everything runs every tick again.
+  # The guard is off until you turn it on (guard: true). With the guard on, every 5 seconds while
+  # the server can't keep up it lets the datapacks that cost the most run their tick functions less
+  # often (every 2nd tick, 3rd, ... up to max-interval), as many as it takes to get the server
+  # under the limit again, and back once it keeps up. svm (the powers) is never slowed down: its
+  # cooldowns and power speeds always run every tick, whatever is set here.
+  # Only how often a datapack's tick functions run changes: no datapack files, worlds or other
+  # plugins are touched, and when Lumina stops everything runs every tick again.
   datapacks:
     timing: true
     guard: false
-    # Slow a datapack down while the server takes longer than this per tick (50 ms = 20 TPS).
-    slow-down-above-mspt: 45
-    # Let it run more often again when the server is below this.
-    speed-up-below-mspt: 35
+    # Slow datapacks down while the server takes longer than this per tick (50 ms = 20 TPS).
+    slow-down-above-mspt: 40
+    # Let them run more often again when the server is below this.
+    speed-up-below-mspt: 30
     # Only datapacks whose tick functions take at least this long per run get slowed down.
-    min-ms: 2.0
-    # Never slower than once per this many ticks (3 = about 7 times a second instead of 20).
-    max-interval: 3
-    # Datapack namespaces that must always run every tick, e.g. [svm, wasd] (see /lumina lag datapacks).
+    min-ms: 0.5
+    # Never slower than once per this many ticks (5 = 4 times a second instead of 20).
+    max-interval: 5
+    # More datapacks that must always run every tick, e.g. [wasd] (see /lumina lag datapacks).
+    # svm is always on this list, even when it's not written here.
     never-slow-down: []
 
 # ---------- Fares ----------

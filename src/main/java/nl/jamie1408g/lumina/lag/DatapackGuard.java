@@ -11,6 +11,8 @@ import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -22,6 +24,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Datapacks are often what makes a server lag: tick functions that look through every entity
@@ -30,12 +34,13 @@ import java.util.Set;
  * puts a {@link DatapackTimer} in front of the list of #minecraft:tick functions. That shows per
  * datapack how much of every tick it costs (/lumina lag datapacks).
  *
- * The guard is off by default: timing alone changes nothing. With the guard on, while the server can't keep up (MSPT above the limit) the most expensive
- * datapack runs its tick functions every 2nd tick instead of every tick, then every 3rd, ... up to
- * the maximum, one step every 5 seconds, until the server keeps up again. When it does, they go
- * back step by step. A lagging server slows everything down for everyone (at 10 TPS everything
- * runs at half speed); this slows down only the datapack that causes it, and at most to what it
- * already got at that TPS. Nothing else is changed: no datapack files, no worlds, no other plugins.
+ * The guard is off by default: timing alone changes nothing. With the guard on, every 5 seconds
+ * while the server can't keep up (MSPT above the limit) the datapacks that cost the most run their
+ * tick functions less often (every 2nd tick, 3rd, ... up to the maximum), as many steps as it takes
+ * to get under the limit. When it keeps up again, they go back. A lagging server slows everything
+ * down for everyone (at 10 TPS everything runs at half speed); this slows down only the datapacks
+ * that cause it. svm (the powers) is never slowed down, whatever the config says, so its cooldowns
+ * and power speeds stay exact. Nothing else is changed: no datapack files, worlds or other plugins.
  * When Lumina stops, the server gets its own list back and everything runs every tick again.
  *
  * Only #minecraft:tick functions are timed. Functions started with /schedule and advancements that
@@ -54,7 +59,7 @@ public final class DatapackGuard {
     private boolean guardEnabled = false;
     private Boolean guardOverride; // set with /lumina lag datapacks guard on|off, until restart
     private DatapackTimer.Settings settings =
-            new DatapackTimer.Settings(45, 35, 2.0, 3, Set.of());
+            new DatapackTimer.Settings(40, 30, 0.5, 5, Set.of());
 
     // The server's ServerFunctionManager and its list of tick functions.
     private Object functionManager;
@@ -72,18 +77,19 @@ public final class DatapackGuard {
     }
 
     public void load() {
+        strengthenOldSettings();
         FileConfiguration c = plugin.getConfig();
         timingEnabled = c.getBoolean("lag.datapacks.timing", true);
         guardEnabled = c.getBoolean("lag.datapacks.guard", false);
-        double above = c.getDouble("lag.datapacks.slow-down-above-mspt", 45);
-        double below = Math.min(above - 1, c.getDouble("lag.datapacks.speed-up-below-mspt", 35));
+        double above = c.getDouble("lag.datapacks.slow-down-above-mspt", 40);
+        double below = Math.min(above - 1, c.getDouble("lag.datapacks.speed-up-below-mspt", 30));
         Set<String> never = new HashSet<>();
         for (String s : c.getStringList("lag.datapacks.never-slow-down")) {
             never.add(s.toLowerCase(Locale.ROOT).trim());
         }
         settings = new DatapackTimer.Settings(above, below,
-                Math.max(0.1, c.getDouble("lag.datapacks.min-ms", 2.0)),
-                Math.max(1, Math.min(20, c.getInt("lag.datapacks.max-interval", 3))), never);
+                Math.max(0.1, c.getDouble("lag.datapacks.min-ms", 0.5)),
+                Math.max(1, Math.min(20, c.getInt("lag.datapacks.max-interval", 5))), never);
 
         if (watchTask != null) {
             watchTask.cancel();
@@ -98,10 +104,10 @@ public final class DatapackGuard {
         if (!guardOn()) {
             putAllBack("guard off");
         } else {
-            // Datapacks on the never-slow-down list go back to every tick right away.
-            for (String name : settings.neverSlowDown()) {
-                if (timer.runNormally(name)) {
-                    log(name + " runs every tick again (on lag.datapacks.never-slow-down)");
+            // svm and the datapacks on the never-slow-down list go back to every tick right away.
+            for (DatapackTimer.Pack p : List.copyOf(timer.packs())) {
+                if (DatapackTimer.isProtected(p.name, settings) && timer.runNormally(p.name)) {
+                    log(p.name + " runs every tick again (never slowed down)");
                 }
             }
         }
@@ -262,10 +268,50 @@ public final class DatapackGuard {
             double tps = plugin.lag().tps(5);
             mspt = tps < 19.5 ? 1000.0 / Math.max(1, tps) : 0;
         }
-        DatapackTimer.Change change = timer.adjust(mspt, settings);
-        if (change != null) {
+        for (DatapackTimer.Change change : timer.adjust(mspt, settings)) {
             announce(change, mspt);
         }
+    }
+
+    /**
+     * A config.yml with exactly the guard numbers that were the defaults before (45 / 35 ms, 2.0 ms,
+     * every 3 ticks at most) gets the stronger ones (40 / 30 ms, 0.5 ms, every 5 ticks at most).
+     * Only those four lines change; numbers someone set themselves are left alone.
+     */
+    private void strengthenOldSettings() {
+        File file = new File(plugin.getDataFolder(), "config.yml");
+        if (!file.isFile()) {
+            return;
+        }
+        String[][] lines = {
+                {"slow-down-above-mspt: 45", "slow-down-above-mspt: 40"},
+                {"speed-up-below-mspt: 35", "speed-up-below-mspt: 30"},
+                {"min-ms: 2.0", "min-ms: 0.5"},
+                {"max-interval: 3", "max-interval: 5"},
+        };
+        try {
+            String text = Files.readString(file.toPath(), StandardCharsets.UTF_8);
+            for (String[] line : lines) {
+                if (!pattern(line[0]).matcher(text).find()) {
+                    return;
+                }
+            }
+            for (String[] line : lines) {
+                text = pattern(line[0]).matcher(text).replaceAll("$1" + Matcher.quoteReplacement(line[1]) + "$2");
+            }
+            text = text.replace("(3 = about 7 times a second instead of 20)", "(5 = 4 times a second instead of 20)");
+            Files.writeString(file.toPath(), text, StandardCharsets.UTF_8);
+            plugin.reloadConfig();
+            plugin.getLogger().info("Datapack guard: config.yml had the old guard settings; now the stronger ones"
+                    + " (slows down above 40 ms per tick, back below 30, datapacks from 0.5 ms, at most every 5 ticks).");
+        } catch (IOException | RuntimeException e) {
+            plugin.getLogger().warning("Could not update the datapack guard settings in config.yml: " + e.getMessage());
+        }
+    }
+
+    /** The whole line "    <setting>" (4 spaces, under lag.datapacks), whatever the line ending. */
+    private static Pattern pattern(String setting) {
+        return Pattern.compile("(?m)^(    )" + Pattern.quote(setting) + "([ \\t]*\\r?)$");
     }
 
     private void announce(DatapackTimer.Change change, double mspt) {
