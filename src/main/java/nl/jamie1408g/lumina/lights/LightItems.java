@@ -265,6 +265,10 @@ public final class LightItems implements Listener {
         if (clicked == null || event.getHand() == null) {
             return;
         }
+        if (plugin.build() != null && plugin.build().handles(player, player.getInventory().getItemInMainHand())
+                && (event.getAction() == Action.RIGHT_CLICK_BLOCK || player.getGameMode() == GameMode.CREATIVE)) {
+            return; // Lumina Build places it (as a shape)
+        }
         if (event.getAction() == Action.RIGHT_CLICK_BLOCK) {
             LightModel.Type type = typeOf(event.getItem());
             if (type == null) {
@@ -350,7 +354,9 @@ public final class LightItems implements Listener {
         }
         if (plugin.lights().at(event.getBlockPlaced(), null) != null) {
             event.setCancelled(true);
-            plugin.msg().send(event.getPlayer(), "lights.light-in-the-way");
+            if (plugin.build() == null || !plugin.build().asking()) {
+                plugin.msg().send(event.getPlayer(), "lights.light-in-the-way");
+            }
         }
     }
 

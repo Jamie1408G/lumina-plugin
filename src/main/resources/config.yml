@@ -311,3 +311,20 @@ property:
 
 # Autosave interval for player data, in minutes.
 autosave-minutes: 5
+
+# Lumina Build (/build, sneak + F): building modes like the Effortless Structure mod, no mod needed.
+# Who may use it: permission lumina.build (staff by default). Every block is checked like normal
+# placing and breaking, so protection decides where. In survival the blocks come from the inventory.
+build:
+  # Most blocks one build may place or break.
+  max-blocks-creative: 10000
+  max-blocks-survival: 512
+  # How far away players can build.
+  max-reach-creative: 64
+  max-reach-survival: 8
+  # Bigger shapes are built but not previewed.
+  preview-max-blocks: 4096
+  # Big builds are spread over several ticks: this many blocks per tick.
+  blocks-per-tick: 2000
+  # How many builds each player can undo.
+  undo-steps: 20

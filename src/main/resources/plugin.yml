@@ -47,6 +47,11 @@ commands:
     usage: /lulaws [offence]
     aliases: [luminalaws, laws]
     permission: lumina.use
+  build:
+    description: Lumina Build (lines, walls, floors, cubes, circles, spheres... with preview, undo and copy/paste)
+    usage: /build [menu|mode|undo|redo|copy|paste|help]
+    aliases: [lbuild, effortless]
+    permission: lumina.build
   property:
     description: Apartments and property in Lumina
     usage: /property <list|info|buy|sell|mine|trust|untrust>
@@ -66,6 +71,7 @@ permissions:
       lumina.admin.network: true
       lumina.admin.signs: true
       lumina.admin.lights: true
+      lumina.build: true
       lumina.admin.eco: true
       lumina.admin.card: true
       lumina.admin.jobs: true
@@ -93,6 +99,9 @@ permissions:
   lumina.lights.place:
     description: Put up and take down light items made in a stonecutter
     default: true
+  lumina.build:
+    description: Use Lumina Build (/build, sneak + F) - like the Effortless Structure mod
+    default: op
   lumina.admin.eco:
     description: Give, take and set LumiCoins
     default: op

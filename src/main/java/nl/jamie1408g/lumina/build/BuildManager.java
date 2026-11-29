@@ -1,0 +1,1375 @@
+package nl.jamie1408g.lumina.build;
+
+import nl.jamie1408g.lumina.LuminaPlugin;
+import nl.jamie1408g.lumina.build.BuildSession.Change;
+import nl.jamie1408g.lumina.build.BuildSession.Clipboard;
+import nl.jamie1408g.lumina.build.BuildSession.EntityCopy;
+import nl.jamie1408g.lumina.build.BuildSession.LightChange;
+import nl.jamie1408g.lumina.build.BuildSession.Operation;
+import nl.jamie1408g.lumina.build.BuildSession.Replace;
+import nl.jamie1408g.lumina.build.BuildSession.Task;
+import nl.jamie1408g.lumina.build.Shapes.Axis;
+import nl.jamie1408g.lumina.build.Shapes.Placement;
+import nl.jamie1408g.lumina.build.Shapes.Pos;
+import nl.jamie1408g.lumina.lights.LightManager;
+import nl.jamie1408g.lumina.lights.LightModel;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.FluidCollisionMode;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.MultipleFacing;
+import org.bukkit.block.data.type.RedstoneWire;
+import org.bukkit.block.data.type.Stairs;
+import org.bukkit.block.data.type.Wall;
+import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntitySnapshot;
+import org.bukkit.entity.Hanging;
+import org.bukkit.entity.ItemFrame;
+import org.bukkit.entity.Painting;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerGameModeChangeEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.BoundingBox;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Vector;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+
+/**
+ * Lumina Build: the building modes of the Effortless Structure mod, done on the server, so nobody
+ * needs a mod. Pick a mode in the build menu (sneak + F, or /build), then right-click to place a
+ * shape point by point, with a preview only you can see. Undo, redo, copy and paste, replace
+ * modes, a randomizer, and array / mirror / radial copies, like the mod.
+ *
+ * <p>Survival: every block comes out of your inventory, the reach is shorter, shapes are smaller,
+ * replacing and breaking shapes are creative only. Every block goes through the normal place and
+ * break checks, so protection plugins (and Lumina's own property rules) decide where it's allowed.
+ * Lumina lights in your hand build shapes of lights.
+ */
+public final class BuildManager implements Listener {
+
+    public static final String PERMISSION = "lumina.build";
+    private static final Set<Material> REPLACEABLE = new HashSet<>();
+
+    static {
+        for (String name : List.of("AIR", "CAVE_AIR", "VOID_AIR", "WATER", "LAVA", "SHORT_GRASS", "GRASS", "TALL_GRASS",
+                "FERN", "LARGE_FERN", "DEAD_BUSH", "VINE", "GLOW_LICHEN", "SEAGRASS", "TALL_SEAGRASS", "FIRE", "SOUL_FIRE",
+                "SNOW", "STRUCTURE_VOID", "HANGING_ROOTS", "CRIMSON_ROOTS", "WARPED_ROOTS", "NETHER_SPROUTS",
+                "SHORT_DRY_GRASS", "TALL_DRY_GRASS", "BUSH", "LEAF_LITTER", "RESIN_CLUMP")) {
+            Material m = Material.matchMaterial(name);
+            if (m != null) {
+                REPLACEABLE.add(m);
+            }
+        }
+    }
+
+    private final LuminaPlugin plugin;
+    private final NamespacedKey settingsKey;
+    private final Map<UUID, BuildSession> sessions = new HashMap<>();
+    private final Set<UUID> busy = new HashSet<>();
+    private final Random random = new Random();
+    private BukkitTask previewTask;
+    private int tick;
+
+    int maxCreative = 10000;
+    int maxSurvival = 512;
+    int reachCreative = 64;
+    int reachSurvival = 8;
+    int previewMax = 4096;
+    int perTick = 2000;
+    int history = 20;
+
+    public BuildManager(LuminaPlugin plugin) {
+        this.plugin = plugin;
+        this.settingsKey = new NamespacedKey(plugin, "build_settings");
+    }
+
+    public void load() {
+        var c = plugin.getConfig();
+        maxCreative = Math.max(1, c.getInt("build.max-blocks-creative", 10000));
+        maxSurvival = Math.max(1, c.getInt("build.max-blocks-survival", 512));
+        reachCreative = Math.max(5, c.getInt("build.max-reach-creative", 64));
+        reachSurvival = Math.max(5, c.getInt("build.max-reach-survival", 8));
+        previewMax = Math.max(0, c.getInt("build.preview-max-blocks", 4096));
+        perTick = Math.max(100, c.getInt("build.blocks-per-tick", 2000));
+        history = Math.max(1, c.getInt("build.undo-steps", 20));
+        if (previewTask != null) {
+            previewTask.cancel();
+        }
+        previewTask = Bukkit.getScheduler().runTaskTimer(plugin, this::previewAll, 2L, 2L);
+    }
+
+    public void stop() {
+        if (previewTask != null) {
+            previewTask.cancel();
+            previewTask = null;
+        }
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            BuildSession s = sessions.get(p.getUniqueId());
+            if (s != null) {
+                clearPreview(p, s);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ sessions
+
+    public BuildSession session(Player p) {
+        return sessions.computeIfAbsent(p.getUniqueId(), id -> {
+            BuildSession s = new BuildSession();
+            s.load(p.getPersistentDataContainer().get(settingsKey, PersistentDataType.STRING));
+            s.reach = Math.min(s.reach, reachCreative);
+            return s;
+        });
+    }
+
+    /** The player's session if they ever used Lumina Build (settings are kept on the player), else null. */
+    private BuildSession existing(Player p) {
+        BuildSession s = sessions.get(p.getUniqueId());
+        if (s == null && p.getPersistentDataContainer().has(settingsKey, PersistentDataType.STRING)) {
+            s = session(p);
+        }
+        return s;
+    }
+
+    /** Keeps the settings on the player (they survive restarts). */
+    public void save(Player p, BuildSession s) {
+        p.getPersistentDataContainer().set(settingsKey, PersistentDataType.STRING, s.save());
+        s.previewKey = ""; // settings changed: redraw the preview
+    }
+
+    int maxBlocks(Player p) {
+        return p.getGameMode() == GameMode.CREATIVE ? maxCreative : maxSurvival;
+    }
+
+    int reach(Player p, BuildSession s) {
+        return Math.max(5, Math.min(s.reach, p.getGameMode() == GameMode.CREATIVE ? reachCreative : reachSurvival));
+    }
+
+    private static boolean canBuild(Player p) {
+        return p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SURVIVAL;
+    }
+
+    /** True when a click of this player is a Lumina Build click (other Lumina features leave it alone). */
+    public boolean handles(Player p, ItemStack item) {
+        BuildSession s = existing(p);
+        if (s == null || !p.hasPermission(PERMISSION) || !canBuild(p)) {
+            return false;
+        }
+        return s.task != Task.BUILD || (s.mode != BuildMode.DISABLE && source(p, s) != null);
+    }
+
+    // ------------------------------------------------------------------ what you build with
+
+    /** What a build places: one kind of block, a random pick from the hotbar, or a Lumina light. */
+    record Source(Material block, List<Material> random, List<Integer> weights, LightModel.Type light, ItemStack item) {
+    }
+
+    Source source(Player p, BuildSession s) {
+        ItemStack hand = p.getInventory().getItemInMainHand();
+        LightModel.Type light = plugin.lightItems() == null ? null : plugin.lightItems().typeOf(hand);
+        if (light != null) {
+            return new Source(null, null, null, light, hand);
+        }
+        if (s.randomizer) {
+            List<Material> mats = new ArrayList<>();
+            List<Integer> weights = new ArrayList<>();
+            for (int i = 0; i < 9; i++) {
+                ItemStack it = p.getInventory().getItem(i);
+                if (it != null && buildable(it.getType()) && plugin.lightItems().typeOf(it) == null) {
+                    int k = mats.indexOf(it.getType());
+                    if (k < 0) {
+                        mats.add(it.getType());
+                        weights.add(it.getAmount());
+                    } else {
+                        weights.set(k, weights.get(k) + it.getAmount());
+                    }
+                }
+            }
+            if (!mats.isEmpty()) {
+                return new Source(null, mats, weights, null, hand);
+            }
+        }
+        if (buildable(hand.getType())) {
+            return new Source(hand.getType(), null, null, null, hand);
+        }
+        return null;
+    }
+
+    static boolean buildable(Material m) {
+        if (m == null || !m.isBlock() || !m.isItem() || m.isAir()) {
+            return false;
+        }
+        try {
+            return BlockTurn.single(m.createBlockData());
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private Material pick(Source src, Player p, boolean survival) {
+        int total = 0;
+        List<Integer> w = new ArrayList<>(src.weights());
+        for (int i = 0; i < src.random().size(); i++) {
+            if (survival && !has(p, src.random().get(i))) {
+                w.set(i, 0);
+            }
+            total += w.get(i);
+        }
+        if (total <= 0) {
+            return null;
+        }
+        int r = random.nextInt(total);
+        for (int i = 0; i < w.size(); i++) {
+            r -= w.get(i);
+            if (r < 0) {
+                return src.random().get(i);
+            }
+        }
+        return src.random().get(0);
+    }
+
+    // ------------------------------------------------------------------ looking and clicking
+
+    static Shapes.Ray ray(Player p) {
+        Location eye = p.getEyeLocation();
+        Vector d = eye.getDirection().normalize();
+        return new Shapes.Ray(eye.getX(), eye.getY(), eye.getZ(), d.getX(), d.getY(), d.getZ());
+    }
+
+    /** The block a shape starts at: the block you look at, or the empty space in front of it. */
+    private Pos firstTarget(Player p, BuildSession s, boolean onBlock, BlockFace[] face) {
+        RayTraceResult r = p.rayTraceBlocks(reach(p, s), FluidCollisionMode.NEVER);
+        if (r == null || r.getHitBlock() == null || r.getHitBlockFace() == null) {
+            return null;
+        }
+        if (face != null) {
+            face[0] = r.getHitBlockFace();
+        }
+        Block b = onBlock ? r.getHitBlock() : r.getHitBlock().getRelative(r.getHitBlockFace());
+        return new Pos(b.getX(), b.getY(), b.getZ());
+    }
+
+    /** Does the next point go on blocks (breaking, replacing, copying) or in front of them (placing)? */
+    private boolean onBlock(Player p, BuildSession s, Source src) {
+        return s.task == Task.COPY || s.breaking
+                || (src != null && src.light() == null && p.getGameMode() == GameMode.CREATIVE && s.replace != Replace.DISABLE);
+    }
+
+    /** The point the next click would add. */
+    private Pos candidate(Player p, BuildSession s, Source src) {
+        boolean onBlock = onBlock(p, s, src);
+        if (s.points.isEmpty()) {
+            return firstTarget(p, s, onBlock, null);
+        }
+        Shapes.Ray r = ray(p);
+        Pos free = firstTarget(p, s, onBlock, null);
+        return Shapes.nextPoint(s.mode, s.points, s.points.size(), r, free, s.fromCenter, plane(p, s), reach(p, s));
+    }
+
+    private Axis plane(Player p, BuildSession s) {
+        if (s.mode == BuildMode.CONE) {
+            return Axis.Y;
+        }
+        if ((s.mode == BuildMode.CIRCLE || s.mode == BuildMode.CYLINDER) && s.points.size() >= 2) {
+            return s.plane;
+        }
+        return Shapes.facingPlane(ray(p));
+    }
+
+    /** The shape with the next point where you look, and the copies: what a click would build. Null: too big. */
+    private List<Placement> plan(Player p, BuildSession s, Source src, boolean withCandidate, int max) {
+        List<Pos> pts = new ArrayList<>(s.points);
+        if (withCandidate && pts.size() < Math.max(1, s.mode.clicks)) {
+            Pos c = candidate(p, s, src);
+            if (c == null) {
+                if (pts.isEmpty()) {
+                    return List.of();
+                }
+            } else {
+                pts.add(c);
+            }
+        }
+        if (pts.isEmpty()) {
+            return List.of();
+        }
+        List<Pos> shape = Shapes.shape(s.mode, pts, s.fill, s.fromCenter, plane(p, s), max);
+        if (shape == null) {
+            return null;
+        }
+        return Shapes.transform(shape, s.array(), s.mirror(), s.radial(), max);
+    }
+
+    @EventHandler(priority = EventPriority.NORMAL)
+    public void onInteract(PlayerInteractEvent event) {
+        Player p = event.getPlayer();
+        BuildSession s = existing(p);
+        if (s == null || !p.hasPermission(PERMISSION) || !canBuild(p)) {
+            return;
+        }
+        Source src = source(p, s);
+        boolean active = s.task != Task.BUILD || (s.mode != BuildMode.DISABLE && (src != null
+                || (p.getGameMode() == GameMode.CREATIVE && (event.getAction() == Action.LEFT_CLICK_BLOCK
+                || event.getAction() == Action.LEFT_CLICK_AIR))));
+        if (!active) {
+            return;
+        }
+        if (event.getHand() == EquipmentSlot.OFF_HAND) {
+            event.setCancelled(true);
+            return;
+        }
+        Action a = event.getAction();
+        if (a == Action.LEFT_CLICK_AIR) {
+            if (!s.points.isEmpty() || s.task == Task.COPY) {
+                s.cancel();
+                clearPreview(p, s);
+                plugin.msg().actionBar(p, "build.cancelled");
+            }
+            return;
+        }
+        if (a == Action.PHYSICAL) {
+            return;
+        }
+        boolean place = a == Action.RIGHT_CLICK_BLOCK || a == Action.RIGHT_CLICK_AIR;
+        if (!place && (s.task != Task.BUILD || p.getGameMode() != GameMode.CREATIVE)) {
+            return; // in survival, breaking stays normal; copying and pasting are right-clicks
+        }
+        Block clicked = event.getClickedBlock();
+        if (place && clicked != null && clicked.getType().isInteractable() && !p.isSneaking() && s.points.isEmpty()
+                && s.task == Task.BUILD) {
+            return; // doors, chests, buttons: use them as normal
+        }
+        event.setCancelled(true);
+        long now = System.currentTimeMillis();
+        if (now - s.lastClick < 180) {
+            return; // the same click, reported twice
+        }
+        s.lastClick = now;
+        if (busy.contains(p.getUniqueId())) {
+            plugin.msg().actionBar(p, "build.busy");
+            return;
+        }
+        click(p, s, src, place);
+    }
+
+    private void click(Player p, BuildSession s, Source src, boolean place) {
+        if (s.task == Task.PASTE) {
+            if (!place) {
+                return;
+            }
+            Pos at = firstTarget(p, s, false, null);
+            if (at == null) {
+                plugin.msg().actionBar(p, "build.look-at-block", "reach", reach(p, s));
+                return;
+            }
+            paste(p, s, at);
+            return;
+        }
+        if (s.task == Task.COPY) {
+            Pos at = firstTarget(p, s, true, null);
+            if (at == null) {
+                plugin.msg().actionBar(p, "build.look-at-block", "reach", reach(p, s));
+                return;
+            }
+            s.points.add(at);
+            if (s.points.size() >= 2) {
+                copy(p, s);
+            } else {
+                plugin.msg().actionBar(p, "build.copy-second");
+            }
+            return;
+        }
+        if (!s.points.isEmpty() && s.breaking == place) {
+            s.points.clear(); // switched between placing and breaking: start again
+        }
+        s.breaking = !place;
+        if (s.points.isEmpty()) {
+            BlockFace[] face = new BlockFace[1];
+            Pos first = firstTarget(p, s, onBlock(p, s, src), face);
+            if (first == null) {
+                plugin.msg().actionBar(p, "build.look-at-block", "reach", reach(p, s));
+                return;
+            }
+            s.firstFace = face[0];
+            s.world = p.getWorld().getName();
+            s.points.add(first);
+        } else {
+            if (!p.getWorld().getName().equals(s.world)) {
+                s.cancel();
+                return;
+            }
+            Axis plane = plane(p, s);
+            Pos next = candidate(p, s, src);
+            if (next == null) {
+                plugin.msg().actionBar(p, "build.no-point");
+                return;
+            }
+            if (s.points.size() == 1) {
+                s.plane = plane;
+            }
+            s.points.add(next);
+        }
+        if (s.points.size() < Math.max(1, s.mode.clicks)) {
+            hint(p, s);
+            return;
+        }
+        List<Placement> plan = plan(p, s, src, false, maxBlocks(p));
+        s.points.clear();
+        clearPreview(p, s);
+        if (plan == null) {
+            plugin.msg().send(p, "build.too-big", "max", maxBlocks(p));
+            return;
+        }
+        if (s.breaking) {
+            breakShape(p, plan);
+        } else if (src != null) {
+            placeShape(p, s, plan, src);
+        }
+        s.breaking = false;
+    }
+
+    private void hint(Player p, BuildSession s) {
+        plugin.msg().actionBar(p, "build.next-point", "mode", s.mode.title, "n", s.points.size() + 1, "of", s.mode.clicks,
+                "what", plugin.msg().get("build.point-" + pointName(s.mode, s.points.size())));
+    }
+
+    private static String pointName(BuildMode mode, int n) {
+        if (n == 2) {
+            return "height";
+        }
+        return switch (mode) {
+            case CIRCLE, CYLINDER, SPHERE, CONE -> "radius";
+            case LINE, DIAGONAL_LINE -> "end";
+            default -> "corner";
+        };
+    }
+
+    // ------------------------------------------------------------------ placing and breaking
+
+    /** Runs a long job a bit every tick, so even big builds don't freeze the server. */
+    private <T> void job(Player p, List<T> list, Function<T, Boolean> step, Runnable done) {
+        UUID id = p.getUniqueId();
+        busy.add(id);
+        new BukkitRunnable() {
+            int i;
+
+            @Override
+            public void run() {
+                int n = 0;
+                while (i < list.size() && n < perTick) {
+                    if (!p.isOnline()) {
+                        i = list.size();
+                        break;
+                    }
+                    boolean go = step.apply(list.get(i++));
+                    n++;
+                    if (!go) {
+                        i = list.size();
+                    }
+                }
+                if (i >= list.size()) {
+                    cancel();
+                    busy.remove(id);
+                    done.run();
+                }
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    private boolean replaceable(Block b, Replace replace, boolean survival, Material offhand) {
+        Material m = b.getType();
+        if (m == Material.LIGHT && plugin.lights().at(b, null) != null) {
+            return false; // a Lumina light is there
+        }
+        boolean empty = REPLACEABLE.contains(m) || m.isAir() || (m == Material.LIGHT);
+        if (survival) {
+            return empty;
+        }
+        boolean breakable = !empty && m.getHardness() >= 0;
+        return switch (replace) {
+            case DISABLE -> empty;
+            case BLOCKS_AND_AIR -> empty || breakable;
+            case BLOCKS_ONLY -> breakable;
+            case OFFHAND_ONLY -> !m.isAir() && m == offhand;
+        };
+    }
+
+    /** True while a build asks protection plugins about a block (other Lumina checks stay quiet then). */
+    public boolean asking() {
+        return asking;
+    }
+
+    private boolean asking;
+
+    private boolean mayPlace(Player p, Block b, BlockFace against, ItemStack item) {
+        BlockPlaceEvent check = new BlockPlaceEvent(b, b.getState(), b.getRelative(against.getOppositeFace()), item, p, true,
+                EquipmentSlot.HAND);
+        asking = true;
+        try {
+            Bukkit.getPluginManager().callEvent(check);
+        } finally {
+            asking = false;
+        }
+        return !check.isCancelled() && check.canBuild();
+    }
+
+    private boolean mayBreak(Player p, Block b) {
+        BlockBreakEvent check = new BlockBreakEvent(b, p);
+        check.setDropItems(false);
+        asking = true;
+        try {
+            Bukkit.getPluginManager().callEvent(check);
+        } finally {
+            asking = false;
+        }
+        return !check.isCancelled();
+    }
+
+    private static boolean inWorld(World w, int y) {
+        return y >= w.getMinHeight() && y < w.getMaxHeight();
+    }
+
+    private void placeShape(Player p, BuildSession s, List<Placement> plan, Source src) {
+        boolean survival = p.getGameMode() != GameMode.CREATIVE;
+        World w = p.getWorld();
+        Material offhand = p.getInventory().getItemInOffHand().getType();
+        List<Change> changes = new ArrayList<>();
+        List<LightChange> lights = new ArrayList<>();
+        int[] stats = new int[3]; // placed, not allowed, ran out
+        BlockFace clicked = s.firstFace == null ? BlockFace.UP : s.firstFace;
+        Map<Material, BlockData> placed = new HashMap<>();
+        BlockFace facing = BlockTurn.horizontal(p.getLocation().getYaw());
+        job(p, plan, pl -> {
+            if (!inWorld(w, pl.pos().y())) {
+                return true;
+            }
+            Block b = w.getBlockAt(pl.pos().x(), pl.pos().y(), pl.pos().z());
+            if (src.light() != null) {
+                return placeLight(p, w, b, pl, src, clicked, facing, survival, lights, stats);
+            }
+            if (!replaceable(b, s.replace, survival, offhand)) {
+                return true;
+            }
+            Material m = src.random() != null ? pick(src, p, survival) : src.block();
+            if (m == null || (survival && !has(p, m))) {
+                stats[2]++;
+                return false;
+            }
+            BlockData data = placed.computeIfAbsent(m, k -> BlockTurn.placed(k.createBlockData(), p, clicked));
+            data = BlockTurn.transform(data, pl.mx(), pl.my(), pl.mz(), pl.turns());
+            if (!mayPlace(p, b, clicked, new ItemStack(m))) {
+                stats[1]++;
+                return true;
+            }
+            if (survival && !take(p, m)) {
+                stats[2]++;
+                return false;
+            }
+            BlockData before = b.getBlockData();
+            b.setBlockData(data, true);
+            changes.add(new Change(b.getX(), b.getY(), b.getZ(), before, b.getBlockData()));
+            stats[0]++;
+            return true;
+        }, () -> {
+            List<Change> done = connect(w, changes);
+            if (!done.isEmpty() || !lights.isEmpty()) {
+                remember(p, s, new Operation(w.getName(), done, lights, List.of(), survival));
+                w.playSound(p.getLocation(), Sound.BLOCK_STONE_PLACE, 0.8f, 1.2f);
+            }
+            report(p, stats);
+        });
+    }
+
+    private boolean placeLight(Player p, World w, Block spot, Placement pl, Source src, BlockFace clicked, BlockFace facing,
+                               boolean survival, List<LightChange> lights, int[] stats) {
+        BlockFace face = BlockTurn.face(clicked, pl.mx(), pl.my(), pl.mz(), pl.turns());
+        Block mount = spot.getRelative(face.getOppositeFace());
+        if (!mayPlace(p, spot, face, src.item())) {
+            stats[1]++;
+            return true;
+        }
+        if (survival && !hasLight(p, src.light())) {
+            stats[2]++;
+            return false;
+        }
+        LightManager.Result r = plugin.lights().place(src.light().name(), LightManager.DEFAULT_LEVEL, 1, mount, face,
+                BlockTurn.face(facing, pl.mx(), pl.my(), pl.mz(), pl.turns()), true);
+        if (!r.key().equals("lights.placed")) {
+            return true; // no wall behind it, or something in the way: skip that one
+        }
+        if (survival) {
+            takeLight(p, src.light());
+        }
+        LightManager.Light l = plugin.lights().at(spot, LightModel.Face.valueOf(face.name()));
+        if (l != null) {
+            lights.add(new LightChange(spot.getX(), spot.getY(), spot.getZ(), face, src.light().name(), l.id()));
+        }
+        stats[0]++;
+        return true;
+    }
+
+    /**
+     * Fences, panes, walls, stairs and redstone placed in one go only connect to blocks placed
+     * before them. Placing each again (now that all are there) connects them all.
+     */
+    private static List<Change> connect(World w, List<Change> changes) {
+        boolean any = false;
+        for (Change c : changes) {
+            BlockData d = c.after();
+            if (d instanceof MultipleFacing || d instanceof Wall || d instanceof Stairs || d instanceof RedstoneWire) {
+                Block b = w.getBlockAt(c.x(), c.y(), c.z());
+                BlockData now = b.getBlockData();
+                b.setType(Material.AIR, false);
+                b.setBlockData(now, true);
+                any = true;
+            }
+        }
+        if (!any) {
+            return changes;
+        }
+        List<Change> out = new ArrayList<>(changes.size());
+        for (Change c : changes) {
+            out.add(new Change(c.x(), c.y(), c.z(), c.before(), w.getBlockAt(c.x(), c.y(), c.z()).getBlockData()));
+        }
+        return out;
+    }
+
+    private void breakShape(Player p, List<Placement> plan) {
+        BuildSession s = session(p);
+        World w = p.getWorld();
+        List<Change> changes = new ArrayList<>();
+        int[] stats = new int[3];
+        job(p, plan, pl -> {
+            if (!inWorld(w, pl.pos().y())) {
+                return true;
+            }
+            Block b = w.getBlockAt(pl.pos().x(), pl.pos().y(), pl.pos().z());
+            Material m = b.getType();
+            if (m.isAir() || m.getHardness() < 0 || (m == Material.LIGHT && plugin.lights().at(b, null) != null)) {
+                return true;
+            }
+            if (!mayBreak(p, b)) {
+                stats[1]++;
+                return true;
+            }
+            BlockData before = b.getBlockData();
+            b.setType(Material.AIR, true);
+            changes.add(new Change(b.getX(), b.getY(), b.getZ(), before, b.getBlockData()));
+            stats[0]++;
+            return true;
+        }, () -> {
+            if (!changes.isEmpty()) {
+                remember(p, s, new Operation(w.getName(), changes, List.of(), List.of(), false));
+                w.playSound(p.getLocation(), Sound.BLOCK_STONE_BREAK, 0.8f, 1f);
+            }
+            plugin.msg().actionBar(p, "build.broken", "count", stats[0]);
+        });
+    }
+
+    private void report(Player p, int[] stats) {
+        if (stats[2] > 0) {
+            plugin.msg().send(p, "build.ran-out", "count", stats[0]);
+        } else if (stats[1] > 0) {
+            plugin.msg().send(p, "build.some-not-allowed", "count", stats[0], "blocked", stats[1]);
+        } else {
+            plugin.msg().actionBar(p, "build.placed", "count", stats[0]);
+        }
+    }
+
+    private void remember(Player p, BuildSession s, Operation op) {
+        s.undo.push(op);
+        while (s.undo.size() > history) {
+            s.undo.removeLast();
+        }
+        s.redo.clear();
+    }
+
+    // ------------------------------------------------------------------ survival: items
+
+    private boolean has(Player p, Material m) {
+        for (ItemStack it : p.getInventory().getContents()) {
+            if (it != null && it.getType() == m && it.getAmount() > 0 && plugin.lightItems().typeOf(it) == null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean take(Player p, Material m) {
+        PlayerInventory inv = p.getInventory();
+        ItemStack hand = inv.getItemInMainHand();
+        if (hand.getType() == m && hand.getAmount() > 0) {
+            hand.setAmount(hand.getAmount() - 1);
+            return true;
+        }
+        for (int i = 0; i < inv.getSize(); i++) {
+            ItemStack it = inv.getItem(i);
+            if (it != null && it.getType() == m && it.getAmount() > 0 && plugin.lightItems().typeOf(it) == null) {
+                it.setAmount(it.getAmount() - 1);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hasLight(Player p, LightModel.Type type) {
+        for (ItemStack it : p.getInventory().getContents()) {
+            if (it != null && plugin.lightItems().typeOf(it) == type) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void takeLight(Player p, LightModel.Type type) {
+        PlayerInventory inv = p.getInventory();
+        for (int i = 0; i < inv.getSize(); i++) {
+            ItemStack it = inv.getItem(i);
+            if (it != null && plugin.lightItems().typeOf(it) == type) {
+                it.setAmount(it.getAmount() - 1);
+                return;
+            }
+        }
+    }
+
+    private static void give(Player p, ItemStack item) {
+        for (ItemStack left : p.getInventory().addItem(item).values()) {
+            p.getWorld().dropItemNaturally(p.getLocation(), left);
+        }
+    }
+
+    // ------------------------------------------------------------------ undo and redo
+
+    public void undo(Player p) {
+        BuildSession s = session(p);
+        Operation op = s.undo.poll();
+        if (op == null) {
+            plugin.msg().send(p, "build.nothing-to-undo");
+            return;
+        }
+        World w = Bukkit.getWorld(op.world());
+        if (w == null || busy.contains(p.getUniqueId())) {
+            s.undo.push(op);
+            return;
+        }
+        boolean refund = op.survival() && p.getGameMode() != GameMode.CREATIVE;
+        for (LightChange lc : op.lights()) {
+            for (LightManager.Light l : plugin.lights().lights()) {
+                if (l.id() == lc.id()) {
+                    plugin.lights().remove(List.of(l));
+                    if (refund) {
+                        LightModel.Type t = LightModel.TYPES.get(lc.type());
+                        if (t != null) {
+                            give(p, plugin.lightItems().item(t, 1));
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+        for (UUID u : op.entities()) {
+            Entity e = Bukkit.getEntity(u);
+            if (e != null) {
+                e.remove();
+            }
+        }
+        List<Change> back = new ArrayList<>(op.changes());
+        java.util.Collections.reverse(back);
+        int[] count = new int[1];
+        job(p, back, c -> {
+            Block b = w.getBlockAt(c.x(), c.y(), c.z());
+            if (b.getBlockData().equals(c.after())) {
+                b.setBlockData(c.before(), true);
+                count[0]++;
+                if (refund && c.before().getMaterial().isAir() && c.after().getMaterial().isItem()) {
+                    give(p, new ItemStack(c.after().getMaterial()));
+                }
+            }
+            return true;
+        }, () -> {
+            s.redo.push(new Operation(op.world(), op.changes(), op.lights(), List.of(), op.survival()));
+            plugin.msg().actionBar(p, "build.undone", "count", count[0] + op.lights().size());
+        });
+    }
+
+    public void redo(Player p) {
+        BuildSession s = session(p);
+        Operation op = s.redo.poll();
+        if (op == null) {
+            plugin.msg().send(p, "build.nothing-to-redo");
+            return;
+        }
+        World w = Bukkit.getWorld(op.world());
+        if (w == null || busy.contains(p.getUniqueId())) {
+            s.redo.push(op);
+            return;
+        }
+        boolean survival = p.getGameMode() != GameMode.CREATIVE;
+        List<LightChange> lights = new ArrayList<>();
+        for (LightChange lc : op.lights()) {
+            LightModel.Type t = LightModel.TYPES.get(lc.type());
+            if (t == null || (survival && !hasLight(p, t))) {
+                continue;
+            }
+            Block spot = w.getBlockAt(lc.x(), lc.y(), lc.z());
+            LightManager.Result r = plugin.lights().place(t.name(), LightManager.DEFAULT_LEVEL, 1,
+                    spot.getRelative(lc.face().getOppositeFace()), lc.face(), BlockTurn.horizontal(p.getLocation().getYaw()), true);
+            if (r.key().equals("lights.placed")) {
+                if (survival) {
+                    takeLight(p, t);
+                }
+                LightManager.Light l = plugin.lights().at(spot, LightModel.Face.valueOf(lc.face().name()));
+                if (l != null) {
+                    lights.add(new LightChange(lc.x(), lc.y(), lc.z(), lc.face(), lc.type(), l.id()));
+                }
+            }
+        }
+        List<Change> done = new ArrayList<>();
+        job(p, op.changes(), c -> {
+            Block b = w.getBlockAt(c.x(), c.y(), c.z());
+            if (!b.getBlockData().equals(c.before())) {
+                return true;
+            }
+            Material m = c.after().getMaterial();
+            if (survival && !m.isAir()) {
+                if (!op.survival() || !take(p, m)) {
+                    return true;
+                }
+            }
+            b.setBlockData(c.after(), true);
+            done.add(c);
+            return true;
+        }, () -> {
+            s.undo.push(new Operation(op.world(), done, lights, List.of(), survival));
+            plugin.msg().actionBar(p, "build.redone", "count", done.size() + lights.size());
+        });
+    }
+
+    // ------------------------------------------------------------------ clipboard
+
+    public void startCopy(Player p) {
+        BuildSession s = session(p);
+        s.points.clear();
+        s.task = Task.COPY;
+        plugin.msg().send(p, "build.copy-start");
+    }
+
+    public void startPaste(Player p) {
+        BuildSession s = session(p);
+        if (s.clipboard == null) {
+            plugin.msg().send(p, "build.clipboard-empty");
+            return;
+        }
+        s.points.clear();
+        s.task = s.task == Task.PASTE ? Task.BUILD : Task.PASTE;
+        s.previewKey = "";
+        plugin.msg().send(p, s.task == Task.PASTE ? "build.paste-start" : "build.paste-stop");
+    }
+
+    public void rotateClipboard(Player p) {
+        BuildSession s = session(p);
+        if (s.clipboard == null) {
+            plugin.msg().send(p, "build.clipboard-empty");
+            return;
+        }
+        s.clipboard = new Clipboard(s.clipboard.blocks(), s.clipboard.entities(), (s.clipboard.turns() + 1) % 4);
+        s.previewKey = "";
+        plugin.msg().actionBar(p, "build.rotated", "deg", s.clipboard.turns() * 90);
+    }
+
+    private static boolean decorative(Entity e) {
+        return (e instanceof ItemFrame || e instanceof Painting || e instanceof ArmorStand || e instanceof Display)
+                && !e.getScoreboardTags().contains(LightManager.TAG) && !e.getScoreboardTags().contains("lumina_sign");
+    }
+
+    private void copy(Player p, BuildSession s) {
+        Pos a = s.points.get(0);
+        Pos b = s.points.get(1);
+        s.points.clear();
+        s.task = Task.BUILD;
+        clearPreview(p, s);
+        List<Pos> region = Shapes.region(a, b, maxBlocks(p) * 4);
+        if (region == null) {
+            plugin.msg().send(p, "build.too-big", "max", maxBlocks(p) * 4);
+            return;
+        }
+        World w = p.getWorld();
+        Map<Pos, BlockData> blocks = new LinkedHashMap<>();
+        for (Pos q : region) {
+            Block bl = w.getBlockAt(q.x(), q.y(), q.z());
+            Material m = bl.getType();
+            if (m.isAir() || m == Material.LIGHT || m == Material.STRUCTURE_VOID) {
+                continue;
+            }
+            blocks.put(new Pos(q.x() - a.x(), q.y() - a.y(), q.z() - a.z()), bl.getBlockData());
+        }
+        List<EntityCopy> entities = new ArrayList<>();
+        if (p.getGameMode() == GameMode.CREATIVE) {
+            BoundingBox box = new BoundingBox(Math.min(a.x(), b.x()), Math.min(a.y(), b.y()), Math.min(a.z(), b.z()),
+                    Math.max(a.x(), b.x()) + 1, Math.max(a.y(), b.y()) + 1, Math.max(a.z(), b.z()) + 1);
+            for (Entity e : w.getNearbyEntities(box)) {
+                if (!decorative(e)) {
+                    continue;
+                }
+                EntitySnapshot snap = e.createSnapshot();
+                if (snap != null) {
+                    Location l = e.getLocation();
+                    entities.add(new EntityCopy(l.getX() - a.x(), l.getY() - a.y(), l.getZ() - a.z(), l.getYaw(),
+                            e instanceof Hanging h ? h.getFacing() : null, snap));
+                }
+            }
+        }
+        s.clipboard = new Clipboard(blocks, entities, 0);
+        plugin.msg().send(p, "build.copied", "count", blocks.size(), "entities", entities.size());
+    }
+
+    /** The clipboard turned, at {@code at}: block positions (with their blocks, by index) and the copies. */
+    private record PastePlan(List<BlockData> data, List<Placement> placements) {
+    }
+
+    private PastePlan pastePlan(BuildSession s, Pos at, int max) {
+        Clipboard c = s.clipboard;
+        List<Pos> shape = new ArrayList<>();
+        List<BlockData> data = new ArrayList<>();
+        for (Map.Entry<Pos, BlockData> e : c.blocks().entrySet()) {
+            Pos r = turn(e.getKey(), c.turns());
+            shape.add(new Pos(at.x() + r.x(), at.y() + r.y(), at.z() + r.z()));
+            data.add(BlockTurn.transform(e.getValue(), false, false, false, c.turns()));
+        }
+        List<Placement> pl = Shapes.transform(shape, s.array(), s.mirror(), s.radial(), max);
+        return pl == null ? null : new PastePlan(data, pl);
+    }
+
+    /** Turns a position clockwise (seen from above) around 0,0. */
+    private static Pos turn(Pos p, int turns) {
+        int x = p.x(), z = p.z();
+        for (int i = 0; i < turns; i++) {
+            int t = x;
+            x = -z;
+            z = t;
+        }
+        return new Pos(x, p.y(), z);
+    }
+
+    private void paste(Player p, BuildSession s, Pos at) {
+        PastePlan plan = pastePlan(s, at, maxBlocks(p));
+        clearPreview(p, s);
+        if (plan == null) {
+            plugin.msg().send(p, "build.too-big", "max", maxBlocks(p));
+            return;
+        }
+        boolean survival = p.getGameMode() != GameMode.CREATIVE;
+        World w = p.getWorld();
+        Material offhand = p.getInventory().getItemInOffHand().getType();
+        List<Change> changes = new ArrayList<>();
+        int[] stats = new int[3];
+        job(p, plan.placements(), pl -> {
+            if (!inWorld(w, pl.pos().y())) {
+                return true;
+            }
+            Block b = w.getBlockAt(pl.pos().x(), pl.pos().y(), pl.pos().z());
+            if (!replaceable(b, s.replace, survival, offhand)) {
+                return true;
+            }
+            BlockData data = BlockTurn.transform(plan.data().get(pl.src()), pl.mx(), pl.my(), pl.mz(), pl.turns());
+            Material m = data.getMaterial();
+            if (survival && (!m.isItem() || !has(p, m))) {
+                stats[2]++;
+                return true; // paste what you have; the rest is left out
+            }
+            if (!mayPlace(p, b, BlockFace.UP, new ItemStack(m.isItem() ? m : Material.STONE))) {
+                stats[1]++;
+                return true;
+            }
+            if (survival && !take(p, m)) {
+                stats[2]++;
+                return true;
+            }
+            BlockData before = b.getBlockData();
+            b.setBlockData(data, false);
+            changes.add(new Change(b.getX(), b.getY(), b.getZ(), before, b.getBlockData()));
+            stats[0]++;
+            return true;
+        }, () -> {
+            List<UUID> spawned = new ArrayList<>();
+            if (!survival) {
+                int turns = s.clipboard.turns();
+                for (EntityCopy e : s.clipboard.entities()) {
+                    double dx = e.dx() - 0.5, dz = e.dz() - 0.5;
+                    for (int i = 0; i < turns; i++) {
+                        double t = dx;
+                        dx = -dz;
+                        dz = t;
+                    }
+                    Location l = new Location(w, at.x() + dx + 0.5, at.y() + e.dy(), at.z() + dz + 0.5, e.yaw() + 90f * turns, 0f);
+                    try {
+                        Entity spawnedEntity = e.snapshot().createEntity(l);
+                        if (spawnedEntity instanceof Hanging h && e.facing() != null) {
+                            h.setFacingDirection(BlockTurn.face(e.facing(), false, false, false, turns), true);
+                        }
+                        spawned.add(spawnedEntity.getUniqueId());
+                    } catch (RuntimeException ignored) {
+                        // no room for it there
+                    }
+                }
+            }
+            if (!changes.isEmpty() || !spawned.isEmpty()) {
+                remember(p, s, new Operation(w.getName(), changes, List.of(), spawned, survival));
+            }
+            plugin.msg().send(p, stats[2] > 0 ? "build.pasted-missing" : "build.pasted", "count", stats[0],
+                    "missing", stats[2], "entities", spawned.size());
+        });
+    }
+
+    // ------------------------------------------------------------------ preview (only the builder sees it)
+
+    private void previewAll() {
+        tick++;
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            BuildSession s = sessions.get(p.getUniqueId());
+            if (s == null) {
+                continue;
+            }
+            try {
+                preview(p, s);
+                if (tick % 5 == 0 && s.showPlanes) {
+                    planes(p, s);
+                }
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("Build preview for " + p.getName() + ": " + e);
+                clearPreview(p, s);
+            }
+        }
+    }
+
+    private void preview(Player p, BuildSession s) {
+        if (!s.preview || !p.hasPermission(PERMISSION) || !canBuild(p) || busy.contains(p.getUniqueId())
+                || (s.task == Task.BUILD && s.mode == BuildMode.DISABLE)) {
+            clearPreview(p, s);
+            return;
+        }
+        Source src = source(p, s);
+        Map<Pos, BlockData> want = new HashMap<>();
+        String key;
+        if (s.task == Task.PASTE && s.clipboard != null) {
+            Pos at = firstTarget(p, s, false, null);
+            key = "paste" + at + s.clipboard.turns() + s.save();
+            if (key.equals(s.previewKey)) {
+                return;
+            }
+            if (at != null) {
+                PastePlan plan = pastePlan(s, at, previewMax);
+                if (plan == null) {
+                    plugin.msg().actionBar(p, "build.too-big-preview");
+                } else {
+                    for (Placement pl : plan.placements()) {
+                        want.put(pl.pos(), BlockTurn.transform(plan.data().get(pl.src()), pl.mx(), pl.my(), pl.mz(), pl.turns()));
+                    }
+                }
+            }
+        } else if (s.task == Task.COPY) {
+            Pos at = firstTarget(p, s, true, null);
+            key = "copy" + s.points + at;
+            if (key.equals(s.previewKey)) {
+                return;
+            }
+            if (at != null) {
+                Pos from = s.points.isEmpty() ? at : s.points.get(0);
+                List<Pos> edges = Shapes.shape(BuildMode.CUBE, List.of(from, new Pos(at.x(), from.y(), at.z()), at),
+                        Shapes.Fill.SKELETON, true, Axis.Y, previewMax);
+                if (edges != null) {
+                    BlockData glass = Material.LIME_STAINED_GLASS.createBlockData();
+                    for (Pos q : edges) {
+                        want.put(q, glass);
+                    }
+                }
+            }
+        } else {
+            if (src == null && !s.breaking) {
+                clearPreview(p, s);
+                return;
+            }
+            Pos cand = s.points.size() < Math.max(1, s.mode.clicks) ? candidate(p, s, src) : null;
+            key = s.points + "|" + cand + "|" + s.breaking + "|" + plane(p, s) + "|" + s.save() + "|"
+                    + (src == null ? "" : src.block() + "" + src.random() + src.light() + BlockTurn.horizontal(p.getLocation().getYaw()));
+            if (key.equals(s.previewKey)) {
+                return;
+            }
+            List<Placement> plan = plan(p, s, src, true, previewMax);
+            if (plan == null) {
+                plugin.msg().actionBar(p, "build.too-big-preview");
+            } else {
+                World w = p.getWorld();
+                boolean survival = p.getGameMode() != GameMode.CREATIVE;
+                Material offhand = p.getInventory().getItemInOffHand().getType();
+                BlockFace clicked = s.points.isEmpty() ? lookFace(p, s) : s.firstFace;
+                BlockData single = src != null && src.block() != null ? BlockTurn.placed(src.block().createBlockData(), p, clicked) : null;
+                BlockData red = Material.RED_STAINED_GLASS.createBlockData();
+                BlockData lightGhost = Material.LIGHT_BLUE_STAINED_GLASS.createBlockData();
+                for (Placement pl : plan) {
+                    Pos q = pl.pos();
+                    if (!inWorld(w, q.y())) {
+                        continue;
+                    }
+                    Block b = w.getBlockAt(q.x(), q.y(), q.z());
+                    if (s.breaking) {
+                        if (!b.getType().isAir()) {
+                            want.put(q, red);
+                        }
+                        continue;
+                    }
+                    if (src.light() != null) {
+                        if (b.getType().isAir() || b.getType() == Material.LIGHT) {
+                            want.put(q, lightGhost);
+                        }
+                        continue;
+                    }
+                    if (!replaceable(b, s.replace, survival, offhand)) {
+                        continue;
+                    }
+                    BlockData d;
+                    if (src.random() != null) {
+                        Material m = src.random().get(Math.floorMod(q.hashCode(), src.random().size()));
+                        d = BlockTurn.placed(m.createBlockData(), p, clicked);
+                    } else {
+                        d = single;
+                    }
+                    want.put(q, BlockTurn.transform(d, pl.mx(), pl.my(), pl.mz(), pl.turns()));
+                }
+                if (!s.points.isEmpty()) {
+                    plugin.msg().actionBar(p, "build.preview-count", "mode", s.mode.title, "n", s.points.size() + 1,
+                            "of", s.mode.clicks, "what", plugin.msg().get("build.point-" + pointName(s.mode, s.points.size())),
+                            "count", want.size());
+                }
+            }
+        }
+        s.previewKey = key;
+        show(p, s, want);
+    }
+
+    private BlockFace lookFace(Player p, BuildSession s) {
+        RayTraceResult r = p.rayTraceBlocks(reach(p, s), FluidCollisionMode.NEVER);
+        return r == null || r.getHitBlockFace() == null ? BlockFace.UP : r.getHitBlockFace();
+    }
+
+    /** Sends the player the ghost blocks that changed, and the real blocks where ghosts went away. */
+    private void show(Player p, BuildSession s, Map<Pos, BlockData> want) {
+        World w = p.getWorld();
+        if (s.previewWorld != null && !s.previewWorld.equals(w.getName())) {
+            s.previewed.clear();
+        }
+        List<BlockState> send = new ArrayList<>();
+        for (Map.Entry<Pos, BlockData> old : s.previewed.entrySet()) {
+            if (!want.containsKey(old.getKey())) {
+                send.add(w.getBlockAt(old.getKey().x(), old.getKey().y(), old.getKey().z()).getState());
+            }
+        }
+        List<Map.Entry<Pos, BlockData>> single = new ArrayList<>();
+        for (Map.Entry<Pos, BlockData> e : want.entrySet()) {
+            BlockData was = s.previewed.get(e.getKey());
+            if (was != null && was.equals(e.getValue())) {
+                continue;
+            }
+            try {
+                BlockState st = w.getBlockAt(e.getKey().x(), e.getKey().y(), e.getKey().z()).getState();
+                st.setBlockData(e.getValue());
+                send.add(st);
+            } catch (RuntimeException ex) {
+                single.add(e);
+            }
+        }
+        s.previewed.clear();
+        s.previewed.putAll(want);
+        s.previewWorld = w.getName();
+        if (!send.isEmpty()) {
+            p.sendBlockChanges(send);
+        }
+        for (Map.Entry<Pos, BlockData> e : single) {
+            p.sendBlockChange(new Location(w, e.getKey().x(), e.getKey().y(), e.getKey().z()), e.getValue());
+        }
+    }
+
+    void clearPreview(Player p, BuildSession s) {
+        s.previewKey = "";
+        if (s.previewed.isEmpty()) {
+            return;
+        }
+        World w = Bukkit.getWorld(s.previewWorld == null ? p.getWorld().getName() : s.previewWorld);
+        if (w != null && w.equals(p.getWorld())) {
+            List<BlockState> send = new ArrayList<>();
+            for (Pos q : s.previewed.keySet()) {
+                send.add(w.getBlockAt(q.x(), q.y(), q.z()).getState());
+            }
+            p.sendBlockChanges(send);
+        }
+        s.previewed.clear();
+    }
+
+    /** Coloured dots where the mirror planes and the radial centre are (red x, green y, blue z, gold radial). */
+    private void planes(Player p, BuildSession s) {
+        if (s.mirror().on()) {
+            Pos c = s.mirrorCenter;
+            double off = s.mirrorEven ? 1.0 : 0.5;
+            for (int i = -6; i <= 6; i++) {
+                for (int j = -6; j <= 6; j += 3) {
+                    if (s.mirrorX) {
+                        dot(p, c.x() + off, c.y() + 0.5 + i, c.z() + 0.5 + j, Color.RED);
+                    }
+                    if (s.mirrorY) {
+                        dot(p, c.x() + 0.5 + i, c.y() + off, c.z() + 0.5 + j, Color.LIME);
+                    }
+                    if (s.mirrorZ) {
+                        dot(p, c.x() + 0.5 + i, c.y() + 0.5 + j, c.z() + off, Color.AQUA);
+                    }
+                }
+            }
+        }
+        if (s.radialOn && s.radialCenter != null) {
+            Pos c = s.radialCenter;
+            for (int i = -6; i <= 6; i++) {
+                dot(p, c.x() + 0.5, c.y() + 0.5 + i, c.z() + 0.5, Color.ORANGE);
+            }
+        }
+        if (s.arrayOn && !s.points.isEmpty()) {
+            Pos c = s.points.get(0);
+            dot(p, c.x() + 0.5 + s.arrayX, c.y() + 0.5 + s.arrayY, c.z() + 0.5 + s.arrayZ, Color.YELLOW);
+        }
+    }
+
+    private static void dot(Player p, double x, double y, double z, Color color) {
+        if (p.getLocation().distanceSquared(new Location(p.getWorld(), x, y, z)) < 48 * 48) {
+            p.spawnParticle(Particle.DUST, x, y, z, 1, 0, 0, 0, 0, new Particle.DustOptions(color, 1.2f));
+        }
+    }
+
+    // ------------------------------------------------------------------ menu key, leaving
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onMenuClick(org.bukkit.event.inventory.InventoryClickEvent event) {
+        if (!(event.getView().getTopInventory().getHolder() instanceof BuildMenu)) {
+            return;
+        }
+        event.setCancelled(true);
+        if (event.getWhoClicked() instanceof Player p && event.getClickedInventory() == event.getView().getTopInventory()
+                && p.hasPermission(PERMISSION)) {
+            BuildMenu.click(plugin, this, p, event.getSlot(), event.getClick(), event.getView().getTopInventory());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onMenuDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
+        if (event.getView().getTopInventory().getHolder() instanceof BuildMenu) {
+            event.setCancelled(true);
+        }
+    }
+
+    public void openMenu(Player p) {
+        BuildMenu.open(plugin, p, session(p));
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onSwap(PlayerSwapHandItemsEvent event) {
+        Player p = event.getPlayer();
+        if (!p.isSneaking() || !p.hasPermission(PERMISSION)) {
+            return;
+        }
+        BuildSession s = session(p);
+        if (!s.menuKey) {
+            return;
+        }
+        event.setCancelled(true);
+        BuildMenu.open(plugin, p, s);
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        BuildSession s = sessions.remove(event.getPlayer().getUniqueId());
+        busy.remove(event.getPlayer().getUniqueId());
+        if (s != null) {
+            s.previewed.clear();
+        }
+    }
+
+    @EventHandler
+    public void onWorld(PlayerChangedWorldEvent event) {
+        BuildSession s = sessions.get(event.getPlayer().getUniqueId());
+        if (s != null) {
+            s.cancel();
+            s.previewed.clear();
+            s.previewKey = "";
+        }
+    }
+
+    @EventHandler
+    public void onGameMode(PlayerGameModeChangeEvent event) {
+        BuildSession s = sessions.get(event.getPlayer().getUniqueId());
+        if (s != null) {
+            s.cancel();
+            clearPreview(event.getPlayer(), s);
+        }
+    }
+
+    // ------------------------------------------------------------------ settings, from the menu and /build
+
+    public void setMode(Player p, BuildMode mode) {
+        BuildSession s = session(p);
+        s.mode = mode;
+        s.task = Task.BUILD;
+        s.cancel();
+        clearPreview(p, s);
+        save(p, s);
+        plugin.msg().actionBar(p, "build.mode", "mode", mode.title, "what", mode.description);
+    }
+
+    public void cancel(Player p) {
+        BuildSession s = session(p);
+        s.cancel();
+        if (s.task == Task.PASTE) {
+            s.task = Task.BUILD;
+        }
+        clearPreview(p, s);
+        plugin.msg().actionBar(p, "build.cancelled");
+    }
+
+    /** Where you stand, as a block: the centre for mirror and radial. */
+    public static Pos here(Player p) {
+        Location l = p.getLocation();
+        return new Pos(l.getBlockX(), l.getBlockY(), l.getBlockZ());
+    }
+}
