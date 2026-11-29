@@ -151,7 +151,6 @@ public final class LagMonitor implements Listener {
     private List<Suspect> lastSuspects = new ArrayList<>();
     private final Deque<LagEvent> history = new ArrayDeque<>();
     private final Map<java.util.UUID, List<Suspect>> shown = new HashMap<>();
-    private final java.util.Set<java.util.UUID> alertsOff = new java.util.HashSet<>();
     private long startedAt;
 
     private boolean enabled = true;
@@ -497,18 +496,6 @@ public final class LagMonitor implements Listener {
     public Suspect shownTo(Player player, int rank) {
         List<Suspect> list = shown.getOrDefault(player.getUniqueId(), lastSuspects);
         return rank >= 1 && rank <= list.size() ? list.get(rank - 1) : null;
-    }
-
-    public boolean alertsOn(Player player) {
-        return !alertsOff.contains(player.getUniqueId());
-    }
-
-    public void setAlerts(Player player, boolean on) {
-        if (on) {
-            alertsOff.remove(player.getUniqueId());
-        } else {
-            alertsOff.add(player.getUniqueId());
-        }
     }
 
     private void log(LagEvent event) {

@@ -956,7 +956,7 @@ public final class LuminaCommand implements TabExecutor {
         }
     }
 
-    /** /lumina lag [scan | history | tp <n> | alerts on|off | datapacks ...]: where on the server lag comes from. */
+    /** /lumina lag [scan | history | tp <n> | guard | datapacks ...]: where on the server lag comes from. */
     private void lag(CommandSender sender, String[] args) {
         if (!check(sender, "lumina.admin.lag")) {
             return;
@@ -1032,14 +1032,27 @@ public final class LuminaCommand implements TabExecutor {
                 plugin.msg().send(sender, "lag.tp", "world", s.world, "x", s.blockX(), "y", y, "z", s.blockZ(),
                         "reasons", s.reasons(4));
             }
-            case "alerts" -> {
-                if (!(sender instanceof Player player)) {
-                    playersOnly(sender);
-                    return;
+            case "guard", "changes", "alerts" -> {
+                DatapackGuard dp = plugin.datapacks();
+                DatapackTimer.Settings settings = dp.settings();
+                StringBuilder slowed = new StringBuilder();
+                for (DatapackTimer.Pack p : dp.ranked()) {
+                    if (p.interval() > 1) {
+                        slowed.append(slowed.length() == 0 ? "" : ", ").append(p.name).append(" (every ")
+                                .append(p.interval()).append(")");
+                    }
                 }
-                boolean on = args.length < 3 ? !lag.alertsOn(player) : !args[2].equalsIgnoreCase("off");
-                lag.setAlerts(player, on);
-                plugin.msg().send(sender, on ? "lag.alerts-on" : "lag.alerts-off");
+                plugin.msg().line(sender, "lag.guard-header",
+                        "state", dp.guardOn()
+                                ? plugin.msg().get("lag.dp-guard-on", "above", DatapackGuard.ms(settings.slowDownAboveMs()),
+                                        "max", settings.maxInterval())
+                                : plugin.msg().get("lag.dp-guard-off"),
+                        "slowed", slowed.length() == 0 ? plugin.msg().get("lag.guard-none-slowed") : slowed.toString());
+                List<String[]> changes = dp.recentChanges();
+                for (int i = 0; i < changes.size() && i < 10; i++) {
+                    plugin.msg().line(sender, "lag.guard-entry", "time", changes.get(i)[0], "text", changes.get(i)[1]);
+                }
+                plugin.msg().line(sender, changes.isEmpty() ? "lag.guard-no-changes" : "lag.guard-footer");
             }
             case "datapacks", "datapack", "dp", "functions" -> datapacks(sender, args);
             default -> plugin.msg().send(sender, "lag.usage");
@@ -1428,7 +1441,7 @@ public final class LuminaCommand implements TabExecutor {
                 case "property" -> Cmd.filter(args[1], "create", "delete", "price", "evict");
                 case "gate", "gates" -> Cmd.filter(args[1], "place", "set", "remove", "rebuild", "list");
                 case "sign", "signs", "signage" -> Cmd.filter(args[1], "place", "remove", "list");
-                case "lag", "tps", "lagfinder" -> Cmd.filter(args[1], "scan", "history", "tp", "alerts", "datapacks");
+                case "lag", "tps", "lagfinder" -> Cmd.filter(args[1], "scan", "history", "tp", "guard", "datapacks");
                 case "city" -> Cmd.filter(args[1], "set", "show", "info");
                 case "pos", "positions" -> Cmd.filter(args[1], "done", "clear");
                 case "place", "places" -> Cmd.filter(args[1], "add", "here", "remove", "list");

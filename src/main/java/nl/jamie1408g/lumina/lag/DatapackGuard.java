@@ -4,7 +4,6 @@ import nl.jamie1408g.lumina.LuminaPlugin;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
@@ -18,6 +17,9 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -50,10 +52,14 @@ public final class DatapackGuard {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final int WINDOW_TICKS = 100; // 5 seconds; Paper's MSPT is over the last 100 ticks too
+    private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm:ss");
+    private static final int KEEP_CHANGES = 50;
 
     private final LuminaPlugin plugin;
     private final DatapackTimer timer = new DatapackTimer();
     private final Map<Class<?>, Method> idMethods = new HashMap<>();
+    /** What the guard did, newest first: shown with /lumina lag guard (no chat or console messages). */
+    private final Deque<String[]> changes = new ArrayDeque<>();
 
     private boolean timingEnabled = true;
     private boolean guardEnabled = false;
@@ -314,26 +320,29 @@ public final class DatapackGuard {
         return Pattern.compile("(?m)^(    )" + Pattern.quote(setting) + "([ \\t]*\\r?)$");
     }
 
+    /** Remembers a change for /lumina lag guard and writes it to lag.log. Nothing goes to chat or the console. */
     private void announce(DatapackTimer.Change change, double mspt) {
         DatapackTimer.Pack p = change.pack();
         String name = label(p);
         String text;
         if (change.slower()) {
-            text = plugin.msg().get("lag.dp-slowed", "name", name, "ms", ms(p.perRunMs()),
-                    "mspt", ms(mspt), "n", change.to());
+            text = plugin.msg().get("lag.guard-slowed", "name", name, "n", change.to(), "ms", ms(p.perRunMs()),
+                    "mspt", ms(mspt));
         } else if (change.to() <= 1) {
-            text = plugin.msg().get("lag.dp-normal-again", "name", name, "mspt", ms(mspt));
+            text = plugin.msg().get("lag.guard-normal", "name", name, "mspt", ms(mspt));
         } else {
-            text = plugin.msg().get("lag.dp-faster", "name", name, "n", change.to(), "mspt", ms(mspt));
+            text = plugin.msg().get("lag.guard-faster", "name", name, "n", change.to(), "mspt", ms(mspt));
         }
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            if (player.hasPermission("lumina.admin.lag") && plugin.lag().alertsOn(player)) {
-                player.sendMessage(text);
-            }
+        changes.addFirst(new String[]{LocalDateTime.now().format(CLOCK), text});
+        while (changes.size() > KEEP_CHANGES) {
+            changes.removeLast();
         }
-        String plain = ChatColor.stripColor(text);
-        plugin.getLogger().info(plain);
-        log(plain + (p.topFunction() == null ? "" : " (top function: " + p.topFunction() + ")"));
+        log(ChatColor.stripColor(text) + (p.topFunction() == null ? "" : " (top function: " + p.topFunction() + ")"));
+    }
+
+    /** What the guard did since the server started, newest first: {time, text}. */
+    public List<String[]> recentChanges() {
+        return new ArrayList<>(changes);
     }
 
     private void putAllBack(String why) {
