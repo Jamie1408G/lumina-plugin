@@ -313,12 +313,13 @@ property:
 autosave-minutes: 5
 
 # Advanced Building (/build, sneak + F): building modes like the Effortless Structure mod, no mod needed.
-# Who may use it: permission lumina.build (staff by default). Every block is checked like normal
-# placing and breaking, so protection decides where. In survival the blocks come from the inventory.
+# Everyone may use it (permission lumina.build). Every block is checked like normal placing and
+# breaking, so protection decides where. In survival the blocks come from the inventory.
+# The menu also opens with Minecraft's Quick Actions key (Lumina adds a small datapack for that,
+# active after a restart); players can put that key on Option (Mac) or Alt (Windows) in Controls.
 build:
-  # Most blocks one build may place or break.
-  max-blocks-creative: 10000
-  max-blocks-survival: 512
+  # Most blocks one build may place or break, in every mode.
+  max-blocks: 5000
   # How far away players can build.
   max-reach-creative: 64
   max-reach-survival: 8

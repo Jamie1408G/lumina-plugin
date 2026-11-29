@@ -209,6 +209,30 @@ jobs:
           for i in $(seq 1 60); do grep -q '^exit ' server.out && break; sleep 1; done
           exec 3>&-
 
+      # Advanced Building wrote a datapack (its menu on the Quick Actions key). A broken dialog would
+      # stop the server from starting at all, so start it once more and check it loads.
+      - name: Restart (the Quick Actions datapack must load)
+        working-directory: server
+        run: |
+          test -f world/datapacks/lumina_advanced_building/data/lumina/dialog/advanced_building.json || { echo "::error::The Advanced Building datapack was not written"; exit 1; }
+          python3 -c "import json; json.load(open('world/datapacks/lumina_advanced_building/data/lumina/dialog/advanced_building.json'))"
+          rm -f console && mkfifo console
+          (java -Xmx2G -jar paper.jar --nogui < console > server2.out 2>&1; echo "exit $?" >> server2.out) &
+          exec 3> console
+          for i in $(seq 1 240); do grep -qE 'Done \(|^exit ' server2.out && break; sleep 1; done
+          echo "datapack list enabled" >&3
+          sleep 3
+          echo "stop" >&3
+          for i in $(seq 1 60); do grep -q '^exit ' server2.out && break; sleep 1; done
+          exec 3>&-
+          sed 's/\x1b\[[0-9;]*m//g' server2.out > restart.log
+          if grep -qiE 'Failed to load datapacks|Errors in registry|Failed to parse|safeMode|lumina:advanced_building.*(error|failed)' restart.log; then
+            grep -niE -A8 'Failed to load datapacks|Errors in registry|Failed to parse|safeMode|advanced_building' restart.log | head -60
+            echo "::error::The Advanced Building datapack did not load"; exit 1
+          fi
+          grep -q 'Done (' restart.log || { tail -40 restart.log; echo "::error::The server did not start again"; exit 1; }
+          grep -q 'file/lumina_advanced_building' restart.log || { grep -i 'data pack' restart.log; echo "::error::The Advanced Building datapack is not enabled"; exit 1; }
+
       - name: Check the log
         if: always()
         working-directory: server

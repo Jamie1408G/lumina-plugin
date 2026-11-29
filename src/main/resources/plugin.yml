@@ -100,8 +100,8 @@ permissions:
     description: Put up and take down light items made in a stonecutter
     default: true
   lumina.build:
-    description: Use Advanced Building (/build, sneak + F) - like the Effortless Structure mod
-    default: op
+    description: Use Advanced Building (/build, sneak + F, the Quick Actions key) - like the Effortless Structure mod
+    default: true
   lumina.admin.eco:
     description: Give, take and set LumiCoins
     default: op

@@ -77,8 +77,8 @@ import java.util.function.Function;
  * shape point by point, with a preview only you can see. Undo, redo, copy and paste, replace
  * modes, a randomizer, and array / mirror / radial copies, like the mod.
  *
- * <p>Survival: every block comes out of your inventory, the reach is shorter, shapes are smaller,
- * replacing and breaking shapes are creative only. Every block goes through the normal place and
+ * <p>Survival: every block comes out of your inventory, the reach is shorter, replacing and breaking
+ * shapes are creative only. At most 5000 blocks per build (config: build.max-blocks). Every block goes through the normal place and
  * break checks, so protection plugins (and Lumina's own property rules) decide where it's allowed.
  * Lumina lights in your hand build shapes of lights.
  */
@@ -107,8 +107,7 @@ public final class BuildManager implements Listener {
     private BukkitTask previewTask;
     private int tick;
 
-    int maxCreative = 10000;
-    int maxSurvival = 512;
+    int maxBlocks = 5000;
     int reachCreative = 64;
     int reachSurvival = 8;
     int previewMax = 4096;
@@ -122,8 +121,7 @@ public final class BuildManager implements Listener {
 
     public void load() {
         var c = plugin.getConfig();
-        maxCreative = Math.max(1, c.getInt("build.max-blocks-creative", 10000));
-        maxSurvival = Math.max(1, c.getInt("build.max-blocks-survival", 512));
+        maxBlocks = Math.max(1, c.getInt("build.max-blocks", 5000));
         reachCreative = Math.max(5, c.getInt("build.max-reach-creative", 64));
         reachSurvival = Math.max(5, c.getInt("build.max-reach-survival", 8));
         previewMax = Math.max(0, c.getInt("build.preview-max-blocks", 4096));
@@ -133,6 +131,7 @@ public final class BuildManager implements Listener {
             previewTask.cancel();
         }
         previewTask = Bukkit.getScheduler().runTaskTimer(plugin, this::previewAll, 2L, 2L);
+        QuickActions.install(plugin);
     }
 
     public void stop() {
@@ -174,8 +173,9 @@ public final class BuildManager implements Listener {
         s.previewKey = ""; // settings changed: redraw the preview
     }
 
+    /** The most blocks one build may place or break: the same in every mode. */
     int maxBlocks(Player p) {
-        return p.getGameMode() == GameMode.CREATIVE ? maxCreative : maxSurvival;
+        return maxBlocks;
     }
 
     int reach(Player p, BuildSession s) {
