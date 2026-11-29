@@ -241,7 +241,7 @@ jobs:
           grep -qE 'Test passed\. Count: 3$' lumina.log || { echo "::error::Signs: after removing map-lml only the 3 frames of psd-towards-lm1 should be left"; exit 1; }
           # Lights: listed, a row of 4 strips under a ceiling (3 parts each), unknown type and taken spot refused,
           # the whole row removed, then 2 napier lights at level 12 (4 parts each) and saved.
-          for want in 'Lights: 25 types, 0 placed' 'Placed 4 strip light(s), light level 15.' "There's no light called nope" \
+          for want in 'Lights: 32 types, 0 placed' 'Placed 4 strip light(s), light level 15.' "There's no light called nope" \
                       'Something is in the way at 2, -58, 14' 'Removed 4 light(s).' 'Placed 2 napier light(s), light level 12.'; do
             grep -qF "$want" lumina.log || { echo "::error::Lights: missing '$want'"; exit 1; }
           done

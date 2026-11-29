@@ -151,6 +151,34 @@ public final class LightModel {
                 p("white_concrete", true, 0.15, 0.25, 0.945, 0.96, 0.25, 0.75),
                 p("white_concrete", true, 0.75, 0.85, 0.945, 0.96, 0.25, 0.75),
                 p("light_blue_stained_glass", true, 0.25, 0.75, 0.95, 0.96, 0.25, 0.75)));
+
+        // ---------- From the Lumina station picture ----------
+        add("aero-line", "Aero: very thin, very bright white line flush in a white ceiling", List.of(
+                p("smooth_quartz", false, 0, 1, 0.985, 1, 0.44, 0.56),
+                p("light_blue_stained_glass", true, 0.0005, 0.9995, 0.97, 0.985, 0.455, 0.545),
+                p("white_concrete", true, 0, 1, 0.973, 0.985, 0.475, 0.525)));
+        add("aero-downlight", "Aero: round recessed downlight in a white ceiling", List.of(
+                p("smooth_quartz", false, 0.32, 0.68, 0.96, 1, 0.38, 0.62),
+                p("smooth_quartz", false, 0.38, 0.62, 0.96, 1, 0.32, 0.68),
+                p("white_concrete", true, 0.37, 0.63, 0.95, 0.96, 0.42, 0.58),
+                p("white_concrete", true, 0.42, 0.58, 0.95, 0.96, 0.37, 0.63)));
+        add("aero-cove", "Aero: cove edge, bright sky blue fading to a white line (ceiling channels)", List.of(
+                p("smooth_quartz", false, 0, 1, 0.96, 1, 0.15, 0.85),
+                p("light_blue_concrete", true, 0, 1, 0.945, 0.96, 0.18, 0.32),
+                p("light_blue_stained_glass", true, 0.0005, 0.9995, 0.945, 0.96, 0.32, 0.46),
+                p("white_concrete", true, 0, 1, 0.94, 0.96, 0.46, 0.56)));
+        add("aero-green", "Aero: wide glowing lime green band with a white line beside it", List.of(
+                p("smooth_quartz", false, 0, 1, 0.96, 1, 0.10, 0.90),
+                p("lime_concrete", true, 0, 1, 0.945, 0.96, 0.18, 0.62),
+                p("white_concrete", true, 0, 1, 0.94, 0.96, 0.66, 0.74)));
+        add("aero-underglow", "Aero: blue-white glow along the bottom edge (put it on benches, planters, walls)", List.of(
+                p("white_concrete", true, 0, 1, 0.95, 1, 0.02, 0.06),
+                p("light_blue_stained_glass", true, 0.0005, 0.9995, 0.93, 1, 0, 0.09)));
+        add("aero-topglow", "Aero: white-blue glow along the top edge (column tops, under the ceiling)", List.of(
+                p("white_concrete", true, 0, 1, 0.95, 1, 0.94, 0.98),
+                p("light_blue_stained_glass", true, 0.0005, 0.9995, 0.93, 1, 0.91, 1)));
+        add("aero-skypanel", "Aero: pale blue backlit ceiling tile (a row or grid makes one surface)", List.of(
+                p("packed_ice", true, 0, 1, 0.97, 1, 0, 1)));
     }
 
     private static void add(String name, String title, List<Part> parts) {
