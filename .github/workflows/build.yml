@@ -127,7 +127,7 @@ jobs:
           grep -q '    guard: true' plugins/Lumina/config.yml
           grep -q 'slow-down-above-mspt: 0' plugins/Lumina/config.yml
 
-      - name: TrainCarts (to test realtime trains against the real plugin)
+      - name: TrainCarts (Lumina has to run next to it)
         working-directory: server
         run: |
           for p in bkcommonlib traincarts; do
@@ -151,7 +151,7 @@ jobs:
                      "route LM1 CT3" "route tanjong gateway vivora" "route LM1" "metro places" "metro station awards center" \
                      "route tanjong gateway awards center" "route the gateway skyline plaza" "lumina place list" "route stop" "lumicoins top" \
                      "lumina trips Tester" "lumicoins top" "travel" "lumina card" "route" "lumina planner" \
-                     "lumina lag" "lumina lag scan" "lumina lag history" "lumina lag datapacks" "lumina trains" \
+                     "lumina lag" "lumina lag scan" "lumina lag history" "lumina lag datapacks" \
                      "luminajob list" "luminajob who" "luminajob requests" "lumina gate list" "lulaws" "lulaws griefing" "lumina city" "lumina district list" "lumina shop" "lumina fares" "lumina walkthrough" "lumina version" "property list" "lquests" "lumina reload" "lumina help"; do
             echo "$cmd" >&3
             sleep 1
@@ -236,10 +236,8 @@ jobs:
           done
           grep -qE 'Test passed\. Count: 3$' lumina.log || { echo "::error::Signs: after removing map-lml only the 3 frames of psd-towards-lm1 should be left"; exit 1; }
           grep -q 'sign: psd-towards-lm1' plugins/Lumina/signs.yml || { echo "::error::The placed sign was not saved to signs.yml"; exit 1; }
-          # Realtime trains: TrainCarts' methods were found and /lumina trains works.
-          grep -qE 'TrainCarts .* found: trains inside the city border keep their real speed' lumina.log || { echo "::error::Realtime trains did not find TrainCarts"; exit 1; }
-          grep -q "Realtime trains don't work" lumina.log && { echo "::error::Realtime trains don't work with this TrainCarts"; exit 1; }
-          grep -q 'realtime on for trains inside the city border' lumina.log || { echo "::error::/lumina trains did not work"; exit 1; }
+          # Lumina no longer touches TrainCarts' realtime physics.
+          grep -qiE '\[Lumina\].*realtime' lumina.log && { echo "::error::Lumina still mentions realtime trains"; exit 1; }
           # Datapack timing: hooked into the server, measured the test datapack, and the guard slowed it down.
           grep -q 'Timing datapack tick functions: 2 in #minecraft:tick' lumina.log || { echo "::error::Datapack timing did not start (or did not see the 2 test tick functions)"; exit 1; }
           grep -qE '1\. luminatest [0-9.]+ ms per tick' lumina.log || { echo "::error::/lumina lag datapacks did not list the test datapack"; exit 1; }

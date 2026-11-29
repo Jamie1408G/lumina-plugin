@@ -66,19 +66,6 @@ pass:
   price: 100.00
   days: 30
 
-# ---------- Trains (TrainCarts) ----------
-# Trains keep their real speed when the server lags. TrainCarts moves trains a bit every tick, so
-# at 10 TPS they'd run at half speed; Lumina switches on TrainCarts' own "realtime physics"
-# (/train realtime) for every train inside the city border, which moves them as far as the time
-# that really passed (in small steps, so they still pass every sign and stop at the right spot).
-# Station waits in TrainCarts already count real seconds. Works down to 4 TPS (TrainCarts' limit).
-# Lumina only switches it on for trains that had it off, and switches those back off when they
-# leave the city, when this is turned off or when Lumina stops. /lumina trains
-trains:
-  realtime: true
-  # city = only trains inside the Lumina city border (/lumina pos ... done); all = every train on the server.
-  scope: city
-
 # ---------- Lag finder ----------
 # Measures the TPS and counts per chunk, in every world, what's going on (redstone, pistons,
 # flowing water/lava, mob spawns, dropped items, explosions, new chunks, mobs, items, minecarts,

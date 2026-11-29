@@ -205,16 +205,6 @@ lag:
   dp-faster: "&a[Lag] &7Server at &f{mspt} ms&7 per tick: datapack &f{name}&7 runs every &f{n}&7 ticks now."
   dp-normal-again: "&a[Lag] &7Server keeps up (&f{mspt} ms&7 per tick): datapack &f{name}&7 runs every tick again."
 
-trains:
-  header: "&b&lTrains&7 (TrainCarts {version}): realtime {state}"
-  on-city: "&aon&7 for trains inside the city border"
-  on-all: "&aon&7 for every train on the server"
-  off: "&7off &8(trains.realtime in config.yml)"
-  status: " &f{realtime}&7 of the &f{all}&7 trains run in realtime. At &f{tps}&7 TPS they move &f{factor}x&7 as far per tick, so they keep their real speed."
-  no-border: " &eThere's no city border yet, so no train is switched. Set it with &f/lumina pos1&e.. and &f/lumina pos done&e, or use &ftrains.scope: all"
-  broken: " &cDoesn't work with this TrainCarts version: &7{reason}"
-  no-traincarts: "&7TrainCarts isn't installed, so there are no trains to keep at speed."
-
 update:
   not-set-up: "Updates aren't set up: put the GitHub repository in &fupdater.github&7 in config.yml."
   busy: "Already checking..."
@@ -553,7 +543,7 @@ admin:
   overview: "&b&lLumina &7- welcome, &f{player}\n &7Wallet: &b{balance} &8| &7Monthly Pass: {card}\n &7Job: {job} &8| &7Properties: &f{properties}\n &7Trips: &f{trips} &8| &7Travelled: &f{distance} &8| &7Stations: &f{stations}"
   overview-no-job: "&8none"
   player-help: "&b&lCommands\n &f/route <from> <to> &8- &7plan a journey (stations or places)\n &f/metro &8- &7lines, stations and places\n &f/lumicoins &8- &7your wallet\n &f/travel &8- &7your trips and the Monthly Pass\n &f/luminajob &8- &7city jobs\n &f/lquests &8- &7quests\n &f/property &8- &7apartments\n &f/lulaws &8- &7Lumina's laws\n &f/lumina where &8- &7which district you're in\n &f/lumina shop &8- &7what the city sells\n &f/lumina walkthrough &8- &7a tour of how Lumina works"
-  admin-help: "&c&lAdmin\n &f/lumina reload &8| &fnetwork &8| &fsetstation <station>\n &f/lumina place add <station> <place> &8| &fplace here <place> &8| &fplace remove <place> &8| &fplace list\n &f/lumina exit add|link|list &8- &7exits (platform level) to places and lines\n &f/lumina entrance add|link|list &8- &7entrances (ground level) where trips start\n &f/lumina gate place <station> [in|out|both] &8| &fgate remove|rebuild|list\n &f/lumina sign place <sign> &8| &fsign remove|list &8- &7signs on walls, no resource pack\n &f/lumina trips <player> [reset] &8- &7someone's trips (reset lets them out)\n &f/lumina lag &8| &flag scan|history|tp <n>|alerts|datapacks &8- &7find where lag comes from\n &f/lumina trains &8- &7trains keep their real speed when the server lags\n &f/lumina fares &8| &ffares set <name> <amount>\n &f/lumina pos1 &8... &fpos20 &8| &fpos done|clear &8| &fcity set|show &8| &fdistrict add|remove|list <name>\n &f/lumina property create <id> <price> [district]\n &f/lumina property delete|price|evict <id>\n &f/lumina planner &8- &7get the Journey Planner compass again\n &f/lumina job <player> <job|none> &8| &fquestreset <player> [quest]\n &f/lumicoins give|take|set <player> <amount>\n &f/lumina update &8| &fversion &8- &7new versions from GitHub"
+  admin-help: "&c&lAdmin\n &f/lumina reload &8| &fnetwork &8| &fsetstation <station>\n &f/lumina place add <station> <place> &8| &fplace here <place> &8| &fplace remove <place> &8| &fplace list\n &f/lumina exit add|link|list &8- &7exits (platform level) to places and lines\n &f/lumina entrance add|link|list &8- &7entrances (ground level) where trips start\n &f/lumina gate place <station> [in|out|both] &8| &fgate remove|rebuild|list\n &f/lumina sign place <sign> &8| &fsign remove|list &8- &7signs on walls, no resource pack\n &f/lumina trips <player> [reset] &8- &7someone's trips (reset lets them out)\n &f/lumina lag &8| &flag scan|history|tp <n>|alerts|datapacks &8- &7find where lag comes from\n &f/lumina fares &8| &ffares set <name> <amount>\n &f/lumina pos1 &8... &fpos20 &8| &fpos done|clear &8| &fcity set|show &8| &fdistrict add|remove|list <name>\n &f/lumina property create <id> <price> [district]\n &f/lumina property delete|price|evict <id>\n &f/lumina planner &8- &7get the Journey Planner compass again\n &f/lumina job <player> <job|none> &8| &fquestreset <player> [quest]\n &f/lumicoins give|take|set <player> <amount>\n &f/lumina update &8| &fversion &8- &7new versions from GitHub"
   reloaded: "&aReloaded: {lines} lines, {stations} stations, {jobs} jobs, {quests} quests."
   station-set: "&aLocation of &f{station}&a set to {x}, {y}, {z}."
   platform-set: "&aPlatform &f{code}&a ({line}&a) at {station} set to {x}, {y}, {z}. Passengers changing here are guided to it."

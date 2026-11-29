@@ -6,7 +6,6 @@ import nl.jamie1408g.lumina.card.LrtFareListener;
 import nl.jamie1408g.lumina.card.ModelGateManager;
 import nl.jamie1408g.lumina.card.PassManager;
 import nl.jamie1408g.lumina.lag.DatapackGuard;
-import nl.jamie1408g.lumina.trains.RealtimeTrains;
 import nl.jamie1408g.lumina.lag.LagMonitor;
 import nl.jamie1408g.lumina.city.CityManager;
 import nl.jamie1408g.lumina.shop.ShopManager;
@@ -68,7 +67,6 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
     private PassManager passes;
     private LagMonitor lag;
     private DatapackGuard datapacks;
-    private RealtimeTrains trains;
     private SignageManager signs;
     private BukkitTask autosave;
 
@@ -117,8 +115,6 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         lag.load();
         datapacks = new DatapackGuard(this);
         datapacks.load();
-        trains = new RealtimeTrains(this);
-        trains.load();
         signs = new SignageManager(this);
         signs.load();
 
@@ -172,9 +168,6 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         if (datapacks != null) {
             datapacks.stop(); // the server gets its own list of tick functions back
         }
-        if (trains != null) {
-            trains.stop(); // trains Lumina switched to realtime go back to how they were
-        }
         if (gates != null) {
             gates.closeAll();
         }
@@ -208,7 +201,6 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         passes.load();
         lag.load();
         datapacks.load();
-        trains.load();
         signs.load();
         startAutosave();
     }
@@ -292,10 +284,6 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
 
     public SignageManager signs() {
         return signs;
-    }
-
-    public RealtimeTrains trains() {
-        return trains;
     }
 
     public DatapackGuard datapacks() {
