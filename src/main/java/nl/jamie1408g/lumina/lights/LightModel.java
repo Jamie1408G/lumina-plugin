@@ -67,6 +67,90 @@ public final class LightModel {
         add("katong", "Katong Park style: warm yellow line in an earthy terracotta housing", List.of(
                 p("terracotta", false, 0, 1, 0.95, 1, 0.30, 0.70),
                 p("smooth_sandstone", true, 0, 1, 0.93, 0.95, 0.40, 0.60)));
+
+        // ---------- Frutiger Aero: glossy glass, aqua and sky blue, white, chrome, a bit of lime ----------
+        add("aero-wide", "Aero: wide white strip behind a big aqua glass lens", List.of(
+                p("light_gray_concrete", false, 0, 1, 0.955, 1, 0.22, 0.78),
+                p("light_blue_stained_glass", true, 0.0005, 0.9995, 0.925, 0.955, 0.25, 0.75),
+                p("white_concrete", true, 0, 1, 0.93, 0.95, 0.30, 0.70)));
+        add("aero-slim", "Aero: pencil-thin white line with an aqua sheen, in a white housing", List.of(
+                p("smooth_quartz", false, 0, 1, 0.97, 1, 0.43, 0.57),
+                p("light_blue_stained_glass", true, 0.0005, 0.9995, 0.955, 0.97, 0.45, 0.55),
+                p("white_concrete", true, 0, 1, 0.958, 0.97, 0.47, 0.53)));
+        add("aero-double", "Aero: two parallel white lines under one aqua glass lens", List.of(
+                p("light_gray_concrete", false, 0, 1, 0.955, 1, 0.22, 0.78),
+                p("white_concrete", true, 0, 1, 0.935, 0.955, 0.28, 0.40),
+                p("white_concrete", true, 0, 1, 0.935, 0.955, 0.60, 0.72),
+                p("light_blue_stained_glass", true, 0.0005, 0.9995, 0.93, 0.955, 0.25, 0.75)));
+        add("aero-chrome", "Aero: chrome housing, white line, aqua glass lens", List.of(
+                p("iron_block", false, 0, 1, 0.955, 1, 0.30, 0.70),
+                p("light_blue_stained_glass", true, 0.0005, 0.9995, 0.925, 0.955, 0.34, 0.66),
+                p("white_concrete", true, 0, 1, 0.93, 0.95, 0.42, 0.58)));
+        add("aero-cyan", "Aero: white line behind a deep cyan glass lens", List.of(
+                p("light_gray_concrete", false, 0, 1, 0.955, 1, 0.34, 0.66),
+                p("cyan_stained_glass", true, 0.0005, 0.9995, 0.925, 0.955, 0.37, 0.63),
+                p("white_concrete", true, 0, 1, 0.93, 0.95, 0.42, 0.58)));
+        add("aero-lime", "Aero: white line behind a lime glass lens, white housing (eco-tech)", List.of(
+                p("smooth_quartz", false, 0, 1, 0.955, 1, 0.34, 0.66),
+                p("lime_stained_glass", true, 0.0005, 0.9995, 0.925, 0.955, 0.37, 0.63),
+                p("white_concrete", true, 0, 1, 0.93, 0.95, 0.42, 0.58)));
+        add("aero-sky", "Aero: sky gradient, white centre with sky blue bands either side", List.of(
+                p("white_concrete", false, 0, 1, 0.955, 1, 0.20, 0.80),
+                p("light_blue_concrete", true, 0, 1, 0.94, 0.955, 0.28, 0.40),
+                p("light_blue_concrete", true, 0, 1, 0.94, 0.955, 0.60, 0.72),
+                p("white_concrete", true, 0, 1, 0.935, 0.955, 0.40, 0.60)));
+        add("aero-neon", "Aero night: dark housing with two glowing aqua neon edges", List.of(
+                p("gray_concrete", false, 0, 1, 0.955, 1, 0.30, 0.70),
+                p("light_blue_concrete", true, 0, 1, 0.945, 0.955, 0.32, 0.38),
+                p("light_blue_concrete", true, 0, 1, 0.945, 0.955, 0.62, 0.68)));
+        add("aero-ice", "Aero: glossy blue ice diffuser in a white housing", List.of(
+                p("smooth_quartz", false, 0, 1, 0.955, 1, 0.32, 0.68),
+                p("blue_ice", true, 0, 1, 0.925, 0.955, 0.35, 0.65)));
+        add("aero-sea", "Aero: shimmering sea lantern line in chrome, aqua lens", List.of(
+                p("iron_block", false, 0, 1, 0.955, 1, 0.32, 0.68),
+                p("sea_lantern", true, 0, 1, 0.93, 0.955, 0.38, 0.62),
+                p("light_blue_stained_glass", true, 0.0005, 0.9995, 0.925, 0.955, 0.35, 0.65)));
+        add("aero-pearl", "Aero: pearly white glow behind frosted glass", List.of(
+                p("smooth_quartz", false, 0, 1, 0.955, 1, 0.34, 0.66),
+                p("pearlescent_froglight", true, 0, 1, 0.93, 0.955, 0.40, 0.60),
+                p("white_stained_glass", true, 0.0005, 0.9995, 0.925, 0.955, 0.37, 0.63)));
+        add("aero-gem", "Aero: glossy aqua gem line in chrome", List.of(
+                p("iron_block", false, 0, 1, 0.955, 1, 0.34, 0.66),
+                p("diamond_block", true, 0, 1, 0.93, 0.955, 0.38, 0.62)));
+        add("aero-bubble", "Aero: thin white line with three glossy aqua bubbles per block", List.of(
+                p("light_gray_concrete", false, 0, 1, 0.96, 1, 0.36, 0.64),
+                p("white_concrete", true, 0, 1, 0.95, 0.96, 0.44, 0.56),
+                p("light_blue_stained_glass", true, 0.08, 0.25, 0.90, 0.95, 0.39, 0.61),
+                p("light_blue_stained_glass", true, 0.42, 0.58, 0.90, 0.95, 0.39, 0.61),
+                p("light_blue_stained_glass", true, 0.75, 0.92, 0.90, 0.95, 0.39, 0.61)));
+        add("aero-float", "Aero: strip floating under the ceiling on a chrome hanger, glowing up and down", List.of(
+                p("iron_block", false, 0.47, 0.53, 0.84, 1, 0.47, 0.53),
+                p("smooth_quartz", false, 0, 1, 0.80, 0.84, 0.38, 0.62),
+                p("light_blue_stained_glass", true, 0.0005, 0.9995, 0.84, 0.85, 0.40, 0.60),
+                p("light_blue_stained_glass", true, 0.0005, 0.9995, 0.775, 0.80, 0.40, 0.60),
+                p("white_concrete", true, 0, 1, 0.78, 0.80, 0.43, 0.57)));
+        add("aero-tube", "Aero: round-looking glass tube light hanging on a chrome rod", List.of(
+                p("iron_block", false, 0.47, 0.53, 0.82, 1, 0.47, 0.53),
+                p("white_concrete", true, 0, 1, 0.71, 0.79, 0.45, 0.55),
+                p("light_blue_stained_glass", true, 0.0005, 0.9995, 0.68, 0.82, 0.44, 0.56),
+                p("light_blue_stained_glass", true, 0.001, 0.999, 0.70, 0.80, 0.39, 0.61)));
+        add("aero-tiles", "Aero: square panel of four aqua glass tiles with white light between", List.of(
+                p("smooth_quartz", false, 0.04, 0.96, 0.96, 1, 0.04, 0.96),
+                p("white_concrete", true, 0.10, 0.90, 0.945, 0.96, 0.10, 0.90),
+                p("light_blue_stained_glass", true, 0.08, 0.48, 0.935, 0.96, 0.08, 0.48),
+                p("light_blue_stained_glass", true, 0.52, 0.92, 0.935, 0.96, 0.08, 0.48),
+                p("light_blue_stained_glass", true, 0.08, 0.48, 0.935, 0.96, 0.52, 0.92),
+                p("light_blue_stained_glass", true, 0.52, 0.92, 0.935, 0.96, 0.52, 0.92)));
+        add("aero-ice-panel", "Aero: square glossy blue ice panel in a white frame", List.of(
+                p("smooth_quartz", false, 0.04, 0.96, 0.955, 1, 0.04, 0.96),
+                p("blue_ice", true, 0.10, 0.90, 0.93, 0.955, 0.10, 0.90)));
+        add("aero-ring", "Aero: square ring of white light around an aqua glass centre", List.of(
+                p("light_gray_concrete", false, 0.10, 0.90, 0.96, 1, 0.10, 0.90),
+                p("white_concrete", true, 0.15, 0.85, 0.945, 0.96, 0.15, 0.25),
+                p("white_concrete", true, 0.15, 0.85, 0.945, 0.96, 0.75, 0.85),
+                p("white_concrete", true, 0.15, 0.25, 0.945, 0.96, 0.25, 0.75),
+                p("white_concrete", true, 0.75, 0.85, 0.945, 0.96, 0.25, 0.75),
+                p("light_blue_stained_glass", true, 0.25, 0.75, 0.95, 0.96, 0.25, 0.75)));
     }
 
     private static void add(String name, String title, List<Part> parts) {
