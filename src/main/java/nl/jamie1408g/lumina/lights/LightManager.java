@@ -54,11 +54,15 @@ public final class LightManager {
     private final List<Light> lights = new ArrayList<>();
     private int nextId = 1;
 
-    /** One placed fixture. {@code run}: the id of the first light of the row it was placed with. */
+    /**
+     * One placed fixture. {@code run}: the id of the first light of the row it was placed with.
+     * {@code item}: placed by a player from a light item, so it can be taken down again as an item
+     * (lights placed with /lumina light stay where staff put them).
+     */
     public record Light(int id, int run, String type, int level, String world, int x, int y, int z,
-                        LightModel.Face face, boolean alongZ, List<UUID> parts) {
+                        LightModel.Face face, boolean alongZ, List<UUID> parts, boolean item) {
         Light withLevel(int newLevel) {
-            return new Light(id, run, type, newLevel, world, x, y, z, face, alongZ, parts);
+            return new Light(id, run, type, newLevel, world, x, y, z, face, alongZ, parts, item);
         }
     }
 
@@ -98,7 +102,7 @@ public final class LightManager {
                 lights.add(new Light(n, s.getInt("run", n), s.getString("type", "strip"), s.getInt("level", 15),
                         s.getString("world", "world"), s.getInt("x"), s.getInt("y"), s.getInt("z"),
                         LightModel.Face.valueOf(s.getString("face", "DOWN").toUpperCase(Locale.ROOT)),
-                        s.getBoolean("along-z", false), parts));
+                        s.getBoolean("along-z", false), parts, s.getBoolean("item", false)));
                 nextId = Math.max(nextId, n + 1);
             } catch (RuntimeException e) {
                 plugin.getLogger().warning("Skipping a damaged light in lights.yml (" + id + ")");
@@ -149,6 +153,11 @@ public final class LightManager {
      * {@code along} (north/east/south/west); on walls they run to the right as you look at the wall.
      */
     public Result place(String typeName, int level, int length, Block mount, BlockFace face, BlockFace along) {
+        return place(typeName, level, length, mount, face, along, false);
+    }
+
+    /** Like the other place, {@code item}: placed by a player from a light item. */
+    public Result place(String typeName, int level, int length, Block mount, BlockFace face, BlockFace along, boolean item) {
         LightModel.Type type = LightModel.TYPES.get(typeName.toLowerCase(Locale.ROOT));
         if (type == null) {
             return new Result("lights.unknown", "type", typeName);
@@ -186,7 +195,7 @@ public final class LightManager {
 
         int run = nextId;
         for (Block spot : spots) {
-            spawn(type, level, spot, modelFace, alongZ, LightModel.Wrap.NONE, LightModel.Wrap.NONE, run);
+            spawn(type, level, spot, modelFace, alongZ, LightModel.Wrap.NONE, LightModel.Wrap.NONE, run, item);
         }
         save();
         return new Result("lights.placed", "count", length, "type", type.name(), "level", level);
@@ -272,7 +281,7 @@ public final class LightManager {
         int run = nextId;
         for (Piece piece : pieces) {
             spawn(type, level, piece.spot(), LightModel.Face.valueOf(piece.side().name()), false,
-                    piece.start(), piece.end(), run);
+                    piece.start(), piece.end(), run, false);
         }
         save();
         return new Result("lights.pillar-placed", "count", pieces.size(), "type", type.name(), "level", level,
@@ -285,7 +294,7 @@ public final class LightManager {
 
     /** Builds one light: its model parts and its light block. */
     private void spawn(LightModel.Type type, int level, Block spot, LightModel.Face face, boolean alongZ,
-                       LightModel.Wrap start, LightModel.Wrap end, int run) {
+                       LightModel.Wrap start, LightModel.Wrap end, int run, boolean item) {
         World world = spot.getWorld();
         int id = nextId++;
         List<UUID> parts = new ArrayList<>();
@@ -312,7 +321,7 @@ public final class LightManager {
             parts.add(display.getUniqueId());
         }
         Light light = new Light(id, run, type.name(), level, world.getName(), spot.getX(), spot.getY(), spot.getZ(),
-                face, alongZ, parts);
+                face, alongZ, parts, item);
         lights.add(light);
         setLight(spot, light);
     }
@@ -409,6 +418,28 @@ public final class LightManager {
         return at(hit.getHitBlock().getRelative(hit.getHitBlockFace()), LightModel.Face.valueOf(hit.getHitBlockFace().name()));
     }
 
+    /** The lights placed from items that hang on any of these blocks (on any of their sides). */
+    public List<Light> itemLightsOn(List<Block> mounts) {
+        List<Light> on = new ArrayList<>();
+        if (lights.stream().noneMatch(Light::item)) {
+            return on;
+        }
+        Set<String> keys = new HashSet<>();
+        for (Block b : mounts) {
+            keys.add(b.getWorld().getName() + "," + b.getX() + "," + b.getY() + "," + b.getZ());
+        }
+        for (Light l : lights) {
+            if (l.item()) {
+                BlockFace side = BlockFace.valueOf(l.face().name());
+                if (keys.contains(l.world() + "," + (l.x() - side.getModX()) + "," + (l.y() - side.getModY()) + ","
+                        + (l.z() - side.getModZ()))) {
+                    on.add(l);
+                }
+            }
+        }
+        return on;
+    }
+
     /** The light in this block on this side, or (face null) any light in this block. */
     public Light at(Block spot, LightModel.Face face) {
         for (Light l : lights) {
@@ -434,6 +465,9 @@ public final class LightManager {
             yml.set(k + "z", l.z());
             yml.set(k + "face", l.face().name());
             yml.set(k + "along-z", l.alongZ());
+            if (l.item()) {
+                yml.set(k + "item", true);
+            }
             List<String> parts = new ArrayList<>();
             for (UUID u : l.parts()) {
                 parts.add(u.toString());

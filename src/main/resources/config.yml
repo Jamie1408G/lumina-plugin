@@ -79,7 +79,8 @@ lag:
   window-seconds: 10
   # Datapacks: Lumina times every datapack's tick functions (#minecraft:tick); see
   # /lumina lag datapacks. Timing only watches: every datapack still runs every tick.
-  # The guard is off until you turn it on (guard: true). With the guard on, every 5 seconds while
+  # The guard is always on after a (re)start (/lumina lag datapacks guard off turns it off until
+  # the next restart). With the guard on, every 5 seconds while
   # the server can't keep up it lets the datapacks that cost the most run their tick functions less
   # often (every 2nd tick, 3rd, ... up to max-interval), as many as it takes to get the server
   # under the limit again, and back once it keeps up. svm (the powers) is never slowed down: its
@@ -88,7 +89,6 @@ lag:
   # plugins are touched, and when Lumina stops everything runs every tick again.
   datapacks:
     timing: true
-    guard: false
     # Slow datapacks down while the server takes longer than this per tick (50 ms = 20 TPS).
     slow-down-above-mspt: 40
     # Let them run more often again when the server is below this.

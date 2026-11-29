@@ -70,6 +70,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
     private DatapackGuard datapacks;
     private SignageManager signs;
     private LightManager lights;
+    private nl.jamie1408g.lumina.lights.LightItems lightItems;
     private BukkitTask autosave;
 
     @Override
@@ -121,8 +122,11 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         signs.load();
         lights = new LightManager(this);
         lights.load();
+        lightItems = new nl.jamie1408g.lumina.lights.LightItems(this);
+        lightItems.registerRecipes();
 
         Bukkit.getPluginManager().registerEvents(this, this);
+        Bukkit.getPluginManager().registerEvents(lightItems, this);
         Bukkit.getPluginManager().registerEvents(gates, this);
         Bukkit.getPluginManager().registerEvents(modelGates, this);
         Bukkit.getPluginManager().registerEvents(lrt, this);
@@ -207,6 +211,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         datapacks.load();
         signs.load();
         lights.load();
+        lightItems.registerRecipes(); // their names and descriptions come from messages.yml
         startAutosave();
     }
 
@@ -293,6 +298,10 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
 
     public LightManager lights() {
         return lights;
+    }
+
+    public nl.jamie1408g.lumina.lights.LightItems lightItems() {
+        return lightItems;
     }
 
     public DatapackGuard datapacks() {

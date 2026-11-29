@@ -115,16 +115,17 @@ jobs:
           echo 'scoreboard objectives add luminatest dummy' > $D/data/luminatest/function/load.mcfunction
           for i in $(seq 1 3000); do echo 'scoreboard players add #t luminatest 1'; done > $D/data/luminatest/function/tick.mcfunction
           for i in $(seq 1 500); do echo 'scoreboard players add #s luminatest 1'; done > $D/data/luminatest/function/second.mcfunction
-          # Out of the box the guard must be off: nothing (powers included) gets slowed down.
-          unzip -p plugins/Lumina.jar config.yml | grep -q '^    guard: false' || { echo "::error::lag.datapacks.guard must be false by default"; exit 1; }
-          # The normal config, but the guard acts on any datapack, so it can be seen working.
+          # The guard is always on after a start: there's no switch for it in config.yml any more.
+          unzip -p plugins/Lumina.jar config.yml | grep -q '^    guard:' && { echo "::error::config.yml should not have a guard: switch any more"; exit 1; }
+          # The normal config, but the guard acts on any datapack, so it can be seen working. It also
+          # still has the old "guard: false" line, which must not keep the guard off (and gets removed).
           mkdir -p plugins/Lumina
           unzip -p plugins/Lumina.jar config.yml \
             | sed -e 's/slow-down-above-mspt: 40/slow-down-above-mspt: 0/' \
                   -e 's/speed-up-below-mspt: 30/speed-up-below-mspt: -1/' \
                   -e 's/    min-ms: 0.5/    min-ms: 0.01/' \
-                  -e 's/    guard: false/    guard: true/' > plugins/Lumina/config.yml
-          grep -q '    guard: true' plugins/Lumina/config.yml
+                  -e 's/^    timing: true/    timing: true\n    guard: false/' > plugins/Lumina/config.yml
+          grep -q '^    guard: false' plugins/Lumina/config.yml
           grep -q 'slow-down-above-mspt: 0' plugins/Lumina/config.yml
 
       - name: TrainCarts (Lumina has to run next to it)
@@ -271,6 +272,10 @@ jobs:
           grep -q 'Timing datapack tick functions: 2 in #minecraft:tick' lumina.log || { echo "::error::Datapack timing did not start (or did not see the 2 test tick functions)"; exit 1; }
           grep -qE '1\. luminatest [0-9.]+ ms per tick' lumina.log || { echo "::error::/lumina lag datapacks did not list the test datapack"; exit 1; }
           grep -qE 'luminatest.* now every [2-5] ticks \([0-9.]+ ms per run' lumina.log || { echo "::error::The datapack guard did not slow the test datapack down (or /lumina lag guard did not show it)"; exit 1; }
+          grep -q '^    guard:' plugins/Lumina/config.yml && { echo "::error::The old guard: line was not removed from config.yml"; exit 1; }
+          grep -q 'always on after a restart now' lumina.log || { echo "::error::The old guard: false line was not dropped"; exit 1; }
+          # Every light can be made in a stonecutter.
+          grep -q 'Lights: 209 stonecutter recipes' lumina.log || { echo "::error::Not every light has a stonecutter recipe"; exit 1; }
           # The guard never posts by itself any more (only /lumina lag guard shows what it did).
           grep -qE 'now runs every [0-9]+ ticks|\[Lag\] ' lumina.log && { echo "::error::The guard still posts messages by itself"; exit 1; }
           grep -qE 'luminatest [0-9.]+ ms per tick \(runs every [2-5] ticks\)' lumina.log || { echo "::error::/lumina lag datapacks did not show the slowed-down datapack"; exit 1; }

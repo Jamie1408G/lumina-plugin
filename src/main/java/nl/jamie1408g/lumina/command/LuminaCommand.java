@@ -1415,6 +1415,7 @@ public final class LuminaCommand implements TabExecutor {
                 // /lumina light list [stations|wood|deco]
                 String only = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "";
                 plugin.msg().line(sender, "lights.list-header", "count", LightModel.TYPES.size(), "placed", lights.lights().size());
+                plugin.msg().line(sender, "lights.list-crafting");
                 for (LightModel.Group group : LightModel.Group.values()) {
                     String key = group.name().toLowerCase(Locale.ROOT);
                     if (!only.isEmpty() && !key.startsWith(only) && !only.startsWith(key.substring(0, 4))) {
@@ -1497,6 +1498,36 @@ public final class LuminaCommand implements TabExecutor {
                 }
                 LightManager.Result r = lights.place(args[2], level, length, world.getBlockAt(x, y, z), face, along);
                 plugin.msg().send(sender, r.key(), r.args());
+            }
+            case "give", "item", "items" -> {
+                // /lumina light give <type> [amount] [player]
+                if (args.length < 3) {
+                    plugin.msg().send(sender, "lights.give-usage");
+                    return;
+                }
+                LightModel.Type type = LightModel.TYPES.get(args[2].toLowerCase(Locale.ROOT));
+                if (type == null) {
+                    plugin.msg().send(sender, "lights.unknown", "type", args[2]);
+                    return;
+                }
+                int amount = 1;
+                try {
+                    if (args.length > 3) {
+                        amount = Math.max(1, Math.min(64, Integer.parseInt(args[3])));
+                    }
+                } catch (NumberFormatException e) {
+                    plugin.msg().send(sender, "lights.give-usage");
+                    return;
+                }
+                Player target = args.length > 4 ? Bukkit.getPlayerExact(args[4]) : sender instanceof Player self ? self : null;
+                if (target == null) {
+                    plugin.msg().send(sender, "lights.give-usage");
+                    return;
+                }
+                for (org.bukkit.inventory.ItemStack left : target.getInventory().addItem(plugin.lightItems().item(type, amount)).values()) {
+                    target.getWorld().dropItemNaturally(target.getLocation(), left);
+                }
+                plugin.msg().send(sender, "lights.given", "amount", amount, "type", type.name(), "player", target.getName());
             }
             case "pillar", "ring" -> {
                 String typeName = args.length > 2 ? args[2] : "aero-pillar";
@@ -1670,7 +1701,7 @@ public final class LuminaCommand implements TabExecutor {
                 case "property" -> Cmd.filter(args[1], "create", "delete", "price", "evict");
                 case "gate", "gates" -> Cmd.filter(args[1], "place", "set", "remove", "rebuild", "list");
                 case "sign", "signs", "signage" -> Cmd.filter(args[1], "place", "remove", "list");
-                case "light", "lights" -> Cmd.filter(args[1], "place", "pillar", "remove", "level", "list");
+                case "light", "lights" -> Cmd.filter(args[1], "place", "pillar", "give", "remove", "level", "list");
                 case "lag", "tps", "lagfinder" -> Cmd.filter(args[1], "scan", "history", "tp", "guard", "datapacks");
                 case "city" -> Cmd.filter(args[1], "set", "show", "info");
                 case "pos", "positions" -> Cmd.filter(args[1], "done", "clear");
@@ -1774,7 +1805,7 @@ public final class LuminaCommand implements TabExecutor {
             return options;
         }
         if (args.length == 3 && (sub.equals("light") || sub.equals("lights"))) {
-            if (args[1].equalsIgnoreCase("place") || args[1].equalsIgnoreCase("pillar")) {
+            if (args[1].equalsIgnoreCase("place") || args[1].equalsIgnoreCase("pillar") || args[1].equalsIgnoreCase("give")) {
                 return Cmd.filter(new ArrayList<>(LightModel.TYPES.keySet()), args[2]);
             }
             if (args[1].equalsIgnoreCase("list")) {

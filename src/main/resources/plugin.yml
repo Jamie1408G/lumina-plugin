@@ -90,6 +90,9 @@ permissions:
   lumina.admin.lights:
     description: Place modern light fixtures with real light (/lumina light)
     default: op
+  lumina.lights.place:
+    description: Put up and take down light items made in a stonecutter
+    default: true
   lumina.admin.eco:
     description: Give, take and set LumiCoins
     default: op

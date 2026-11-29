@@ -36,7 +36,8 @@ import java.util.regex.Pattern;
  * puts a {@link DatapackTimer} in front of the list of #minecraft:tick functions. That shows per
  * datapack how much of every tick it costs (/lumina lag datapacks).
  *
- * The guard is off by default: timing alone changes nothing. With the guard on, every 5 seconds
+ * The guard is always on after a (re)start (/lumina lag datapacks guard off turns it off until the
+ * next restart). With the guard on, every 5 seconds
  * while the server can't keep up (MSPT above the limit) the datapacks that cost the most run their
  * tick functions less often (every 2nd tick, 3rd, ... up to the maximum), as many steps as it takes
  * to get under the limit. When it keeps up again, they go back. A lagging server slows everything
@@ -62,7 +63,7 @@ public final class DatapackGuard {
     private final Deque<String[]> changes = new ArrayDeque<>();
 
     private boolean timingEnabled = true;
-    private boolean guardEnabled = false;
+    private final boolean guardEnabled = true; // always on after a (re)start
     private Boolean guardOverride; // set with /lumina lag datapacks guard on|off, until restart
     private DatapackTimer.Settings settings =
             new DatapackTimer.Settings(40, 30, 0.5, 5, Set.of());
@@ -84,9 +85,9 @@ public final class DatapackGuard {
 
     public void load() {
         strengthenOldSettings();
+        dropOldGuardSwitch();
         FileConfiguration c = plugin.getConfig();
         timingEnabled = c.getBoolean("lag.datapacks.timing", true);
-        guardEnabled = c.getBoolean("lag.datapacks.guard", false);
         double above = c.getDouble("lag.datapacks.slow-down-above-mspt", 40);
         double below = Math.min(above - 1, c.getDouble("lag.datapacks.speed-up-below-mspt", 30));
         Set<String> never = new HashSet<>();
@@ -312,6 +313,31 @@ public final class DatapackGuard {
                     + " (slows down above 40 ms per tick, back below 30, datapacks from 0.5 ms, at most every 5 ticks).");
         } catch (IOException | RuntimeException e) {
             plugin.getLogger().warning("Could not update the datapack guard settings in config.yml: " + e.getMessage());
+        }
+    }
+
+    /**
+     * The guard used to be switched on and off in config.yml (guard: false by default). Now it is
+     * always on after a (re)start, so that line goes, and its explanation with it.
+     */
+    private void dropOldGuardSwitch() {
+        File file = new File(plugin.getDataFolder(), "config.yml");
+        if (!file.isFile()) {
+            return;
+        }
+        try {
+            String text = Files.readString(file.toPath(), StandardCharsets.UTF_8);
+            String updated = Pattern.compile("(?m)^    guard: (true|false)[ \\t]*\\r?\\n").matcher(text).replaceAll("")
+                    .replace("# The guard is off until you turn it on (guard: true). With the guard on, every 5 seconds while",
+                            "# The guard is always on after a (re)start (/lumina lag datapacks guard off turns it off until\n"
+                                    + "  # the next restart). With the guard on, every 5 seconds while");
+            if (!updated.equals(text)) {
+                Files.writeString(file.toPath(), updated, StandardCharsets.UTF_8);
+                plugin.reloadConfig();
+                plugin.getLogger().info("Datapack guard: always on after a restart now (the guard: line in config.yml is gone).");
+            }
+        } catch (IOException | RuntimeException e) {
+            plugin.getLogger().warning("Could not update the datapack guard line in config.yml: " + e.getMessage());
         }
     }
 
