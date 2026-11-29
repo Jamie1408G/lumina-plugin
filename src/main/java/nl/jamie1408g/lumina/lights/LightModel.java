@@ -22,7 +22,25 @@ public final class LightModel {
     public record Part(String material, boolean glow, double x0, double x1, double y0, double y1, double z0, double z1) {
     }
 
-    public record Type(String name, String title, List<Part> parts) {
+    /**
+     * A fixture. {@code deco}: home and outdoor decoration rather than station or building lighting.
+     * {@code where}: the surface it is made for. {@code level}: its light level when none is given.
+     */
+    public record Type(String name, String title, List<Part> parts, boolean deco, Where where, int level) {
+    }
+
+    /** The surface a fixture is made for. Station lights go anywhere; most decoration has one right way up. */
+    public enum Where {
+        ANY, CEILING, WALL, FLOOR;
+
+        public boolean fits(Face face) {
+            return switch (this) {
+                case ANY -> true;
+                case CEILING -> face == Face.DOWN;
+                case FLOOR -> face == Face.UP;
+                case WALL -> face != Face.DOWN && face != Face.UP;
+            };
+        }
     }
 
     /** Where a part ends up inside the fixture's block: corner and size. */
@@ -177,12 +195,202 @@ public final class LightModel {
         add("aero-topglow", "Aero: white-blue glow along the top edge (column tops, under the ceiling)", List.of(
                 p("white_concrete", true, 0, 1, 0.95, 1, 0.94, 0.98),
                 p("light_blue_stained_glass", true, 0.0005, 0.9995, 0.93, 1, 0.91, 1)));
+        add("aero-pillar", "Aero: white band with an aqua glass lens, made for rings around pillars (/lumina light pillar)", List.of(
+                p("smooth_quartz", false, 0, 1, 0.955, 1, 0.40, 0.60),
+                p("light_blue_stained_glass", true, 0.0005, 0.9995, 0.93, 0.955, 0.42, 0.58),
+                p("white_concrete", true, 0, 1, 0.935, 0.955, 0.46, 0.54)));
         add("aero-skypanel", "Aero: pale blue backlit ceiling tile (a row or grid makes one surface)", List.of(
                 p("packed_ice", true, 0, 1, 0.97, 1, 0, 1)));
+
+        // ---- Decoration: homes, gardens, shops, parks and the holidays ----
+        // Same frame as above: local y = 1 is the surface. Under a ceiling lower y hangs further down,
+        // on a floor lower y stands higher up, and on a wall lower y sticks out further while local z
+        // is the height (0 = bottom).
+        deco("pendant", "Pendant lamp: black shade on a cord with a warm bulb inside (kitchens, cafés, bars)", Where.CEILING, 13, List.of(
+                p("black_concrete", false, 0.42, 0.58, 0.97, 1, 0.42, 0.58),
+                p("black_concrete", false, 0.485, 0.515, 0.52, 0.97, 0.485, 0.515),
+                p("black_concrete", false, 0.30, 0.70, 0.50, 0.52, 0.30, 0.70),
+                p("black_concrete", false, 0.30, 0.70, 0.34, 0.50, 0.30, 0.32),
+                p("black_concrete", false, 0.30, 0.70, 0.34, 0.50, 0.68, 0.70),
+                p("black_concrete", false, 0.30, 0.32, 0.34, 0.50, 0.32, 0.68),
+                p("black_concrete", false, 0.68, 0.70, 0.34, 0.50, 0.32, 0.68),
+                p("smooth_sandstone", true, 0.32, 0.68, 0.49, 0.50, 0.32, 0.68),
+                p("smooth_sandstone", true, 0.44, 0.56, 0.38, 0.49, 0.44, 0.56)));
+        deco("globe-pendant", "Frosted glass globe on a brass rod (living rooms, hotels, lobbies)", Where.CEILING, 13, List.of(
+                p("gold_block", false, 0.43, 0.57, 0.97, 1, 0.43, 0.57),
+                p("gold_block", false, 0.485, 0.515, 0.66, 0.97, 0.485, 0.515),
+                p("gold_block", false, 0.44, 0.56, 0.62, 0.66, 0.44, 0.56),
+                p("white_stained_glass", true, 0.32, 0.68, 0.28, 0.62, 0.32, 0.68),
+                p("smooth_sandstone", true, 0.40, 0.60, 0.35, 0.55, 0.40, 0.60)));
+        deco("edison", "Bare Edison bulb with an amber glow on a black cord (lofts, cafés)", Where.CEILING, 11, List.of(
+                p("black_concrete", false, 0.44, 0.56, 0.97, 1, 0.44, 0.56),
+                p("black_concrete", false, 0.49, 0.51, 0.62, 0.97, 0.49, 0.51),
+                p("gold_block", false, 0.46, 0.54, 0.55, 0.62, 0.46, 0.54),
+                p("orange_stained_glass", true, 0.42, 0.58, 0.36, 0.55, 0.42, 0.58),
+                p("yellow_concrete", true, 0.485, 0.515, 0.40, 0.52, 0.485, 0.515)));
+        deco("chandelier", "Gold chandelier with four candles (halls, mansions, restaurants)", Where.CEILING, 14, List.of(
+                p("gold_block", false, 0.42, 0.58, 0.97, 1, 0.42, 0.58),
+                p("gold_block", false, 0.475, 0.525, 0.54, 0.97, 0.475, 0.525),
+                p("gold_block", false, 0.42, 0.58, 0.46, 0.54, 0.42, 0.58),
+                p("gold_block", false, 0.12, 0.88, 0.48, 0.52, 0.475, 0.525),
+                p("gold_block", false, 0.475, 0.525, 0.48, 0.52, 0.12, 0.42),
+                p("gold_block", false, 0.475, 0.525, 0.48, 0.52, 0.58, 0.88),
+                p("white_concrete", false, 0.125, 0.175, 0.52, 0.66, 0.475, 0.525),
+                p("white_concrete", false, 0.825, 0.875, 0.52, 0.66, 0.475, 0.525),
+                p("white_concrete", false, 0.475, 0.525, 0.52, 0.66, 0.125, 0.175),
+                p("white_concrete", false, 0.475, 0.525, 0.52, 0.66, 0.825, 0.875),
+                p("yellow_concrete", true, 0.135, 0.165, 0.66, 0.73, 0.485, 0.515),
+                p("yellow_concrete", true, 0.835, 0.865, 0.66, 0.73, 0.485, 0.515),
+                p("yellow_concrete", true, 0.485, 0.515, 0.66, 0.73, 0.135, 0.165),
+                p("yellow_concrete", true, 0.485, 0.515, 0.66, 0.73, 0.835, 0.865)));
+        deco("dome-light", "Flush frosted ceiling dome (homes, offices, hallways)", Where.CEILING, 14, List.of(
+                p("smooth_quartz", false, 0.24, 0.76, 0.98, 1, 0.24, 0.76),
+                p("white_stained_glass", true, 0.26, 0.74, 0.90, 0.98, 0.26, 0.74),
+                p("white_concrete", true, 0.30, 0.70, 0.92, 0.96, 0.30, 0.70),
+                p("white_concrete", true, 0.34, 0.66, 0.87, 0.90, 0.34, 0.66)));
+        deco("paper-lantern", "Red paper lantern with gold caps and a tassel (festivals, Chinatown, Chinese New Year)", Where.CEILING, 12, List.of(
+                p("gold_block", false, 0.485, 0.515, 0.80, 1, 0.485, 0.515),
+                p("gold_block", false, 0.38, 0.62, 0.74, 0.80, 0.38, 0.62),
+                p("red_concrete", true, 0.30, 0.70, 0.40, 0.74, 0.30, 0.70),
+                p("gold_block", false, 0.295, 0.705, 0.565, 0.575, 0.295, 0.705),
+                p("gold_block", false, 0.38, 0.62, 0.34, 0.40, 0.38, 0.62),
+                p("red_concrete", false, 0.475, 0.525, 0.16, 0.34, 0.475, 0.525)));
+        deco("paper-lantern-white", "White paper lantern with black caps (Japanese style: izakayas, streets, gardens)", Where.CEILING, 12, List.of(
+                p("black_concrete", false, 0.485, 0.515, 0.84, 1, 0.485, 0.515),
+                p("black_concrete", false, 0.36, 0.64, 0.78, 0.84, 0.36, 0.64),
+                p("white_concrete", true, 0.30, 0.70, 0.36, 0.78, 0.30, 0.70),
+                p("black_concrete", false, 0.36, 0.64, 0.30, 0.36, 0.36, 0.64)));
+        deco("cafe-lights", "Café string lights: warm globe bulbs hanging from a black cord (terraces, pergolas, markets)", Where.CEILING, 12, List.of(
+                p("black_concrete", false, 0, 1, 0.975, 1, 0.485, 0.515),
+                p("black_concrete", false, 0.238, 0.262, 0.86, 0.975, 0.488, 0.512),
+                p("black_concrete", false, 0.21, 0.29, 0.82, 0.86, 0.46, 0.54),
+                p("yellow_stained_glass", true, 0.17, 0.33, 0.66, 0.82, 0.42, 0.58),
+                p("smooth_sandstone", true, 0.22, 0.28, 0.70, 0.78, 0.47, 0.53),
+                p("black_concrete", false, 0.738, 0.762, 0.86, 0.975, 0.488, 0.512),
+                p("black_concrete", false, 0.71, 0.79, 0.82, 0.86, 0.46, 0.54),
+                p("yellow_stained_glass", true, 0.67, 0.83, 0.66, 0.82, 0.42, 0.58),
+                p("smooth_sandstone", true, 0.72, 0.78, 0.70, 0.78, 0.47, 0.53)));
+        deco("icicles", "Icicle lights: white and ice-blue drops of different lengths (under roof edges, balconies)", Where.CEILING, 10, List.of(
+                p("white_concrete", false, 0, 1, 0.985, 1, 0.48, 0.52),
+                p("white_concrete", true, 0.06, 0.11, 0.72, 0.985, 0.475, 0.525),
+                p("light_blue_concrete", true, 0.31, 0.36, 0.84, 0.985, 0.475, 0.525),
+                p("white_concrete", true, 0.56, 0.61, 0.64, 0.985, 0.475, 0.525),
+                p("light_blue_concrete", true, 0.80, 0.85, 0.78, 0.985, 0.475, 0.525)));
+        deco("fairy", "Fairy lights: thin black cord with tiny warm bulbs (rows on any surface: shelves, beds, trees)", Where.ANY, 9, List.of(
+                p("black_concrete", false, 0, 1, 0.985, 1, 0.49, 0.51),
+                p("smooth_sandstone", true, 0.08, 0.15, 0.945, 0.985, 0.465, 0.535),
+                p("smooth_sandstone", true, 0.33, 0.40, 0.945, 0.985, 0.465, 0.535),
+                p("smooth_sandstone", true, 0.58, 0.65, 0.945, 0.985, 0.465, 0.535),
+                p("smooth_sandstone", true, 0.83, 0.90, 0.945, 0.985, 0.465, 0.535)));
+        deco("party-lights", "Party lights: red, yellow, green and blue bulbs on a black cord (gardens, terraces, fairs)", Where.ANY, 10, List.of(
+                p("black_concrete", false, 0, 1, 0.985, 1, 0.485, 0.515),
+                p("red_concrete", true, 0.08, 0.17, 0.90, 0.985, 0.455, 0.545),
+                p("yellow_concrete", true, 0.33, 0.42, 0.90, 0.985, 0.455, 0.545),
+                p("lime_concrete", true, 0.58, 0.67, 0.90, 0.985, 0.455, 0.545),
+                p("light_blue_concrete", true, 0.83, 0.92, 0.90, 0.985, 0.455, 0.545)));
+        deco("xmas-lights", "Christmas lights: big red, green, blue and orange bulbs on a green cord (roofs, windows, trees)", Where.ANY, 10, List.of(
+                p("green_concrete", false, 0, 1, 0.98, 1, 0.48, 0.52),
+                p("red_concrete", true, 0.09, 0.16, 0.86, 0.98, 0.465, 0.535),
+                p("lime_concrete", true, 0.34, 0.41, 0.86, 0.98, 0.465, 0.535),
+                p("blue_concrete", true, 0.59, 0.66, 0.86, 0.98, 0.465, 0.535),
+                p("orange_concrete", true, 0.84, 0.91, 0.86, 0.98, 0.465, 0.535)));
+        deco("garland", "Christmas garland: green swag with red and gold lights (walls, railings, fireplaces, doors)", Where.ANY, 9, List.of(
+                p("moss_block", false, 0, 1, 0.88, 1, 0.40, 0.60),
+                p("moss_block", false, 0.25, 0.75, 0.88, 0.99, 0.32, 0.40),
+                p("red_concrete", true, 0.10, 0.16, 0.86, 0.88, 0.50, 0.56),
+                p("gold_block", true, 0.30, 0.36, 0.86, 0.88, 0.38, 0.44),
+                p("red_concrete", true, 0.62, 0.68, 0.86, 0.88, 0.38, 0.44),
+                p("gold_block", true, 0.84, 0.90, 0.86, 0.88, 0.50, 0.56)));
+        deco("neon-pink", "Neon tube, pink (shop fronts, bars, arcades, bedrooms)", Where.ANY, 10, neon("pink"));
+        deco("neon-purple", "Neon tube, purple (shop fronts, bars, arcades, bedrooms)", Where.ANY, 10, neon("purple"));
+        deco("neon-red", "Neon tube, red (shop fronts, bars, diners)", Where.ANY, 10, neon("red"));
+        deco("neon-orange", "Neon tube, warm orange (shop fronts, bars, diners)", Where.ANY, 10, neon("orange"));
+        deco("sconce", "Modern wall sconce: black cylinder washing light up and down the wall (homes, hotels, corridors)", Where.WALL, 12, List.of(
+                p("black_concrete", false, 0.44, 0.56, 0.975, 1, 0.30, 0.70),
+                p("black_concrete", false, 0.40, 0.60, 0.80, 0.975, 0.40, 0.62),
+                p("smooth_sandstone", true, 0.42, 0.58, 0.82, 0.955, 0.62, 0.63),
+                p("smooth_sandstone", true, 0.42, 0.58, 0.82, 0.955, 0.39, 0.40),
+                p("white_stained_glass", true, 0.43, 0.57, 0.993, 0.997, 0.70, 0.98),
+                p("white_stained_glass", true, 0.43, 0.57, 0.993, 0.997, 0.02, 0.30)));
+        deco("wall-lantern", "Classic black porch lantern on a wall bracket (front doors, old streets, courtyards)", Where.WALL, 12, List.of(
+                p("black_concrete", false, 0.42, 0.58, 0.97, 1, 0.62, 0.92),
+                p("black_concrete", false, 0.47, 0.53, 0.58, 0.97, 0.84, 0.88),
+                p("black_concrete", false, 0.47, 0.53, 0.55, 0.61, 0.76, 0.84),
+                p("black_concrete", false, 0.35, 0.65, 0.43, 0.73, 0.70, 0.76),
+                p("yellow_stained_glass", true, 0.38, 0.62, 0.46, 0.70, 0.32, 0.70),
+                p("smooth_sandstone", true, 0.46, 0.54, 0.54, 0.62, 0.40, 0.58),
+                p("black_concrete", false, 0.37, 0.63, 0.45, 0.71, 0.28, 0.32),
+                p("black_concrete", false, 0.37, 0.39, 0.45, 0.47, 0.32, 0.70),
+                p("black_concrete", false, 0.61, 0.63, 0.45, 0.47, 0.32, 0.70),
+                p("black_concrete", false, 0.37, 0.39, 0.69, 0.71, 0.32, 0.70),
+                p("black_concrete", false, 0.61, 0.63, 0.69, 0.71, 0.32, 0.70)));
+        deco("step-light", "Low step light: small black plate with light pointing down (stairs, paths, decks)", Where.WALL, 8, List.of(
+                p("black_concrete", false, 0.34, 0.66, 0.965, 1, 0.14, 0.30),
+                p("smooth_sandstone", true, 0.37, 0.63, 0.96, 0.965, 0.17, 0.21)));
+        deco("table-lamp", "Table lamp: cream shade on a brass stem (put it on a table, desk or nightstand)", Where.FLOOR, 12, List.of(
+                p("smooth_quartz", false, 0.40, 0.60, 0.94, 1, 0.40, 0.60),
+                p("gold_block", false, 0.475, 0.525, 0.62, 0.94, 0.475, 0.525),
+                p("smooth_sandstone", true, 0.30, 0.70, 0.34, 0.62, 0.30, 0.70),
+                p("gold_block", false, 0.47, 0.53, 0.30, 0.34, 0.47, 0.53)));
+        deco("floor-lamp", "Floor lamp: tall black pole with a cream shade (living rooms, bedrooms, lobbies)", Where.FLOOR, 13, List.of(
+                p("black_concrete", false, 0.38, 0.62, 0.96, 1, 0.38, 0.62),
+                p("black_concrete", false, 0.48, 0.52, 0.21, 0.96, 0.48, 0.52),
+                p("smooth_sandstone", true, 0.32, 0.68, 0.01, 0.21, 0.32, 0.68)));
+        deco("lava-lamp", "Lava lamp: purple glass with orange blobs (bedrooms, arcades, retro shops)", Where.FLOOR, 9, List.of(
+                p("gray_concrete", false, 0.40, 0.60, 0.86, 1, 0.40, 0.60),
+                p("purple_stained_glass", true, 0.42, 0.58, 0.36, 0.86, 0.42, 0.58),
+                p("orange_concrete", true, 0.46, 0.54, 0.70, 0.80, 0.46, 0.54),
+                p("orange_concrete", true, 0.45, 0.53, 0.48, 0.56, 0.47, 0.55),
+                p("gray_concrete", false, 0.43, 0.57, 0.30, 0.36, 0.43, 0.57)));
+        deco("bollard", "Garden bollard: dark post with a warm glowing band (paths, parks, driveways)", Where.FLOOR, 11, List.of(
+                p("gray_concrete", false, 0.40, 0.60, 0.38, 1, 0.40, 0.60),
+                p("smooth_sandstone", true, 0.405, 0.595, 0.28, 0.38, 0.405, 0.595),
+                p("gray_concrete", false, 0.38, 0.62, 0.24, 0.28, 0.38, 0.62)));
+        deco("post-lantern", "Park lantern for the top of a fence or wall post (parks, bridges, old towns)", Where.FLOOR, 13, List.of(
+                p("black_concrete", false, 0.40, 0.60, 0.92, 1, 0.40, 0.60),
+                p("yellow_stained_glass", true, 0.34, 0.66, 0.50, 0.92, 0.34, 0.66),
+                p("smooth_sandstone", true, 0.44, 0.56, 0.58, 0.84, 0.44, 0.56),
+                p("black_concrete", false, 0.33, 0.35, 0.50, 0.92, 0.33, 0.35),
+                p("black_concrete", false, 0.65, 0.67, 0.50, 0.92, 0.33, 0.35),
+                p("black_concrete", false, 0.33, 0.35, 0.50, 0.92, 0.65, 0.67),
+                p("black_concrete", false, 0.65, 0.67, 0.50, 0.92, 0.65, 0.67),
+                p("black_concrete", false, 0.30, 0.70, 0.44, 0.50, 0.30, 0.70),
+                p("black_concrete", false, 0.40, 0.60, 0.38, 0.44, 0.40, 0.60),
+                p("black_concrete", false, 0.47, 0.53, 0.30, 0.38, 0.47, 0.53)));
+        deco("globe-post", "Round white globe lamp for the top of a post (promenades, plazas, parks)", Where.FLOOR, 13, List.of(
+                p("black_concrete", false, 0.40, 0.60, 0.88, 1, 0.40, 0.60),
+                p("white_stained_glass", true, 0.28, 0.72, 0.44, 0.88, 0.28, 0.72),
+                p("white_concrete", true, 0.38, 0.62, 0.54, 0.78, 0.38, 0.62)));
+        deco("uplight", "Ground spotlight: flush light shining up (facades, trees, statues, fountains)", Where.FLOOR, 12, List.of(
+                p("gray_concrete", false, 0.32, 0.68, 0.975, 1, 0.32, 0.68),
+                p("white_concrete", true, 0.36, 0.64, 0.97, 0.975, 0.36, 0.64)));
+        deco("xmas-star", "Gold Christmas star for the top of a tree (put it on the top leaves)", Where.FLOOR, 12, List.of(
+                p("gold_block", false, 0.47, 0.53, 0.70, 1, 0.47, 0.53),
+                p("gold_block", true, 0.38, 0.62, 0.28, 0.52, 0.44, 0.56),
+                p("gold_block", true, 0.45, 0.55, 0.08, 0.70, 0.46, 0.54),
+                p("gold_block", true, 0.18, 0.82, 0.36, 0.44, 0.46, 0.54),
+                p("gold_block", true, 0.46, 0.54, 0.36, 0.44, 0.18, 0.82),
+                p("gold_block", true, 0.31, 0.39, 0.21, 0.29, 0.47, 0.53),
+                p("gold_block", true, 0.61, 0.69, 0.21, 0.29, 0.47, 0.53),
+                p("gold_block", true, 0.31, 0.39, 0.51, 0.59, 0.47, 0.53),
+                p("gold_block", true, 0.61, 0.69, 0.51, 0.59, 0.47, 0.53)));
+    }
+
+    /** A neon tube in two clips: a coloured glass glow round a bright core. */
+    private static List<Part> neon(String colour) {
+        return List.of(
+                p("gray_concrete", false, 0.18, 0.24, 0.955, 1, 0.46, 0.54),
+                p("gray_concrete", false, 0.76, 0.82, 0.955, 1, 0.46, 0.54),
+                p(colour + "_stained_glass", true, 0.0005, 0.9995, 0.89, 0.955, 0.45, 0.55),
+                p(colour + "_concrete", true, 0, 1, 0.905, 0.94, 0.475, 0.525));
     }
 
     private static void add(String name, String title, List<Part> parts) {
-        TYPES.put(name, new Type(name, title, parts));
+        TYPES.put(name, new Type(name, title, parts, false, Where.ANY, 15));
+    }
+
+    private static void deco(String name, String title, Where where, int level, List<Part> parts) {
+        TYPES.put(name, new Type(name, title, parts, true, where, level));
     }
 
     /**
@@ -190,12 +398,47 @@ public final class LightModel {
      * runs north-south instead of east-west (walls always run along the wall).
      */
     public static Box place(Part part, Face face, boolean alongZ) {
-        double[] a = map(part.x0(), part.y0(), part.z0(), face, alongZ);
-        double[] b = map(part.x1(), part.y1(), part.z1(), face, alongZ);
+        return place(part, face, alongZ, Wrap.NONE, Wrap.NONE, 0);
+    }
+
+    /** How far the type's deepest part stands off the wall. */
+    public static double depth(Type type) {
+        double depth = 0;
+        for (Part part : type.parts()) {
+            depth = Math.max(depth, 1 - part.y0());
+        }
+        return depth;
+    }
+
+    /**
+     * How a part runs on past the start or end of its block at an outer corner of a pillar ring.
+     * OUTER: as far as the part's front (on the piece that covers the corner). INNER: as far as the
+     * part's back, for parts that float off the wall (on the piece that meets it). Together they
+     * close the corner without a gap or an overlap. TRIM: stops short of an inside corner by the
+     * deepest part of the type, so it meets the light on the other wall without poking through it.
+     */
+    public enum Wrap { NONE, INNER, OUTER, TRIM }
+
+    /** Like {@link #place(Part, Face, boolean)}, but a part that reaches the start (local x = 0) or end (x = 1) can wrap a corner. */
+    public static Box place(Part part, Face face, boolean alongZ, Wrap start, Wrap end, double typeDepth) {
+        double x0 = start == Wrap.TRIM ? Math.max(part.x0(), typeDepth)
+                : start != Wrap.NONE && part.x0() <= 0.001 ? -wrap(part, start) : part.x0();
+        double x1 = end == Wrap.TRIM ? Math.min(part.x1(), 1 - typeDepth)
+                : end != Wrap.NONE && part.x1() >= 0.999 ? 1 + wrap(part, end) : part.x1();
+        double[] a = map(x0, part.y0(), part.z0(), face, alongZ);
+        double[] b = map(x1, part.y1(), part.z1(), face, alongZ);
         double x = Math.min(a[0], b[0]);
         double y = Math.min(a[1], b[1]);
         double z = Math.min(a[2], b[2]);
         return new Box(x, y, z, Math.max(a[0], b[0]) - x, Math.max(a[1], b[1]) - y, Math.max(a[2], b[2]) - z);
+    }
+
+    private static double wrap(Part part, Wrap wrap) {
+        return switch (wrap) {
+            case INNER -> 1 - part.y1();
+            case OUTER -> 1 - part.y0();
+            default -> 0;
+        };
     }
 
     private static double[] map(double lx, double ly, double lz, Face face, boolean alongZ) {

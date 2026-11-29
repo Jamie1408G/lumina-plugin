@@ -1396,6 +1396,14 @@ public final class LuminaCommand implements TabExecutor {
     }
 
     /** /lumina light place <type> [level] [length] | remove [run] | level <0-15> [run] | list: modern lights with real light. */
+    /** A light level from a command: 0 to 15, or "default" (or "-") for the type's own level. */
+    private static int lightLevel(String arg) {
+        if (arg.equalsIgnoreCase("default") || arg.equals("-")) {
+            return LightManager.DEFAULT_LEVEL;
+        }
+        return Integer.parseInt(arg);
+    }
+
     private void light(CommandSender sender, String[] args) {
         if (!check(sender, "lumina.admin.lights")) {
             return;
@@ -1404,9 +1412,23 @@ public final class LuminaCommand implements TabExecutor {
         String action = args.length < 2 ? "list" : args[1].toLowerCase(Locale.ROOT);
         switch (action) {
             case "list", "types" -> {
+                // /lumina light list [stations|deco]
+                String only = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "";
+                boolean stations = !only.startsWith("deco");
+                boolean deco = !only.startsWith("station");
                 plugin.msg().line(sender, "lights.list-header", "count", LightModel.TYPES.size(), "placed", lights.lights().size());
-                for (LightModel.Type t : LightModel.TYPES.values()) {
-                    plugin.msg().line(sender, "lights.list-entry", "type", t.name(), "title", t.title());
+                for (boolean group : new boolean[]{false, true}) {
+                    if (group ? !deco : !stations) {
+                        continue;
+                    }
+                    plugin.msg().line(sender, group ? "lights.list-deco" : "lights.list-stations");
+                    for (LightModel.Type t : LightModel.TYPES.values()) {
+                        if (t.deco() == group) {
+                            plugin.msg().line(sender, group ? "lights.list-entry-deco" : "lights.list-entry", "type", t.name(), "title", t.title(),
+                                    "where", plugin.msg().get("lights.where-" + t.where().name().toLowerCase(Locale.ROOT)),
+                                    "level", t.level());
+                        }
+                    }
                 }
             }
             case "place" -> {
@@ -1414,11 +1436,11 @@ public final class LuminaCommand implements TabExecutor {
                     lightUsage(sender);
                     return;
                 }
-                int level = 15;
+                int level = LightManager.DEFAULT_LEVEL;
                 int length = 1;
                 try {
                     if (args.length > 3) {
-                        level = Integer.parseInt(args[3]);
+                        level = lightLevel(args[3]);
                     }
                     if (args.length > 4) {
                         length = Integer.parseInt(args[4]);
@@ -1463,6 +1485,50 @@ public final class LuminaCommand implements TabExecutor {
                     return;
                 }
                 LightManager.Result r = lights.place(args[2], level, length, world.getBlockAt(x, y, z), face, along);
+                plugin.msg().send(sender, r.key(), r.args());
+            }
+            case "pillar", "ring" -> {
+                String typeName = args.length > 2 ? args[2] : "aero-pillar";
+                int level = LightManager.DEFAULT_LEVEL;
+                try {
+                    if (args.length > 3) {
+                        level = lightLevel(args[3]);
+                    }
+                } catch (NumberFormatException e) {
+                    lightUsage(sender);
+                    return;
+                }
+                if (sender instanceof Player player && args.length <= 4) {
+                    RayTraceResult hit = player.rayTraceBlocks(10);
+                    if (hit == null || hit.getHitBlock() == null) {
+                        plugin.msg().send(sender, "lights.look-at-pillar");
+                        return;
+                    }
+                    LightManager.Result r = lights.pillar(typeName, level, hit.getHitBlock());
+                    plugin.msg().send(sender, r.key(), r.args());
+                    return;
+                }
+                // /lumina light pillar <type> <level> <x> <y> <z> [world]
+                if (args.length < 7) {
+                    lightUsage(sender);
+                    return;
+                }
+                int x;
+                int y;
+                int z;
+                try {
+                    x = Integer.parseInt(args[4]);
+                    y = Integer.parseInt(args[5]);
+                    z = Integer.parseInt(args[6]);
+                } catch (NumberFormatException e) {
+                    lightUsage(sender);
+                    return;
+                }
+                World world = signWorld(sender, args, 7);
+                if (world == null) {
+                    return;
+                }
+                LightManager.Result r = lights.pillar(typeName, level, world.getBlockAt(x, y, z));
                 plugin.msg().send(sender, r.key(), r.args());
             }
             case "remove", "delete" -> {
@@ -1593,7 +1659,7 @@ public final class LuminaCommand implements TabExecutor {
                 case "property" -> Cmd.filter(args[1], "create", "delete", "price", "evict");
                 case "gate", "gates" -> Cmd.filter(args[1], "place", "set", "remove", "rebuild", "list");
                 case "sign", "signs", "signage" -> Cmd.filter(args[1], "place", "remove", "list");
-                case "light", "lights" -> Cmd.filter(args[1], "place", "remove", "level", "list");
+                case "light", "lights" -> Cmd.filter(args[1], "place", "pillar", "remove", "level", "list");
                 case "lag", "tps", "lagfinder" -> Cmd.filter(args[1], "scan", "history", "tp", "guard", "datapacks");
                 case "city" -> Cmd.filter(args[1], "set", "show", "info");
                 case "pos", "positions" -> Cmd.filter(args[1], "done", "clear");
@@ -1697,8 +1763,11 @@ public final class LuminaCommand implements TabExecutor {
             return options;
         }
         if (args.length == 3 && (sub.equals("light") || sub.equals("lights"))) {
-            if (args[1].equalsIgnoreCase("place")) {
+            if (args[1].equalsIgnoreCase("place") || args[1].equalsIgnoreCase("pillar")) {
                 return Cmd.filter(new ArrayList<>(LightModel.TYPES.keySet()), args[2]);
+            }
+            if (args[1].equalsIgnoreCase("list")) {
+                return Cmd.filter(args[2], "stations", "deco");
             }
             if (args[1].equalsIgnoreCase("remove")) {
                 return Cmd.filter(args[2], "run");
@@ -1708,8 +1777,8 @@ public final class LuminaCommand implements TabExecutor {
             }
         }
         if (args.length == 4 && (sub.equals("light") || sub.equals("lights"))) {
-            if (args[1].equalsIgnoreCase("place")) {
-                return Cmd.filter(args[3], "15", "12", "10", "8");
+            if (args[1].equalsIgnoreCase("place") || args[1].equalsIgnoreCase("pillar")) {
+                return Cmd.filter(args[3], "default", "15", "12", "10", "8");
             }
             if (args[1].equalsIgnoreCase("level")) {
                 return Cmd.filter(args[3], "run");

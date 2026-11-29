@@ -252,20 +252,33 @@ modelgate:
 
 # /lumina light: modern light fixtures (glowing models + real light blocks, no resource pack needed)
 lights:
-  usage: "Look at a ceiling, floor or wall and use &f/lumina light place <type> [level 0-15] [length]&7: a row of lights from the block you look at, the way you face (on walls: to the right). Also &f/lumina light remove [run]&7, &f/lumina light level <0-15> [run]&7 (the light you look at, or its whole row) and &f/lumina light list"
-  usage-console: "From the console: &f/lumina light place <type> <level> <length> <x> <y> <z> <down|up|north|east|south|west> [x|z] [world]&7 (x y z: the block the light goes on; down = under it, on a ceiling) and &f/lumina light remove <x> <y> <z> [run]&7 (x y z: the light itself)"
+  usage: "Look at a ceiling, floor or wall and use &f/lumina light place <type> [level 0-15|default] [length]&7: a row of lights from the block you look at, the way you face (on walls: to the right). Decoration (lamps, lanterns, fairy and Christmas lights, neon) is in &f/lumina light list deco&7. Around a pillar (1 to 4 blocks wide): look at its side at the right height and use &f/lumina light pillar [type] [level]&7. Also &f/lumina light remove [run]&7, &f/lumina light level <0-15> [run]&7 (the light you look at, or its whole row or ring) and &f/lumina light list"
+  usage-console: "From the console: &f/lumina light place <type> <level> <length> <x> <y> <z> <down|up|north|east|south|west> [x|z] [world]&7 (x y z: the block the light goes on; down = under it, on a ceiling) &f/lumina light pillar <type> <level> <x> <y> <z> [world]&7 (x y z: a block of the pillar) and &f/lumina light remove <x> <y> <z> [run]&7 (x y z: the light itself)"
   unknown: "&cThere's no light called &f{type}&c. See &f/lumina light list"
   look-at: "&cLook at a ceiling, floor or wall (up to 10 blocks away)."
   bad-number: "&cThe light level is 0 to 15, and a row is 1 to {max} lights long."
   no-mount: "&cThere's no solid block to put a light on at &f{x}, {y}, {z}&c."
   blocked: "&cSomething is in the way at &f{x}, {y}, {z}&c: &f{what}&c. Lights need an empty block in front of the ceiling or wall."
   placed: "&aPlaced {count} &f{type}&a light(s), light level {level}."
+  pillar-placed: "&aPlaced a ring of {count} &f{type}&a lights around a {w}x{d} pillar, light level {level}."
+  not-pillar: "&cThat isn't a pillar of 1 to {max} blocks wide (it's wider, or it joins a wall). Look at the side of a pillar, at the height where the ring should go."
+  look-at-pillar: "&cLook at the side of a pillar (up to 10 blocks away), at the height where the ring should go."
+  wrong-ceiling: "&f{type}&c hangs from a ceiling. Look up at the underside of a block."
+  wrong-floor: "&f{type}&c stands on a floor, table or post. Look down at the top of a block."
+  wrong-wall: "&f{type}&c goes on a wall. Look at the side of a block."
   removed: "&aRemoved {count} light(s)."
   none: "&cLook at a Lumina light (at the ceiling, floor or wall it's on)."
   none-at: "&cThere's no Lumina light at &f{x}, {y}, {z}&c."
   level-set: "&aLight level {level} for {count} light(s)."
   list-header: "&b&lLights&7: {count} types, {placed} placed &8(/lumina light place <type> [level] [length])"
+  list-stations: "&3Stations and buildings &8(anywhere, light level 15)"
+  list-deco: "&dDecoration &8(/lumina light list deco)"
   list-entry: " &f{type} &7{title}"
+  list-entry-deco: " &f{type} &7{title} &8[{where}, level {level}]"
+  where-any: "any surface"
+  where-ceiling: "ceiling"
+  where-wall: "wall"
+  where-floor: "floor"
 
 # /lumina sign: signs drawn on maps in invisible frames (no resource pack needed)
 signage:

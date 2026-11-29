@@ -25,9 +25,13 @@ import org.joml.Vector3f;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.ArrayDeque;
 import java.util.Collections;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -39,6 +43,10 @@ public final class LightManager {
 
     public static final String TAG = "lumina_light";
     public static final int MAX_RUN = 64;
+    public static final int MAX_PILLAR = 4;
+    /** Pass as the level to use the type's own light level. */
+    public static final int DEFAULT_LEVEL = -1;
+    private static final BlockFace[] SIDES = {BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.WEST};
 
     private final LuminaPlugin plugin;
     private final File file;
@@ -148,6 +156,12 @@ public final class LightManager {
         if (!isLightFace(face)) {
             return new Result("lights.look-at");
         }
+        if (!type.where().fits(LightModel.Face.valueOf(face.name()))) {
+            return wrongSurface(type);
+        }
+        if (level == DEFAULT_LEVEL) {
+            level = type.level();
+        }
         if (level < 0 || level > 15 || length < 1 || length > MAX_RUN) {
             return new Result("lights.bad-number", "max", MAX_RUN);
         }
@@ -170,40 +184,137 @@ public final class LightManager {
             spots.add(spot);
         }
 
-        World world = mount.getWorld();
         int run = nextId;
         for (Block spot : spots) {
-            int id = nextId++;
-            List<UUID> parts = new ArrayList<>();
-            for (LightModel.Part part : type.parts()) {
-                LightModel.Box box = LightModel.place(part, modelFace, alongZ);
-                Material material = Material.matchMaterial(part.material());
-                if (material == null) {
-                    continue;
-                }
-                BlockDisplay display = world.spawn(spot.getLocation(), BlockDisplay.class, d -> {
-                    d.setBlock(material.createBlockData());
-                    d.setTransformation(new Transformation(
-                            new Vector3f((float) box.x(), (float) box.y(), (float) box.z()), new AxisAngle4f(),
-                            new Vector3f((float) box.sx(), (float) box.sy(), (float) box.sz()), new AxisAngle4f()));
-                    if (part.glow()) {
-                        d.setBrightness(new Display.Brightness(15, 15));
-                    }
-                    d.setShadowRadius(0f);
-                    d.setShadowStrength(0f);
-                    d.setPersistent(true);
-                    d.addScoreboardTag(TAG);
-                    d.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, id);
-                });
-                parts.add(display.getUniqueId());
-            }
-            Light light = new Light(id, run, type.name(), level, world.getName(), spot.getX(), spot.getY(), spot.getZ(),
-                    modelFace, alongZ, parts);
-            lights.add(light);
-            setLight(spot, light);
+            spawn(type, level, spot, modelFace, alongZ, LightModel.Wrap.NONE, LightModel.Wrap.NONE, run);
         }
         save();
         return new Result("lights.placed", "count", length, "type", type.name(), "level", level);
+    }
+
+    /**
+     * Puts a ring of lights around a pillar 1 to 4 blocks wide (any rectangle), at the height of
+     * {@code start} (a block of the pillar): one light on every outside side, wrapping around the
+     * corners. All of them are one row, so /lumina light remove run takes the whole ring down.
+     */
+    public Result pillar(String typeName, int level, Block start) {
+        LightModel.Type type = LightModel.TYPES.get(typeName.toLowerCase(Locale.ROOT));
+        if (type == null) {
+            return new Result("lights.unknown", "type", typeName);
+        }
+        if (!type.where().fits(LightModel.Face.NORTH)) {
+            return wrongSurface(type);
+        }
+        if (level == DEFAULT_LEVEL) {
+            level = type.level();
+        }
+        if (level < 0 || level > 15) {
+            return new Result("lights.bad-number", "max", MAX_RUN);
+        }
+        if (!start.getType().isSolid()) {
+            return new Result("lights.not-pillar", "max", MAX_PILLAR);
+        }
+        // The pillar's outline at this height: solid blocks joined to this one, at most 4 by 4.
+        Set<Block> pillar = new HashSet<>();
+        Deque<Block> todo = new ArrayDeque<>();
+        todo.add(start);
+        int minX = start.getX();
+        int maxX = minX;
+        int minZ = start.getZ();
+        int maxZ = minZ;
+        while (!todo.isEmpty()) {
+            Block b = todo.poll();
+            if (!pillar.add(b)) {
+                continue;
+            }
+            minX = Math.min(minX, b.getX());
+            maxX = Math.max(maxX, b.getX());
+            minZ = Math.min(minZ, b.getZ());
+            maxZ = Math.max(maxZ, b.getZ());
+            if (maxX - minX + 1 > MAX_PILLAR || maxZ - minZ + 1 > MAX_PILLAR) {
+                return new Result("lights.not-pillar", "max", MAX_PILLAR);
+            }
+            for (BlockFace side : SIDES) {
+                Block n = b.getRelative(side);
+                if (n.getType().isSolid() && !pillar.contains(n)) {
+                    todo.add(n);
+                }
+            }
+        }
+        // One light on every outside side. Going clockwise around the pillar (seen from above), each
+        // light covers the corner at its clockwise end (OUTER) and meets the one before it (INNER).
+        record Piece(Block spot, BlockFace side, LightModel.Wrap start, LightModel.Wrap end) {
+        }
+        List<Piece> pieces = new ArrayList<>();
+        for (Block b : pillar) {
+            for (BlockFace side : SIDES) {
+                Block spot = b.getRelative(side);
+                if (pillar.contains(spot)) {
+                    continue;
+                }
+                if (!free(spot) || at(spot, LightModel.Face.valueOf(side.name())) != null) {
+                    return new Result("lights.blocked", "x", spot.getX(), "y", spot.getY(), "z", spot.getZ(),
+                            "what", spot.getType().getKey().getKey().replace('_', ' '));
+                }
+                // Ahead: an outside corner (wrap round it), a straight wall, or an inside corner of an
+                // L- or T-shaped pillar (stop short, the light on the other wall closes it).
+                BlockFace ahead0 = clockwise(side);
+                LightModel.Wrap ahead = !pillar.contains(b.getRelative(ahead0)) ? LightModel.Wrap.OUTER
+                        : pillar.contains(spot.getRelative(ahead0)) ? LightModel.Wrap.TRIM : LightModel.Wrap.NONE;
+                LightModel.Wrap behind = pillar.contains(b.getRelative(clockwise(side).getOppositeFace()))
+                        ? LightModel.Wrap.NONE : LightModel.Wrap.INNER;
+                // Local x runs east on the north and south sides and south on the east and west
+                // sides, so clockwise is towards the end on the north and east sides.
+                boolean clockwiseIsEnd = side == BlockFace.NORTH || side == BlockFace.EAST;
+                pieces.add(new Piece(spot, side, clockwiseIsEnd ? behind : ahead, clockwiseIsEnd ? ahead : behind));
+            }
+        }
+        int run = nextId;
+        for (Piece piece : pieces) {
+            spawn(type, level, piece.spot(), LightModel.Face.valueOf(piece.side().name()), false,
+                    piece.start(), piece.end(), run);
+        }
+        save();
+        return new Result("lights.pillar-placed", "count", pieces.size(), "type", type.name(), "level", level,
+                "w", maxX - minX + 1, "d", maxZ - minZ + 1);
+    }
+
+    private static Result wrongSurface(LightModel.Type type) {
+        return new Result("lights.wrong-" + type.where().name().toLowerCase(Locale.ROOT), "type", type.name());
+    }
+
+    /** Builds one light: its model parts and its light block. */
+    private void spawn(LightModel.Type type, int level, Block spot, LightModel.Face face, boolean alongZ,
+                       LightModel.Wrap start, LightModel.Wrap end, int run) {
+        World world = spot.getWorld();
+        int id = nextId++;
+        List<UUID> parts = new ArrayList<>();
+        for (LightModel.Part part : type.parts()) {
+            LightModel.Box box = LightModel.place(part, face, alongZ, start, end, LightModel.depth(type));
+            Material material = Material.matchMaterial(part.material());
+            if (material == null) {
+                continue;
+            }
+            BlockDisplay display = world.spawn(spot.getLocation(), BlockDisplay.class, d -> {
+                d.setBlock(material.createBlockData());
+                d.setTransformation(new Transformation(
+                        new Vector3f((float) box.x(), (float) box.y(), (float) box.z()), new AxisAngle4f(),
+                        new Vector3f((float) box.sx(), (float) box.sy(), (float) box.sz()), new AxisAngle4f()));
+                if (part.glow()) {
+                    d.setBrightness(new Display.Brightness(15, 15));
+                }
+                d.setShadowRadius(0f);
+                d.setShadowStrength(0f);
+                d.setPersistent(true);
+                d.addScoreboardTag(TAG);
+                d.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, id);
+            });
+            parts.add(display.getUniqueId());
+        }
+        Light light = new Light(id, run, type.name(), level, world.getName(), spot.getX(), spot.getY(), spot.getZ(),
+                face, alongZ, parts);
+        lights.add(light);
+        setLight(spot, light);
     }
 
     /** Puts the light block in a fixture's spot: the brightest light of all fixtures in that block. */
