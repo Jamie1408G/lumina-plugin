@@ -17,20 +17,24 @@ import nl.jamie1408g.lumina.network.Station;
 import nl.jamie1408g.lumina.property.Property;
 import nl.jamie1408g.lumina.property.PropertyManager;
 import nl.jamie1408g.lumina.shop.ShopManager;
+import nl.jamie1408g.lumina.signage.SignageManager;
 import nl.jamie1408g.lumina.update.Updater;
 import nl.jamie1408g.lumina.storage.PlayerData;
 import nl.jamie1408g.lumina.util.Money;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.block.BlockFace;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
+import org.bukkit.util.RayTraceResult;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /** /lumina - overview for players, plus all admin tools. */
 public final class LuminaCommand implements TabExecutor {
@@ -138,6 +142,7 @@ public final class LuminaCommand implements TabExecutor {
             case "exit", "exits" -> door(sender, args, false);
             case "entrance", "entrances" -> door(sender, args, true);
             case "gate", "gates" -> gate(sender, args);
+            case "sign", "signs", "signage" -> sign(sender, args);
             case "lag", "tps", "lagfinder" -> lag(sender, args);
             case "trains", "train" -> {
                 if (check(sender, "lumina.admin.network")) {
@@ -1305,6 +1310,124 @@ public final class LuminaCommand implements TabExecutor {
         }
     }
 
+    /** /lumina sign place <sign> | remove | list: signs on walls, drawn on maps (no resource pack). */
+    private void sign(CommandSender sender, String[] args) {
+        if (!check(sender, "lumina.admin.signs")) {
+            return;
+        }
+        SignageManager signs = plugin.signs();
+        String action = args.length < 2 ? "list" : args[1].toLowerCase(Locale.ROOT);
+        switch (action) {
+            case "list" -> {
+                Map<String, String> designs = signs.designs();
+                plugin.msg().line(sender, "signage.list-header", "count", designs.size());
+                for (Map.Entry<String, String> d : designs.entrySet()) {
+                    int[] size = signs.size(d.getKey());
+                    long count = signs.placed().stream().filter(p -> p.sign().equals(d.getKey())).count();
+                    plugin.msg().line(sender, "signage.list-entry", "sign", d.getKey(),
+                            "width", size == null ? "?" : size[0], "height", size == null ? "?" : size[1],
+                            "title", d.getValue(),
+                            "placed", count == 0 ? "" : plugin.msg().get("signage.list-placed", "count", count));
+                }
+                plugin.msg().line(sender, "signage.list-total", "count", signs.placed().size());
+            }
+            case "place" -> {
+                if (args.length < 3) {
+                    signUsage(sender);
+                    return;
+                }
+                if (sender instanceof Player player && args.length == 3) {
+                    RayTraceResult hit = player.rayTraceBlocks(10);
+                    if (hit == null || hit.getHitBlock() == null || hit.getHitBlockFace() == null
+                            || !SignageManager.isWall(hit.getHitBlockFace())) {
+                        plugin.msg().send(sender, "signage.look-at-wall");
+                        return;
+                    }
+                    SignageManager.Result r = signs.place(args[2], hit.getHitBlock(), hit.getHitBlockFace());
+                    plugin.msg().send(sender, r.key(), r.args());
+                    return;
+                }
+                // /lumina sign place <sign> <x> <y> <z> <north|east|south|west> [world]
+                if (args.length < 7) {
+                    signUsage(sender);
+                    return;
+                }
+                int x;
+                int y;
+                int z;
+                BlockFace facing;
+                try {
+                    x = Integer.parseInt(args[3]);
+                    y = Integer.parseInt(args[4]);
+                    z = Integer.parseInt(args[5]);
+                    facing = BlockFace.valueOf(args[6].toUpperCase(Locale.ROOT));
+                } catch (IllegalArgumentException e) {
+                    signUsage(sender);
+                    return;
+                }
+                World world = signWorld(sender, args, 7);
+                if (world == null) {
+                    return;
+                }
+                SignageManager.Result r = signs.place(args[2], world.getBlockAt(x, y, z), facing);
+                plugin.msg().send(sender, r.key(), r.args());
+            }
+            case "remove", "delete" -> {
+                SignageManager.Placed target;
+                if (args.length >= 5) {
+                    int x;
+                    int y;
+                    int z;
+                    try {
+                        x = Integer.parseInt(args[2]);
+                        y = Integer.parseInt(args[3]);
+                        z = Integer.parseInt(args[4]);
+                    } catch (NumberFormatException e) {
+                        signUsage(sender);
+                        return;
+                    }
+                    World world = signWorld(sender, args, 5);
+                    if (world == null) {
+                        return;
+                    }
+                    target = signs.at(world, x, y, z);
+                    if (target == null) {
+                        plugin.msg().send(sender, "signage.none-at", "x", x, "y", y, "z", z);
+                        return;
+                    }
+                } else if (sender instanceof Player player) {
+                    target = signs.lookedAt(player);
+                    if (target == null) {
+                        plugin.msg().send(sender, "signage.none");
+                        return;
+                    }
+                } else {
+                    signUsage(sender);
+                    return;
+                }
+                signs.remove(target);
+                plugin.msg().send(sender, "signage.removed", "sign", target.sign());
+            }
+            default -> signUsage(sender);
+        }
+    }
+
+    private void signUsage(CommandSender sender) {
+        plugin.msg().send(sender, sender instanceof Player ? "signage.usage" : "signage.usage-console");
+    }
+
+    /** The world named at args[index], else the sender's world, else the main world. */
+    private World signWorld(CommandSender sender, String[] args, int index) {
+        if (args.length > index) {
+            World world = Bukkit.getWorld(args[index]);
+            if (world == null) {
+                plugin.msg().send(sender, "signage.no-world", "world", args[index]);
+            }
+            return world;
+        }
+        return sender instanceof Player player ? player.getWorld() : Bukkit.getWorlds().get(0);
+    }
+
     private boolean check(CommandSender sender, String permission) {
         if (sender.hasPermission(permission)) {
             return true;
@@ -1324,7 +1447,7 @@ public final class LuminaCommand implements TabExecutor {
         if (args.length == 1) {
             List<String> subs = new ArrayList<>(List.of("help", "where", "shop", "walkthrough", "planner"));
             if (sender.hasPermission("lumina.admin")) {
-                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "update", "version", "job", "questreset", "trains", "exit", "entrance"));
+                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "update", "version", "job", "questreset", "trains", "exit", "entrance", "sign"));
             }
             return Cmd.filter(subs, args[0]);
         }
@@ -1337,6 +1460,7 @@ public final class LuminaCommand implements TabExecutor {
                 case "setstation" -> plugin.network().network().completions(args[1]);
                 case "property" -> Cmd.filter(args[1], "create", "delete", "price", "evict");
                 case "gate", "gates" -> Cmd.filter(args[1], "place", "set", "remove", "rebuild", "list");
+                case "sign", "signs", "signage" -> Cmd.filter(args[1], "place", "remove", "list");
                 case "lag", "tps", "lagfinder" -> Cmd.filter(args[1], "scan", "history", "tp", "alerts", "datapacks");
                 case "city" -> Cmd.filter(args[1], "set", "show", "info");
                 case "pos", "positions" -> Cmd.filter(args[1], "done", "clear");
@@ -1438,6 +1562,9 @@ public final class LuminaCommand implements TabExecutor {
                 options.addAll(Cmd.filter(args[args.length - 1], "in", "out"));
             }
             return options;
+        }
+        if (args.length == 3 && (sub.equals("sign") || sub.equals("signs") || sub.equals("signage")) && args[1].equalsIgnoreCase("place")) {
+            return Cmd.filter(new ArrayList<>(plugin.signs().designs().keySet()), args[2]);
         }
         if (args.length == 3 && (sub.equals("gate") || sub.equals("gates")) && args[1].equalsIgnoreCase("set")) {
             return Cmd.filter(args[2], "in", "out");

@@ -27,6 +27,7 @@ import nl.jamie1408g.lumina.jobs.JobManager;
 import nl.jamie1408g.lumina.network.NetworkService;
 import nl.jamie1408g.lumina.property.PropertyManager;
 import nl.jamie1408g.lumina.quests.QuestManager;
+import nl.jamie1408g.lumina.signage.SignageManager;
 import nl.jamie1408g.lumina.storage.PlayerData;
 import nl.jamie1408g.lumina.storage.Storage;
 import nl.jamie1408g.lumina.util.Money;
@@ -68,6 +69,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
     private LagMonitor lag;
     private DatapackGuard datapacks;
     private RealtimeTrains trains;
+    private SignageManager signs;
     private BukkitTask autosave;
 
     @Override
@@ -117,6 +119,8 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         datapacks.load();
         trains = new RealtimeTrains(this);
         trains.load();
+        signs = new SignageManager(this);
+        signs.load();
 
         Bukkit.getPluginManager().registerEvents(this, this);
         Bukkit.getPluginManager().registerEvents(gates, this);
@@ -132,6 +136,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(passes, this);
         Bukkit.getPluginManager().registerEvents(cardCleanup, this);
         Bukkit.getPluginManager().registerEvents(lag, this);
+        Bukkit.getPluginManager().registerEvents(signs, this);
 
         register("lumina", new LuminaCommand(this));
         register("route", new RouteCommand(this));
@@ -204,6 +209,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         lag.load();
         datapacks.load();
         trains.load();
+        signs.load();
         startAutosave();
     }
 
@@ -282,6 +288,10 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
 
     public PassManager passes() {
         return passes;
+    }
+
+    public SignageManager signs() {
+        return signs;
     }
 
     public RealtimeTrains trains() {

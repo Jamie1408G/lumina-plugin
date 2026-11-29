@@ -256,6 +256,26 @@ modelgate:
   set-done: "&aThis gate is now an &f{mode}&a gate, entered from your side: card reader and green check here, red cross on the other end."
   set-open: "&cWait until the gate has closed."
 
+# /lumina sign: signs drawn on maps in invisible frames (no resource pack needed)
+signage:
+  usage: "Look at a wall and use &f/lumina sign place <sign>&7: the block you look at gets the top-left corner, the sign runs to the right and down. Also &f/lumina sign remove&7 (the sign you look at) and &f/lumina sign list"
+  usage-console: "From the console: &f/lumina sign place <sign> <x> <y> <z> <north|east|south|west> [world]&7 (x y z: the wall block for the top-left corner; the side of the wall the sign faces) and &f/lumina sign remove <x> <y> <z> [world]"
+  unknown: "&cThere's no sign called &f{sign}&c. See &f/lumina sign list"
+  bad-image: "&cThe picture for &f{sign}&c could not be read."
+  look-at-wall: "&cLook at the side of a wall (up to 10 blocks away). Signs go on walls, not on floors or ceilings."
+  no-wall: "&cThis sign is {width} by {height} blocks and needs a solid wall behind every block. There's none at &f{x}, {y}, {z}&c."
+  blocked: "&cSomething is in the way at &f{x}, {y}, {z}&c (a block, or another frame or sign)."
+  placed: "&aSign &f{sign}&a placed ({width} by {height} blocks)."
+  removed: "&aSign &f{sign}&a removed."
+  none: "&cLook at a Lumina sign to remove it."
+  none-at: "&cThere's no Lumina sign at &f{x}, {y}, {z}&c."
+  no-world: "&cThere's no world called &f{world}&c."
+  protected: "&7Lumina signs can't be broken. Use &f/lumina sign remove"
+  list-header: "&b&lSigns&7: {count} &8(place one with &f/lumina sign place <sign>&8)"
+  list-entry: " &f{sign} &8{width}x{height} &7{title}{placed}"
+  list-placed: " &8(placed {count}x)"
+  list-total: "&7Placed: &f{count}&7 signs. Your own pictures go in &fplugins/Lumina/signs/"
+
 gate:
   out-of-service: "&cThis gate is out of service (unknown station)."
   incomplete-charged: "&eYour last trip wasn't finished (you never went out through a gate). &f{fare}&e was charged. LumiCoins: &f{balance}"
@@ -533,7 +553,7 @@ admin:
   overview: "&b&lLumina &7- welcome, &f{player}\n &7Wallet: &b{balance} &8| &7Monthly Pass: {card}\n &7Job: {job} &8| &7Properties: &f{properties}\n &7Trips: &f{trips} &8| &7Travelled: &f{distance} &8| &7Stations: &f{stations}"
   overview-no-job: "&8none"
   player-help: "&b&lCommands\n &f/route <from> <to> &8- &7plan a journey (stations or places)\n &f/metro &8- &7lines, stations and places\n &f/lumicoins &8- &7your wallet\n &f/travel &8- &7your trips and the Monthly Pass\n &f/luminajob &8- &7city jobs\n &f/lquests &8- &7quests\n &f/property &8- &7apartments\n &f/lulaws &8- &7Lumina's laws\n &f/lumina where &8- &7which district you're in\n &f/lumina shop &8- &7what the city sells\n &f/lumina walkthrough &8- &7a tour of how Lumina works"
-  admin-help: "&c&lAdmin\n &f/lumina reload &8| &fnetwork &8| &fsetstation <station>\n &f/lumina place add <station> <place> &8| &fplace here <place> &8| &fplace remove <place> &8| &fplace list\n &f/lumina exit add|link|list &8- &7exits (platform level) to places and lines\n &f/lumina entrance add|link|list &8- &7entrances (ground level) where trips start\n &f/lumina gate place <station> [in|out|both] &8| &fgate remove|rebuild|list\n &f/lumina trips <player> [reset] &8- &7someone's trips (reset lets them out)\n &f/lumina lag &8| &flag scan|history|tp <n>|alerts|datapacks &8- &7find where lag comes from\n &f/lumina trains &8- &7trains keep their real speed when the server lags\n &f/lumina fares &8| &ffares set <name> <amount>\n &f/lumina pos1 &8... &fpos20 &8| &fpos done|clear &8| &fcity set|show &8| &fdistrict add|remove|list <name>\n &f/lumina property create <id> <price> [district]\n &f/lumina property delete|price|evict <id>\n &f/lumina planner &8- &7get the Journey Planner compass again\n &f/lumina job <player> <job|none> &8| &fquestreset <player> [quest]\n &f/lumicoins give|take|set <player> <amount>\n &f/lumina update &8| &fversion &8- &7new versions from GitHub"
+  admin-help: "&c&lAdmin\n &f/lumina reload &8| &fnetwork &8| &fsetstation <station>\n &f/lumina place add <station> <place> &8| &fplace here <place> &8| &fplace remove <place> &8| &fplace list\n &f/lumina exit add|link|list &8- &7exits (platform level) to places and lines\n &f/lumina entrance add|link|list &8- &7entrances (ground level) where trips start\n &f/lumina gate place <station> [in|out|both] &8| &fgate remove|rebuild|list\n &f/lumina sign place <sign> &8| &fsign remove|list &8- &7signs on walls, no resource pack\n &f/lumina trips <player> [reset] &8- &7someone's trips (reset lets them out)\n &f/lumina lag &8| &flag scan|history|tp <n>|alerts|datapacks &8- &7find where lag comes from\n &f/lumina trains &8- &7trains keep their real speed when the server lags\n &f/lumina fares &8| &ffares set <name> <amount>\n &f/lumina pos1 &8... &fpos20 &8| &fpos done|clear &8| &fcity set|show &8| &fdistrict add|remove|list <name>\n &f/lumina property create <id> <price> [district]\n &f/lumina property delete|price|evict <id>\n &f/lumina planner &8- &7get the Journey Planner compass again\n &f/lumina job <player> <job|none> &8| &fquestreset <player> [quest]\n &f/lumicoins give|take|set <player> <amount>\n &f/lumina update &8| &fversion &8- &7new versions from GitHub"
   reloaded: "&aReloaded: {lines} lines, {stations} stations, {jobs} jobs, {quests} quests."
   station-set: "&aLocation of &f{station}&a set to {x}, {y}, {z}."
   platform-set: "&aPlatform &f{code}&a ({line}&a) at {station} set to {x}, {y}, {z}. Passengers changing here are guided to it."
