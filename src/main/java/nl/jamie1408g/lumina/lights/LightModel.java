@@ -467,6 +467,50 @@ public final class LightModel {
         return List.copyOf(parts);
     }
 
+    // ---- White versions of every soft (warm) light ----
+    // Same shape, the warm glow swapped for white. Named <name>-white (strip-warm becomes
+    // strip-white). Coloured lights (party, Christmas, neon, lava lamp, star) keep their colours.
+    private static final Map<String, String> WARM_TO_WHITE = Map.of(
+            "smooth_sandstone", "white_concrete",
+            "yellow_concrete", "white_concrete",
+            "yellow_stained_glass", "white_stained_glass",
+            "orange_stained_glass", "white_stained_glass");
+    private static final List<String> COLOURED = List.of("party-lights", "xmas-lights", "garland", "neon-", "lava-lamp", "xmas-star");
+    /** Names of the generated white versions (the list shows them on their warm light's line). */
+    public static final java.util.Set<String> WHITE_VERSIONS = new java.util.HashSet<>();
+
+    static {
+        for (Type t : List.copyOf(TYPES.values())) {
+            if (COLOURED.stream().anyMatch(c -> t.name().startsWith(c))) {
+                continue;
+            }
+            boolean warm = false;
+            List<Part> parts = new java.util.ArrayList<>();
+            for (Part part : t.parts()) {
+                String white = part.glow() ? WARM_TO_WHITE.get(part.material()) : null;
+                warm |= white != null;
+                parts.add(white == null ? part : new Part(white, true, part.x0(), part.x1(), part.y0(), part.y1(), part.z0(), part.z1()));
+            }
+            String name = t.name().endsWith("-warm") ? t.name().substring(0, t.name().length() - 5) + "-white" : t.name() + "-white";
+            if (!warm || TYPES.containsKey(name)) {
+                continue;
+            }
+            String title = t.title().replace("warm white", "white").replace("warm yellow", "white").replace("Warm ", "White ")
+                    .replace("warm ", "white ").replace("an amber", "a white").replace("amber", "white").replace("cream", "white");
+            if (title.equals(t.title())) {
+                title += " (white light)";
+            }
+            TYPES.put(name, new Type(name, title, List.copyOf(parts), t.group(), t.where(), t.level()));
+            WHITE_VERSIONS.add(name);
+        }
+    }
+
+    /** The white version of a light, if it has one. */
+    public static String whiteOf(String name) {
+        String white = name.endsWith("-warm") ? name.substring(0, name.length() - 5) + "-white" : name + "-white";
+        return WHITE_VERSIONS.contains(white) ? white : null;
+    }
+
     private static void wood(String name, String title, int level, List<Part> parts) {
         TYPES.put(name, new Type(name, title, parts, Group.WOOD, Where.CEILING_WALL, level));
     }

@@ -1428,12 +1428,14 @@ public final class LuminaCommand implements TabExecutor {
                                     "level", LightModel.TYPES.get("oak-" + style.getKey()).level());
                         }
                         plugin.msg().line(sender, "lights.list-woods", "woods", String.join(", ", LightModel.WOODS.keySet()));
+                        plugin.msg().line(sender, "lights.list-wood-white");
                         continue;
                     }
                     for (LightModel.Type t : LightModel.TYPES.values()) {
-                        if (t.group() == group) {
+                        if (t.group() == group && !LightModel.WHITE_VERSIONS.contains(t.name())) {
+                            String white = LightModel.whiteOf(t.name());
                             plugin.msg().line(sender, group == LightModel.Group.DECO ? "lights.list-entry-deco" : "lights.list-entry",
-                                    "type", t.name(), "title", t.title(),
+                                    "type", t.name(), "title", t.title() + (white == null ? "" : plugin.msg().get("lights.also-white", "white", white)),
                                     "where", plugin.msg().get("lights.where-" + t.where().name().toLowerCase(Locale.ROOT)),
                                     "level", t.level());
                         }

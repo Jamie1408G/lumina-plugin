@@ -181,7 +181,8 @@ jobs:
                      "lumina light place pendant default 1 6 -57 14 down" "lumina light place table-lamp 12 1 9 -57 14 down" \
                      "lumina light place table-lamp default 1 8 -57 14 up" "lumina light pillar pendant 15 10 -59 4" \
                      "lumina light list wood" "lumina light place oak-slats default 2 10 -57 14 down x" \
-                     "lumina light place cherry-lattice 11 1 12 -57 14 up" "lumina light pillar spruce-slats-across default 10 -60 4"; do
+                     "lumina light place cherry-lattice 11 1 12 -57 14 up" "lumina light pillar spruce-slats-across default 10 -60 4" \
+                     "lumina light place oak-coffer-white default 2 12 -57 14 down x" "lumina light place strip-white 15 1 7 -57 14 down"; do
             echo "$cmd" >&3
             sleep 1
           done
@@ -247,7 +248,7 @@ jobs:
           grep -qE 'Test passed\. Count: 3$' lumina.log || { echo "::error::Signs: after removing map-lml only the 3 frames of psd-towards-lm1 should be left"; exit 1; }
           # Lights: listed, a row of 4 strips under a ceiling (3 parts each), unknown type and taken spot refused,
           # the whole row removed, then 2 napier lights at level 12 (4 parts each) and saved.
-          for want in 'Lights: 133 types, 0 placed' 'Placed 4 strip light(s), light level 15.' "There's no light called nope" \
+          for want in 'Lights: 209 types, 0 placed' 'Placed 4 strip light(s), light level 15.' "There's no light called nope" \
                       'Something is in the way at 2, -58, 14' 'Removed 4 light(s).' 'Placed 2 napier light(s), light level 12.' \
                       'Placed a ring of 8 aero-pillar lights around a 2x2 pillar, light level 15.' \
                       "That isn't a pillar of 1 to 4 blocks wide" 'Decoration' 'cafe-lights' \
@@ -255,7 +256,9 @@ jobs:
                       'Placed 1 table-lamp light(s), light level 12.' 'pendant hangs from a ceiling.' \
                       'Wood accents' 'Woods: oak, spruce, birch, jungle, acacia, dark-oak, mangrove, cherry, pale-oak, bamboo, crimson, warped' \
                       'Placed 2 oak-slats light(s), light level 12.' 'cherry-lattice goes on a ceiling or a wall, not on a floor.' \
-                      'Placed a ring of 8 spruce-slats-across lights around a 2x2 pillar, light level 12.'; do
+                      'Placed a ring of 8 spruce-slats-across lights around a 2x2 pillar, light level 12.' \
+                      'Placed 2 oak-coffer-white light(s), light level 14.' 'Placed 1 strip-white light(s), light level 15.' \
+                      '(white: pendant-white)' 'add -white, e.g. oak-slats-white'; do
             grep -qF "$want" lumina.log || { echo "::error::Lights: missing '$want'"; exit 1; }
           done
           grep -qE 'Test passed\. Count: 12$' lumina.log || { echo "::error::Lights: the 4 strips should have 12 parts"; exit 1; }
