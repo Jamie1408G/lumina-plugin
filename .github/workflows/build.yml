@@ -183,7 +183,9 @@ jobs:
                      "lumina light place table-lamp default 1 8 -57 14 up" "lumina light pillar pendant 15 10 -59 4" \
                      "lumina light list wood" "lumina light place oak-slats default 2 10 -57 14 down x" \
                      "lumina light place cherry-lattice 11 1 12 -57 14 up" "lumina light pillar spruce-slats-across default 10 -60 4" \
-                     "lumina light place oak-coffer-white default 2 12 -57 14 down x" "lumina light place strip-white 15 1 7 -57 14 down"; do
+                     "lumina light place oak-coffer-white default 2 12 -57 14 down x" "lumina light place strip-white 15 1 7 -57 14 down" \
+                     "fill 2 -57 20 6 -57 23 minecraft:stone" "lumina light place spruce-coffer default 3x2 2 -57 20 down x" \
+                     "execute if block 4 -58 21 minecraft:light"; do
             echo "$cmd" >&3
             sleep 1
           done
@@ -259,9 +261,11 @@ jobs:
                       'Placed 2 oak-slats light(s), light level 12.' 'cherry-lattice goes on a ceiling or a wall, not on a floor.' \
                       'Placed a ring of 8 spruce-slats-across lights around a 2x2 pillar, light level 12.' \
                       'Placed 2 oak-coffer-white light(s), light level 14.' 'Placed 1 strip-white light(s), light level 15.' \
-                      '(white: pendant-white)' 'add -white, e.g. oak-slats-white'; do
+                      '(white: pendant-white)' 'add -white, e.g. oak-slats-white' \
+                      'Placed 6 spruce-coffer light(s), light level 14.'; do
             grep -qF "$want" lumina.log || { echo "::error::Lights: missing '$want'"; exit 1; }
           done
+          grep -qE 'Test passed$' lumina.log || { echo "::error::Lights: the 3x2 area did not reach its last row"; exit 1; }
           grep -qE 'Test passed\. Count: 12$' lumina.log || { echo "::error::Lights: the 4 strips should have 12 parts"; exit 1; }
           grep -qE 'Test passed\. Count: 8$' lumina.log || { echo "::error::Lights: after removing the strips only the 8 napier parts should be left"; exit 1; }
           grep -q 'type: napier' plugins/Lumina/lights.yml && grep -q 'level: 12' plugins/Lumina/lights.yml || { echo "::error::Lights were not saved"; exit 1; }

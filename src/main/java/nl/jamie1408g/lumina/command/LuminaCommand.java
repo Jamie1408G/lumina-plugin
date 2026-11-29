@@ -1450,12 +1450,16 @@ public final class LuminaCommand implements TabExecutor {
                 }
                 int level = LightManager.DEFAULT_LEVEL;
                 int length = 1;
+                int width = 1;
                 try {
                     if (args.length > 3) {
                         level = lightLevel(args[3]);
                     }
                     if (args.length > 4) {
-                        length = Integer.parseInt(args[4]);
+                        // a row (6), or an area: 4x6 = rows of 4, 6 of them (to the right, or on walls upwards)
+                        String[] size = args[4].toLowerCase(Locale.ROOT).split("x", 2);
+                        length = Integer.parseInt(size[0]);
+                        width = size.length > 1 ? Integer.parseInt(size[1]) : 1;
                     }
                 } catch (NumberFormatException e) {
                     lightUsage(sender);
@@ -1468,8 +1472,8 @@ public final class LuminaCommand implements TabExecutor {
                         plugin.msg().send(sender, "lights.look-at");
                         return;
                     }
-                    LightManager.Result r = lights.place(args[2], level, length, hit.getHitBlock(), hit.getHitBlockFace(),
-                            LightManager.facing(player));
+                    LightManager.Result r = lights.place(args[2], level, length, width, hit.getHitBlock(), hit.getHitBlockFace(),
+                            LightManager.facing(player), false);
                     plugin.msg().send(sender, r.key(), r.args());
                     return;
                 }
@@ -1496,7 +1500,7 @@ public final class LuminaCommand implements TabExecutor {
                 if (world == null) {
                     return;
                 }
-                LightManager.Result r = lights.place(args[2], level, length, world.getBlockAt(x, y, z), face, along);
+                LightManager.Result r = lights.place(args[2], level, length, width, world.getBlockAt(x, y, z), face, along, false);
                 plugin.msg().send(sender, r.key(), r.args());
             }
             case "give", "item", "items" -> {

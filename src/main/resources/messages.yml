@@ -252,11 +252,12 @@ modelgate:
 
 # /lumina light: modern light fixtures (glowing models + real light blocks, no resource pack needed)
 lights:
-  usage: "Look at a ceiling, floor or wall and use &f/lumina light place <type> [level 0-15|default] [length]&7: a row of lights from the block you look at, the way you face (on walls: to the right). Backlit wood for ceilings and walls is in &f/lumina light list wood&7, decoration (lamps, lanterns, fairy and Christmas lights, neon) in &f/lumina light list deco&7. Around a pillar (1 to 4 blocks wide): look at its side at the right height and use &f/lumina light pillar [type] [level]&7. Also &f/lumina light remove [run]&7, &f/lumina light level <0-15> [run]&7 (the light you look at, or its whole row or ring) and &f/lumina light list"
+  usage: "Look at a ceiling, floor or wall and use &f/lumina light place <type> [level 0-15|default] [length]&7: a row of lights from the block you look at, the way you face (on walls: to the right). A whole area at once: &f[length]x[rows]&7, e.g. &f4x6&7 (the next rows go to the right; on walls upwards). Backlit wood for ceilings and walls is in &f/lumina light list wood&7, decoration (lamps, lanterns, fairy and Christmas lights, neon) in &f/lumina light list deco&7. Around a pillar (1 to 4 blocks wide): look at its side at the right height and use &f/lumina light pillar [type] [level]&7. Also &f/lumina light remove [run]&7, &f/lumina light level <0-15> [run]&7 (the light you look at, or its whole row or ring) and &f/lumina light list"
   usage-console: "From the console: &f/lumina light place <type> <level> <length> <x> <y> <z> <down|up|north|east|south|west> [x|z] [world]&7 (x y z: the block the light goes on; down = under it, on a ceiling) &f/lumina light pillar <type> <level> <x> <y> <z> [world]&7 (x y z: a block of the pillar) and &f/lumina light remove <x> <y> <z> [run]&7 (x y z: the light itself)"
   unknown: "&cThere's no light called &f{type}&c. See &f/lumina light list"
   look-at: "&cLook at a ceiling, floor or wall (up to 10 blocks away)."
-  bad-number: "&cThe light level is 0 to 15, and a row is 1 to {max} lights long."
+  bad-number: "&cThe light level is 0 to 15, and a row is 1 to {max} lights long (an area: up to {max} rows)."
+  too-big: "&cThat's {count} lights at once; the most is {max}. Do it in parts."
   no-mount: "&cThere's no solid block to put a light on at &f{x}, {y}, {z}&c."
   blocked: "&cSomething is in the way at &f{x}, {y}, {z}&c: &f{what}&c. Lights need an empty block in front of the ceiling or wall."
   placed: "&aPlaced {count} &f{type}&a light(s), light level {level}."

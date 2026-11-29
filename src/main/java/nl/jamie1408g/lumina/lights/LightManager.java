@@ -44,6 +44,8 @@ public final class LightManager {
     public static final String TAG = "lumina_light";
     public static final int MAX_RUN = 64;
     public static final int MAX_PILLAR = 4;
+    /** The most lights one /lumina light place can put up at once (an area of rows). */
+    public static final int MAX_AREA = 256;
     /** Pass as the level to use the type's own light level. */
     public static final int DEFAULT_LEVEL = -1;
     private static final BlockFace[] SIDES = {BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.WEST};
@@ -153,11 +155,21 @@ public final class LightManager {
      * {@code along} (north/east/south/west); on walls they run to the right as you look at the wall.
      */
     public Result place(String typeName, int level, int length, Block mount, BlockFace face, BlockFace along) {
-        return place(typeName, level, length, mount, face, along, false);
+        return place(typeName, level, length, 1, mount, face, along, false);
     }
 
     /** Like the other place, {@code item}: placed by a player from a light item. */
     public Result place(String typeName, int level, int length, Block mount, BlockFace face, BlockFace along, boolean item) {
+        return place(typeName, level, length, 1, mount, face, along, item);
+    }
+
+    /**
+     * An area: {@code width} rows of {@code length}, side by side. On ceilings and floors the next
+     * row is to the right of the way the rows run; on walls it is the one above. All of it is one
+     * run, so /lumina light remove run and level run take the whole area.
+     */
+    public Result place(String typeName, int level, int length, int width, Block mount, BlockFace face, BlockFace along,
+                        boolean item) {
         LightModel.Type type = LightModel.TYPES.get(typeName.toLowerCase(Locale.ROOT));
         if (type == null) {
             return new Result("lights.unknown", "type", typeName);
@@ -171,17 +183,21 @@ public final class LightManager {
         if (level == DEFAULT_LEVEL) {
             level = type.level();
         }
-        if (level < 0 || level > 15 || length < 1 || length > MAX_RUN) {
+        if (level < 0 || level > 15 || length < 1 || length > MAX_RUN || width < 1 || width > MAX_RUN) {
             return new Result("lights.bad-number", "max", MAX_RUN);
+        }
+        if (length * width > MAX_AREA) {
+            return new Result("lights.too-big", "count", length * width, "max", MAX_AREA);
         }
         boolean wall = face != BlockFace.UP && face != BlockFace.DOWN;
         BlockFace step = wall ? clockwise(face.getOppositeFace()) : along;
         boolean alongZ = !wall && (step == BlockFace.NORTH || step == BlockFace.SOUTH);
         LightModel.Face modelFace = LightModel.Face.valueOf(face.name());
 
+        BlockFace next = wall ? BlockFace.UP : clockwise(step);
         List<Block> spots = new ArrayList<>();
-        for (int i = 0; i < length; i++) {
-            Block back = mount.getRelative(step, i);
+        for (int i = 0; i < length * width; i++) {
+            Block back = mount.getRelative(next, i / length).getRelative(step, i % length);
             Block spot = back.getRelative(face);
             if (!back.getType().isSolid()) {
                 return new Result("lights.no-mount", "x", back.getX(), "y", back.getY(), "z", back.getZ());
@@ -198,7 +214,7 @@ public final class LightManager {
             spawn(type, level, spot, modelFace, alongZ, LightModel.Wrap.NONE, LightModel.Wrap.NONE, run, item);
         }
         save();
-        return new Result("lights.placed", "count", length, "type", type.name(), "level", level);
+        return new Result("lights.placed", "count", spots.size(), "type", type.name(), "level", level);
     }
 
     /**
