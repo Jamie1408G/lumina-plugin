@@ -65,6 +65,7 @@ permissions:
       lumina.admin.reload: true
       lumina.admin.network: true
       lumina.admin.signs: true
+      lumina.admin.lights: true
       lumina.admin.eco: true
       lumina.admin.card: true
       lumina.admin.jobs: true
@@ -85,6 +86,9 @@ permissions:
     default: op
   lumina.admin.signs:
     description: Place faregate and top-up signs
+    default: op
+  lumina.admin.lights:
+    description: Place modern light fixtures with real light (/lumina light)
     default: op
   lumina.admin.eco:
     description: Give, take and set LumiCoins

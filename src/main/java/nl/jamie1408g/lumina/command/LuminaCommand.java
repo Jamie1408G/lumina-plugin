@@ -17,6 +17,8 @@ import nl.jamie1408g.lumina.property.Property;
 import nl.jamie1408g.lumina.property.PropertyManager;
 import nl.jamie1408g.lumina.shop.ShopManager;
 import nl.jamie1408g.lumina.signage.SignageManager;
+import nl.jamie1408g.lumina.lights.LightManager;
+import nl.jamie1408g.lumina.lights.LightModel;
 import nl.jamie1408g.lumina.update.Updater;
 import nl.jamie1408g.lumina.storage.PlayerData;
 import nl.jamie1408g.lumina.util.Money;
@@ -142,6 +144,7 @@ public final class LuminaCommand implements TabExecutor {
             case "entrance", "entrances" -> door(sender, args, true);
             case "gate", "gates" -> gate(sender, args);
             case "sign", "signs", "signage" -> sign(sender, args);
+            case "light", "lights" -> light(sender, args);
             case "lag", "tps", "lagfinder" -> lag(sender, args);
             case "where" -> {
                 if (!(sender instanceof Player player)) {
@@ -1392,6 +1395,155 @@ public final class LuminaCommand implements TabExecutor {
         }
     }
 
+    /** /lumina light place <type> [level] [length] | remove [run] | level <0-15> [run] | list: modern lights with real light. */
+    private void light(CommandSender sender, String[] args) {
+        if (!check(sender, "lumina.admin.lights")) {
+            return;
+        }
+        LightManager lights = plugin.lights();
+        String action = args.length < 2 ? "list" : args[1].toLowerCase(Locale.ROOT);
+        switch (action) {
+            case "list", "types" -> {
+                plugin.msg().line(sender, "lights.list-header", "count", LightModel.TYPES.size(), "placed", lights.lights().size());
+                for (LightModel.Type t : LightModel.TYPES.values()) {
+                    plugin.msg().line(sender, "lights.list-entry", "type", t.name(), "title", t.title());
+                }
+            }
+            case "place" -> {
+                if (args.length < 3) {
+                    lightUsage(sender);
+                    return;
+                }
+                int level = 15;
+                int length = 1;
+                try {
+                    if (args.length > 3) {
+                        level = Integer.parseInt(args[3]);
+                    }
+                    if (args.length > 4) {
+                        length = Integer.parseInt(args[4]);
+                    }
+                } catch (NumberFormatException e) {
+                    lightUsage(sender);
+                    return;
+                }
+                if (sender instanceof Player player && args.length <= 5) {
+                    RayTraceResult hit = player.rayTraceBlocks(10);
+                    if (hit == null || hit.getHitBlock() == null || hit.getHitBlockFace() == null
+                            || !LightManager.isLightFace(hit.getHitBlockFace())) {
+                        plugin.msg().send(sender, "lights.look-at");
+                        return;
+                    }
+                    LightManager.Result r = lights.place(args[2], level, length, hit.getHitBlock(), hit.getHitBlockFace(),
+                            LightManager.facing(player));
+                    plugin.msg().send(sender, r.key(), r.args());
+                    return;
+                }
+                // /lumina light place <type> <level> <length> <x> <y> <z> <face> [x|z] [world]
+                if (args.length < 9) {
+                    lightUsage(sender);
+                    return;
+                }
+                int x;
+                int y;
+                int z;
+                BlockFace face;
+                try {
+                    x = Integer.parseInt(args[5]);
+                    y = Integer.parseInt(args[6]);
+                    z = Integer.parseInt(args[7]);
+                    face = BlockFace.valueOf(args[8].toUpperCase(Locale.ROOT));
+                } catch (IllegalArgumentException e) {
+                    lightUsage(sender);
+                    return;
+                }
+                BlockFace along = args.length > 9 && args[9].equalsIgnoreCase("z") ? BlockFace.SOUTH : BlockFace.EAST;
+                World world = signWorld(sender, args, 10);
+                if (world == null) {
+                    return;
+                }
+                LightManager.Result r = lights.place(args[2], level, length, world.getBlockAt(x, y, z), face, along);
+                plugin.msg().send(sender, r.key(), r.args());
+            }
+            case "remove", "delete" -> {
+                LightManager.Light target;
+                boolean wholeRun;
+                if (args.length >= 5 && isNumber(args[2])) {
+                    int x;
+                    int y;
+                    int z;
+                    try {
+                        x = Integer.parseInt(args[2]);
+                        y = Integer.parseInt(args[3]);
+                        z = Integer.parseInt(args[4]);
+                    } catch (NumberFormatException e) {
+                        lightUsage(sender);
+                        return;
+                    }
+                    World world = sender instanceof Player player ? player.getWorld() : Bukkit.getWorlds().get(0);
+                    target = lights.at(world.getBlockAt(x, y, z), null);
+                    wholeRun = args.length > 5 && args[5].equalsIgnoreCase("run");
+                    if (target == null) {
+                        plugin.msg().send(sender, "lights.none-at", "x", x, "y", y, "z", z);
+                        return;
+                    }
+                } else if (sender instanceof Player player) {
+                    target = lights.lookedAt(player);
+                    wholeRun = args.length > 2 && args[2].equalsIgnoreCase("run");
+                    if (target == null) {
+                        plugin.msg().send(sender, "lights.none");
+                        return;
+                    }
+                } else {
+                    lightUsage(sender);
+                    return;
+                }
+                int removed = lights.remove(wholeRun ? lights.run(target) : List.of(target));
+                plugin.msg().send(sender, "lights.removed", "count", removed);
+            }
+            case "level" -> {
+                if (!(sender instanceof Player player)) {
+                    playersOnly(sender);
+                    return;
+                }
+                int level;
+                try {
+                    level = Integer.parseInt(args.length > 2 ? args[2] : "x");
+                } catch (NumberFormatException e) {
+                    lightUsage(sender);
+                    return;
+                }
+                if (level < 0 || level > 15) {
+                    plugin.msg().send(sender, "lights.bad-number", "max", LightManager.MAX_RUN);
+                    return;
+                }
+                LightManager.Light target = lights.lookedAt(player);
+                if (target == null) {
+                    plugin.msg().send(sender, "lights.none");
+                    return;
+                }
+                List<LightManager.Light> change = args.length > 3 && args[3].equalsIgnoreCase("run")
+                        ? lights.run(target) : List.of(target);
+                lights.setLevel(change, level);
+                plugin.msg().send(sender, "lights.level-set", "level", level, "count", change.size());
+            }
+            default -> lightUsage(sender);
+        }
+    }
+
+    private void lightUsage(CommandSender sender) {
+        plugin.msg().send(sender, sender instanceof Player ? "lights.usage" : "lights.usage-console");
+    }
+
+    private static boolean isNumber(String s) {
+        try {
+            Integer.parseInt(s);
+            return true;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
     private void signUsage(CommandSender sender) {
         plugin.msg().send(sender, sender instanceof Player ? "signage.usage" : "signage.usage-console");
     }
@@ -1427,7 +1579,7 @@ public final class LuminaCommand implements TabExecutor {
         if (args.length == 1) {
             List<String> subs = new ArrayList<>(List.of("help", "where", "shop", "walkthrough", "planner"));
             if (sender.hasPermission("lumina.admin")) {
-                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "update", "version", "job", "questreset", "exit", "entrance", "sign"));
+                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "update", "version", "job", "questreset", "exit", "entrance", "sign", "light"));
             }
             return Cmd.filter(subs, args[0]);
         }
@@ -1441,6 +1593,7 @@ public final class LuminaCommand implements TabExecutor {
                 case "property" -> Cmd.filter(args[1], "create", "delete", "price", "evict");
                 case "gate", "gates" -> Cmd.filter(args[1], "place", "set", "remove", "rebuild", "list");
                 case "sign", "signs", "signage" -> Cmd.filter(args[1], "place", "remove", "list");
+                case "light", "lights" -> Cmd.filter(args[1], "place", "remove", "level", "list");
                 case "lag", "tps", "lagfinder" -> Cmd.filter(args[1], "scan", "history", "tp", "guard", "datapacks");
                 case "city" -> Cmd.filter(args[1], "set", "show", "info");
                 case "pos", "positions" -> Cmd.filter(args[1], "done", "clear");
@@ -1542,6 +1695,25 @@ public final class LuminaCommand implements TabExecutor {
                 options.addAll(Cmd.filter(args[args.length - 1], "in", "out"));
             }
             return options;
+        }
+        if (args.length == 3 && (sub.equals("light") || sub.equals("lights"))) {
+            if (args[1].equalsIgnoreCase("place")) {
+                return Cmd.filter(new ArrayList<>(LightModel.TYPES.keySet()), args[2]);
+            }
+            if (args[1].equalsIgnoreCase("remove")) {
+                return Cmd.filter(args[2], "run");
+            }
+            if (args[1].equalsIgnoreCase("level")) {
+                return Cmd.filter(args[2], "15", "12", "10", "8", "0");
+            }
+        }
+        if (args.length == 4 && (sub.equals("light") || sub.equals("lights"))) {
+            if (args[1].equalsIgnoreCase("place")) {
+                return Cmd.filter(args[3], "15", "12", "10", "8");
+            }
+            if (args[1].equalsIgnoreCase("level")) {
+                return Cmd.filter(args[3], "run");
+            }
         }
         if (args.length == 3 && (sub.equals("sign") || sub.equals("signs") || sub.equals("signage")) && args[1].equalsIgnoreCase("place")) {
             return Cmd.filter(new ArrayList<>(plugin.signs().designs().keySet()), args[2]);

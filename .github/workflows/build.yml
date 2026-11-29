@@ -171,7 +171,11 @@ jobs:
                      "execute if entity @e[tag=lumina_sign]" "lumina sign place exit-lm1-a 2 -59 20 south" \
                      "lumina sign place nothing 2 -59 10 south" "lumina sign place map-lml 2 -59 10 south" \
                      "lumina sign remove 5 -60 11" "lumina sign place psd-towards-lm1 2 -59 10 south" \
-                     "execute if entity @e[tag=lumina_sign]" "lumina sign list"; do
+                     "execute if entity @e[tag=lumina_sign]" "lumina sign list" \
+                     "fill 2 -57 14 13 -57 14 minecraft:stone" "lumina light list" "lumina light place strip 15 4 2 -57 14 down x" \
+                     "execute if entity @e[tag=lumina_light]" "lumina light place nope 15 1 2 -57 14 down" \
+                     "lumina light place strip 15 1 2 -57 14 down" "lumina light remove 3 -58 14 run" \
+                     "lumina light place napier 12 2 2 -57 14 down x" "execute if entity @e[tag=lumina_light]"; do
             echo "$cmd" >&3
             sleep 1
           done
@@ -235,6 +239,15 @@ jobs:
             grep -qF "$want" lumina.log || { echo "::error::Signs: missing '$want'"; exit 1; }
           done
           grep -qE 'Test passed\. Count: 3$' lumina.log || { echo "::error::Signs: after removing map-lml only the 3 frames of psd-towards-lm1 should be left"; exit 1; }
+          # Lights: listed, a row of 4 strips under a ceiling (3 parts each), unknown type and taken spot refused,
+          # the whole row removed, then 2 napier lights at level 12 (4 parts each) and saved.
+          for want in 'Lights: 7 types, 0 placed' 'Placed 4 strip light(s), light level 15.' "There's no light called nope" \
+                      'Something is in the way at 2, -58, 14' 'Removed 4 light(s).' 'Placed 2 napier light(s), light level 12.'; do
+            grep -qF "$want" lumina.log || { echo "::error::Lights: missing '$want'"; exit 1; }
+          done
+          grep -qE 'Test passed\. Count: 12$' lumina.log || { echo "::error::Lights: the 4 strips should have 12 parts"; exit 1; }
+          grep -qE 'Test passed\. Count: 8$' lumina.log || { echo "::error::Lights: after removing the strips only the 8 napier parts should be left"; exit 1; }
+          grep -q 'type: napier' plugins/Lumina/lights.yml && grep -q 'level: 12' plugins/Lumina/lights.yml || { echo "::error::Lights were not saved"; exit 1; }
           grep -q 'sign: psd-towards-lm1' plugins/Lumina/signs.yml || { echo "::error::The placed sign was not saved to signs.yml"; exit 1; }
           # Lumina no longer touches TrainCarts' realtime physics.
           grep -qiE '\[Lumina\].*realtime' lumina.log && { echo "::error::Lumina still mentions realtime trains"; exit 1; }
