@@ -302,7 +302,11 @@ public final class LightItems implements Listener {
                 ItemStack held = event.getItem();
                 held.setAmount(held.getAmount() - 1);
             }
-            player.swingHand(event.getHand());
+            if (event.getHand() == EquipmentSlot.OFF_HAND) {
+                player.swingOffHand();
+            } else {
+                player.swingMainHand();
+            }
             spot.getWorld().playSound(spot.getLocation().add(0.5, 0.5, 0.5), Sound.BLOCK_LANTERN_PLACE, 1f, 1.2f);
         } else if (event.getAction() == Action.LEFT_CLICK_BLOCK && player.isSneaking()
                 && event.getHand() == EquipmentSlot.HAND) {
