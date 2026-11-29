@@ -228,7 +228,7 @@ jobs:
           grep -q 'CTL' plugins/Lumina/network.yml || { echo "::error::Exit line link was not saved"; exit 1; }
           # Signs on maps: listed, placed on a wall (24 frames), refused without a wall / unknown / in the way,
           # removed by coordinates, placed again (3 frames, so the removed ones are gone) and saved.
-          for want in 'Signs: 30 designs, 0 placed.' 'Sign map-lml placed (12 by 2 blocks)' 'Test passed. Count: 24' \
+          for want in 'Signs: 48 designs, 0 placed.' 'Sign map-lml placed (12 by 2 blocks)' 'Test passed. Count: 24' \
                       'needs a solid wall behind every block' "There's no sign called nothing" \
                       'Something is in the way at 2, -59, 11' 'Sign map-lml removed.' \
                       'Sign psd-towards-lm1 placed (3 by 1 blocks)' 'Placed: 1 signs'; do
