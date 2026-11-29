@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The geometry of Lumina Build: which blocks a shape covers, how the next point of a shape follows
+ * The geometry of Advanced Building: which blocks a shape covers, how the next point of a shape follows
  * where the player looks, and the array / mirror / radial transformers. Plain Java (no Bukkit), so
  * it can be tested on its own.
  */

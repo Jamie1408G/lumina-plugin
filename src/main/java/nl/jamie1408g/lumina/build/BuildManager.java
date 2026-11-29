@@ -72,7 +72,7 @@ import java.util.UUID;
 import java.util.function.Function;
 
 /**
- * Lumina Build: the building modes of the Effortless Structure mod, done on the server, so nobody
+ * Advanced Building: the building modes of the Effortless Structure mod, done on the server, so nobody
  * needs a mod. Pick a mode in the build menu (sneak + F, or /build), then right-click to place a
  * shape point by point, with a preview only you can see. Undo, redo, copy and paste, replace
  * modes, a randomizer, and array / mirror / radial copies, like the mod.
@@ -159,7 +159,7 @@ public final class BuildManager implements Listener {
         });
     }
 
-    /** The player's session if they ever used Lumina Build (settings are kept on the player), else null. */
+    /** The player's session if they ever used Advanced Building (settings are kept on the player), else null. */
     private BuildSession existing(Player p) {
         BuildSession s = sessions.get(p.getUniqueId());
         if (s == null && p.getPersistentDataContainer().has(settingsKey, PersistentDataType.STRING)) {
@@ -186,7 +186,7 @@ public final class BuildManager implements Listener {
         return p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SURVIVAL;
     }
 
-    /** True when a click of this player is a Lumina Build click (other Lumina features leave it alone). */
+    /** True when a click of this player is a Advanced Building click (other Lumina features leave it alone). */
     public boolean handles(Player p, ItemStack item) {
         BuildSession s = existing(p);
         if (s == null || !p.hasPermission(PERMISSION) || !canBuild(p)) {

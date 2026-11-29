@@ -23,7 +23,7 @@ jobs:
       - name: Show compile errors as annotations
         run: echo "::add-matcher::.github/maven-problem-matcher.json"
 
-      # The shapes of Lumina Build and the light fixtures are plain Java: test them before building.
+      # The shapes of Advanced Building and the light fixtures are plain Java: test them before building.
       - name: Geometry tests (build shapes, lights)
         run: |
           mkdir -p /tmp/geo
@@ -291,9 +291,9 @@ jobs:
           grep -q 'always on after a restart now' lumina.log || { echo "::error::The old guard: false line was not dropped"; exit 1; }
           # Every light can be made in a stonecutter.
           grep -q 'Lights: 209 stonecutter recipes' lumina.log || { echo "::error::Not every light has a stonecutter recipe"; exit 1; }
-          # Lumina Build: /build is there (players only), and nothing went wrong starting it.
+          # Advanced Building: /build is there (players only), and nothing went wrong starting it.
           grep -q 'Only players can use this' lumina.log || { echo "::error::/build did not answer"; exit 1; }
-          grep -qiE 'build preview|BuildManager' lumina.log && { echo "::error::Lumina Build had an error"; exit 1; }
+          grep -qiE 'build preview|BuildManager' lumina.log && { echo "::error::Advanced Building had an error"; exit 1; }
           # The guard never posts by itself any more (only /lumina lag guard shows what it did).
           grep -qE 'now runs every [0-9]+ ticks|\[Lag\] ' lumina.log && { echo "::error::The guard still posts messages by itself"; exit 1; }
           grep -qE 'luminatest [0-9.]+ ms per tick \(runs every [2-5] ticks\)' lumina.log || { echo "::error::/lumina lag datapacks did not show the slowed-down datapack"; exit 1; }

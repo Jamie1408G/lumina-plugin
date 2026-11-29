@@ -16,7 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
-/** One player's Lumina Build settings and what they are in the middle of. */
+/** One player's Advanced Building settings and what they are in the middle of. */
 public final class BuildSession {
 
     /** What replacing does: only empty space, also blocks, only blocks, or only the block in the off hand. */

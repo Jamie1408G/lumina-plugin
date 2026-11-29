@@ -1,7 +1,7 @@
 package nl.jamie1408g.lumina.build;
 
 /**
- * The build modes of Lumina Build (the same set as the Effortless Structure mod). {@code clicks}:
+ * The build modes of Advanced Building (the same set as the Effortless Structure mod). {@code clicks}:
  * how many points a shape needs (each a right-click). Plain Java, so the shapes can be tested.
  */
 public enum BuildMode {

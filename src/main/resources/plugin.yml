@@ -48,9 +48,9 @@ commands:
     aliases: [luminalaws, laws]
     permission: lumina.use
   build:
-    description: Lumina Build (lines, walls, floors, cubes, circles, spheres... with preview, undo and copy/paste)
+    description: Advanced Building (lines, walls, floors, cubes, circles, spheres... with preview, undo and copy/paste)
     usage: /build [menu|mode|undo|redo|copy|paste|help]
-    aliases: [lbuild, effortless]
+    aliases: [advancedbuilding, abuild, lbuild]
     permission: lumina.build
   property:
     description: Apartments and property in Lumina
@@ -100,7 +100,7 @@ permissions:
     description: Put up and take down light items made in a stonecutter
     default: true
   lumina.build:
-    description: Use Lumina Build (/build, sneak + F) - like the Effortless Structure mod
+    description: Use Advanced Building (/build, sneak + F) - like the Effortless Structure mod
     default: op
   lumina.admin.eco:
     description: Give, take and set LumiCoins

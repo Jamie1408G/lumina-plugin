@@ -312,7 +312,7 @@ property:
 # Autosave interval for player data, in minutes.
 autosave-minutes: 5
 
-# Lumina Build (/build, sneak + F): building modes like the Effortless Structure mod, no mod needed.
+# Advanced Building (/build, sneak + F): building modes like the Effortless Structure mod, no mod needed.
 # Who may use it: permission lumina.build (staff by default). Every block is checked like normal
 # placing and breaking, so protection decides where. In survival the blocks come from the inventory.
 build:

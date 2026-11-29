@@ -267,7 +267,7 @@ public final class LightItems implements Listener {
         }
         if (plugin.build() != null && plugin.build().handles(player, player.getInventory().getItemInMainHand())
                 && (event.getAction() == Action.RIGHT_CLICK_BLOCK || player.getGameMode() == GameMode.CREATIVE)) {
-            return; // Lumina Build places it (as a shape)
+            return; // Advanced Building places it (as a shape)
         }
         if (event.getAction() == Action.RIGHT_CLICK_BLOCK) {
             LightModel.Type type = typeOf(event.getItem());

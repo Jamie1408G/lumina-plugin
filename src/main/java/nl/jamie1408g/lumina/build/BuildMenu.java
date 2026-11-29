@@ -40,7 +40,7 @@ public final class BuildMenu implements InventoryHolder {
 
     public static void open(LuminaPlugin plugin, Player p, BuildSession s) {
         BuildMenu holder = new BuildMenu();
-        holder.inventory = Bukkit.createInventory(holder, 54, ChatColor.DARK_AQUA + "Lumina Build");
+        holder.inventory = Bukkit.createInventory(holder, 54, ChatColor.DARK_AQUA + "Advanced Building");
         fill(plugin, p, s, holder.inventory);
         p.openInventory(holder.inventory);
     }
