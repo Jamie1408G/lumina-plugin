@@ -1412,19 +1412,28 @@ public final class LuminaCommand implements TabExecutor {
         String action = args.length < 2 ? "list" : args[1].toLowerCase(Locale.ROOT);
         switch (action) {
             case "list", "types" -> {
-                // /lumina light list [stations|deco]
+                // /lumina light list [stations|wood|deco]
                 String only = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "";
-                boolean stations = !only.startsWith("deco");
-                boolean deco = !only.startsWith("station");
                 plugin.msg().line(sender, "lights.list-header", "count", LightModel.TYPES.size(), "placed", lights.lights().size());
-                for (boolean group : new boolean[]{false, true}) {
-                    if (group ? !deco : !stations) {
+                for (LightModel.Group group : LightModel.Group.values()) {
+                    String key = group.name().toLowerCase(Locale.ROOT);
+                    if (!only.isEmpty() && !key.startsWith(only) && !only.startsWith(key.substring(0, 4))) {
                         continue;
                     }
-                    plugin.msg().line(sender, group ? "lights.list-deco" : "lights.list-stations");
+                    plugin.msg().line(sender, "lights.list-" + key);
+                    if (group == LightModel.Group.WOOD) {
+                        // 12 woods times 6 styles: list the styles once, then the woods.
+                        for (Map.Entry<String, String> style : LightModel.WOOD_STYLES.entrySet()) {
+                            plugin.msg().line(sender, "lights.list-entry-wood", "style", style.getKey(), "title", style.getValue(),
+                                    "level", LightModel.TYPES.get("oak-" + style.getKey()).level());
+                        }
+                        plugin.msg().line(sender, "lights.list-woods", "woods", String.join(", ", LightModel.WOODS.keySet()));
+                        continue;
+                    }
                     for (LightModel.Type t : LightModel.TYPES.values()) {
-                        if (t.deco() == group) {
-                            plugin.msg().line(sender, group ? "lights.list-entry-deco" : "lights.list-entry", "type", t.name(), "title", t.title(),
+                        if (t.group() == group) {
+                            plugin.msg().line(sender, group == LightModel.Group.DECO ? "lights.list-entry-deco" : "lights.list-entry",
+                                    "type", t.name(), "title", t.title(),
                                     "where", plugin.msg().get("lights.where-" + t.where().name().toLowerCase(Locale.ROOT)),
                                     "level", t.level());
                         }
@@ -1767,7 +1776,7 @@ public final class LuminaCommand implements TabExecutor {
                 return Cmd.filter(new ArrayList<>(LightModel.TYPES.keySet()), args[2]);
             }
             if (args[1].equalsIgnoreCase("list")) {
-                return Cmd.filter(args[2], "stations", "deco");
+                return Cmd.filter(args[2], "stations", "wood", "deco");
             }
             if (args[1].equalsIgnoreCase("remove")) {
                 return Cmd.filter(args[2], "run");

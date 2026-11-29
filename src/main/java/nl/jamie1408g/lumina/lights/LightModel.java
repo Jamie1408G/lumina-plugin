@@ -23,20 +23,24 @@ public final class LightModel {
     }
 
     /**
-     * A fixture. {@code deco}: home and outdoor decoration rather than station or building lighting.
-     * {@code where}: the surface it is made for. {@code level}: its light level when none is given.
+     * A fixture. {@code group}: how /lumina light list sorts it. {@code where}: the surface it is
+     * made for. {@code level}: its light level when none is given.
      */
-    public record Type(String name, String title, List<Part> parts, boolean deco, Where where, int level) {
+    public record Type(String name, String title, List<Part> parts, Group group, Where where, int level) {
     }
+
+    /** Station and building lighting, backlit wood accents, or decoration. */
+    public enum Group { STATIONS, WOOD, DECO }
 
     /** The surface a fixture is made for. Station lights go anywhere; most decoration has one right way up. */
     public enum Where {
-        ANY, CEILING, WALL, FLOOR;
+        ANY, CEILING, WALL, FLOOR, CEILING_WALL;
 
         public boolean fits(Face face) {
             return switch (this) {
                 case ANY -> true;
                 case CEILING -> face == Face.DOWN;
+                case CEILING_WALL -> face != Face.UP;
                 case FLOOR -> face == Face.UP;
                 case WALL -> face != Face.DOWN && face != Face.UP;
             };
@@ -386,11 +390,85 @@ public final class LightModel {
     }
 
     private static void add(String name, String title, List<Part> parts) {
-        TYPES.put(name, new Type(name, title, parts, false, Where.ANY, 15));
+        TYPES.put(name, new Type(name, title, parts, Group.STATIONS, Where.ANY, 15));
     }
 
     private static void deco(String name, String title, Where where, int level, List<Part> parts) {
-        TYPES.put(name, new Type(name, title, parts, true, where, level));
+        TYPES.put(name, new Type(name, title, parts, Group.DECO, where, level));
+    }
+
+    // ---- Wood accents: every kind of planks, with light glowing behind or between the wood ----
+    // Each covers the whole face of its block, so a row or a grid makes one surface. Named
+    // <wood>-<style>, e.g. oak-slats or dark-oak-coffer.
+
+    /** The woods: name in the type, planks block. */
+    public static final Map<String, String> WOODS = new LinkedHashMap<>();
+    /** The styles: name in the type, what it looks like. */
+    public static final Map<String, String> WOOD_STYLES = new LinkedHashMap<>();
+
+    static {
+        for (String wood : List.of("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry",
+                "pale_oak", "bamboo", "crimson", "warped")) {
+            WOODS.put(wood.replace('_', '-'), wood + "_planks");
+        }
+        WOOD_STYLES.put("slats", "thin slats along the row with warm light between them (on walls: lying down)");
+        WOOD_STYLES.put("slats-across", "thin slats across the row with warm light between them (on walls: standing up, like timber cladding)");
+        WOOD_STYLES.put("baffles", "two deep fins with warm light behind them (Napier and Lentor style ceilings)");
+        WOOD_STYLES.put("coffer", "wooden frame round a glowing panel (a grid makes a coffered ceiling)");
+        WOOD_STYLES.put("line", "wood panel with a warm light line through the middle (a row makes one long line)");
+        WOOD_STYLES.put("lattice", "Japanese style lattice with soft white light behind it, like a shoji screen");
+        for (Map.Entry<String, String> wood : WOODS.entrySet()) {
+            String w = wood.getValue();
+            String name = wood.getKey();
+            String title = Character.toUpperCase(name.charAt(0)) + name.substring(1).replace('-', ' ') + ": ";
+            wood(name + "-slats", title + WOOD_STYLES.get("slats"), 12, slats(w, false));
+            wood(name + "-slats-across", title + WOOD_STYLES.get("slats-across"), 12, slats(w, true));
+            wood(name + "-baffles", title + WOOD_STYLES.get("baffles"), 12, List.of(
+                    p("smooth_sandstone", true, 0, 1, 0.985, 1, 0, 1),
+                    p(w, false, 0, 1, 0.70, 0.985, 0.17, 0.33),
+                    p(w, false, 0, 1, 0.70, 0.985, 0.67, 0.83)));
+            wood(name + "-coffer", title + WOOD_STYLES.get("coffer"), 14, List.of(
+                    p(w, false, 0, 1, 0.88, 1, 0, 0.08),
+                    p(w, false, 0, 1, 0.88, 1, 0.92, 1),
+                    p(w, false, 0, 0.08, 0.88, 1, 0.08, 0.92),
+                    p(w, false, 0.92, 1, 0.88, 1, 0.08, 0.92),
+                    p("smooth_sandstone", true, 0.08, 0.92, 0.985, 1, 0.08, 0.92)));
+            wood(name + "-line", title + WOOD_STYLES.get("line"), 13, List.of(
+                    p(w, false, 0, 1, 0.95, 1, 0, 0.44),
+                    p(w, false, 0, 1, 0.95, 1, 0.56, 1),
+                    p("smooth_sandstone", true, 0, 1, 0.975, 1, 0.44, 0.56)));
+            wood(name + "-lattice", title + WOOD_STYLES.get("lattice"), 11, lattice(w));
+        }
+    }
+
+    /** Four slats in front of a glowing back, along the row or across it. */
+    private static List<Part> slats(String wood, boolean across) {
+        List<Part> parts = new java.util.ArrayList<>();
+        parts.add(p("smooth_sandstone", true, 0, 1, 0.985, 1, 0, 1));
+        for (double c : new double[]{0.125, 0.375, 0.625, 0.875}) {
+            parts.add(across ? p(wood, false, c - 0.08, c + 0.08, 0.93, 0.985, 0, 1)
+                    : p(wood, false, 0, 1, 0.93, 0.985, c - 0.08, c + 0.08));
+        }
+        return List.copyOf(parts);
+    }
+
+    /** A 2 by 2 lattice in front of a white glowing back. Bars don't overlap, so nothing flickers where they cross. */
+    private static List<Part> lattice(String wood) {
+        List<Part> parts = new java.util.ArrayList<>();
+        parts.add(p("white_concrete", true, 0, 1, 0.985, 1, 0, 1));
+        double[][] bars = {{0, 0.025}, {0.475, 0.525}, {0.975, 1}};
+        for (double[] b : bars) {
+            parts.add(p(wood, false, 0, 1, 0.94, 0.985, b[0], b[1]));
+        }
+        for (double[] b : bars) {
+            parts.add(p(wood, false, b[0], b[1], 0.94, 0.985, 0.025, 0.475));
+            parts.add(p(wood, false, b[0], b[1], 0.94, 0.985, 0.525, 0.975));
+        }
+        return List.copyOf(parts);
+    }
+
+    private static void wood(String name, String title, int level, List<Part> parts) {
+        TYPES.put(name, new Type(name, title, parts, Group.WOOD, Where.CEILING_WALL, level));
     }
 
     /**
