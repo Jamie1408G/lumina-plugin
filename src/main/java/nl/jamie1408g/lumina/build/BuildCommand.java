@@ -51,10 +51,6 @@ public final class BuildCommand implements TabExecutor {
                 plugin.msg().line(p, "build.help");
                 return true;
             }
-            case "schematic", "schem", "litematic", "s" -> {
-                schematic(p, build, args);
-                return true;
-            }
             case "undo", "u" -> {
                 build.undo(p);
                 return true;
@@ -201,65 +197,6 @@ public final class BuildCommand implements TabExecutor {
         return true;
     }
 
-    /**
-     * /build schematic [list | load <name> | place <x> <y> <z> [rotation] [mirror] | here | rotate |
-     * mirror [none|left_right|front_back] | build | materials [page] | info | download <link> [name] |
-     * key on|off | off]
-     */
-    private void schematic(Player p, BuildManager build, String[] args) {
-        String sub = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "info";
-        switch (sub) {
-            case "list" -> build.schematicList(p);
-            case "load", "select", "use" -> {
-                if (args.length < 3) {
-                    build.schematicList(p);
-                } else {
-                    build.schematicLoad(p, String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length)));
-                }
-            }
-            case "place", "origin", "at" -> {
-                try {
-                    build.schematicPlace(p, coord(args[2], p.getLocation().getBlockX()), coord(args[3], p.getLocation().getBlockY()),
-                            coord(args[4], p.getLocation().getBlockZ()), args.length > 5 ? args[5] : null, args.length > 6 ? args[6] : null);
-                } catch (RuntimeException e) {
-                    plugin.msg().send(p, "build.schem-usage");
-                }
-            }
-            case "here" -> build.schematicHere(p);
-            case "rotate", "turn" -> build.schematicRotate(p);
-            case "mirror" -> build.schematicMirror(p, args.length > 2 ? args[2] : null);
-            case "build", "step", "next" -> build.schematicStep(p);
-            case "materials", "mats", "needed", "need" -> {
-                int page = 1;
-                try {
-                    page = args.length > 2 ? Integer.parseInt(args[2]) : 1;
-                } catch (NumberFormatException ignored) {
-                    // page 1
-                }
-                build.schematicMaterials(p, page);
-            }
-            case "info", "status" -> build.schematicInfo(p);
-            case "download", "get", "upload" -> {
-                if (args.length < 3) {
-                    plugin.msg().send(p, "build.schem-usage");
-                } else {
-                    build.schematicDownload(p, args[2], args.length > 3 ? args[3] : null);
-                }
-            }
-            case "key" -> build.schematicKey(p, args.length < 3 || !args[2].equalsIgnoreCase("off"));
-            case "off", "stop", "clear" -> build.schematicOff(p);
-            default -> plugin.msg().send(p, "build.schem-usage");
-        }
-    }
-
-    /** A coordinate, or ~ / ~5 relative to where you stand. */
-    private static int coord(String s, int here) {
-        if (s.startsWith("~")) {
-            return here + (s.length() == 1 ? 0 : Integer.parseInt(s.substring(1)));
-        }
-        return Integer.parseInt(s);
-    }
-
     private static int clamp(int v, int min, int max) {
         return Math.max(min, Math.min(max, v));
     }
@@ -304,7 +241,7 @@ public final class BuildCommand implements TabExecutor {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
             out.addAll(List.of("menu", "mode", "fill", "center", "corner", "replace", "random", "mirror", "radial", "array",
-                    "reach", "undo", "redo", "copy", "paste", "rotate", "cancel", "preview", "key", "dots", "off", "help", "schematic"));
+                    "reach", "undo", "redo", "copy", "paste", "rotate", "cancel", "preview", "key", "dots", "off", "help"));
         } else if (args.length == 2) {
             switch (args[0].toLowerCase(Locale.ROOT)) {
                 case "mode" -> {
@@ -319,28 +256,11 @@ public final class BuildCommand implements TabExecutor {
                 case "array" -> out.addAll(List.of("1", "0", "on", "off"));
                 case "reach" -> out.addAll(List.of("8", "16", "32", "64"));
                 case "random", "randomizer", "preview", "key", "dots" -> out.addAll(List.of("on", "off"));
-                case "schematic", "schem", "litematic", "s" -> out.addAll(List.of("list", "load", "place", "here", "rotate",
-                        "mirror", "build", "materials", "info", "download", "key", "off"));
                 default -> {
                 }
             }
         } else if (args.length <= 5 && args[0].equalsIgnoreCase("array")) {
             out.addAll(List.of("0", "1", "2", "3"));
-        } else if (args.length == 3 && List.of("schematic", "schem", "litematic", "s").contains(args[0].toLowerCase(Locale.ROOT))) {
-            switch (args[1].toLowerCase(Locale.ROOT)) {
-                case "load", "select", "use" -> out.addAll(plugin.build().schematicNames());
-                case "place", "origin", "at" -> out.add("~");
-                case "mirror" -> out.addAll(List.of("none", "left_right", "front_back"));
-                case "key" -> out.addAll(List.of("on", "off"));
-                default -> {
-                }
-            }
-        } else if (args.length >= 4 && args.length <= 5 && args[1].equalsIgnoreCase("place")) {
-            out.add("~");
-        } else if (args.length == 6 && args[1].equalsIgnoreCase("place")) {
-            out.addAll(List.of("none", "clockwise_90", "clockwise_180", "counterclockwise_90"));
-        } else if (args.length == 7 && args[1].equalsIgnoreCase("place")) {
-            out.addAll(List.of("none", "left_right", "front_back"));
         }
         String last = args[args.length - 1].toLowerCase(Locale.ROOT);
         out.removeIf(o -> !o.startsWith(last));

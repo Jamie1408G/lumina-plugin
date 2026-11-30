@@ -28,12 +28,10 @@ jobs:
         run: |
           mkdir -p /tmp/geo
           javac -d /tmp/geo src/main/java/nl/jamie1408g/lumina/build/BuildMode.java src/main/java/nl/jamie1408g/lumina/build/Shapes.java \
-            src/main/java/nl/jamie1408g/lumina/lights/LightModel.java src/main/java/nl/jamie1408g/lumina/build/Litematic.java \
-            .github/tests/nl/jamie1408g/lumina/build/ShapeTest.java .github/tests/nl/jamie1408g/lumina/lights/LightTest.java \
-            .github/tests/nl/jamie1408g/lumina/build/LitematicTest.java
+            src/main/java/nl/jamie1408g/lumina/lights/LightModel.java \
+            .github/tests/nl/jamie1408g/lumina/build/ShapeTest.java .github/tests/nl/jamie1408g/lumina/lights/LightTest.java
           java -cp /tmp/geo nl.jamie1408g.lumina.build.ShapeTest
           java -cp /tmp/geo nl.jamie1408g.lumina.lights.LightTest
-          java -cp /tmp/geo nl.jamie1408g.lumina.build.LitematicTest .github/tests/test.litematic
 
       - name: Build
         run: mvn -B -U package -Dbuild.number=${{ github.run_number }}

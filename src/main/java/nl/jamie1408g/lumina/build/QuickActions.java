@@ -46,8 +46,6 @@ final class QuickActions {
         buttons.add(button("Copy", "Then right-click two corners", "build copy"));
         buttons.add(button("Paste", "Right-click where it goes", "build paste"));
         buttons.add(button("Turn clipboard", "A quarter turn clockwise", "build rotate"));
-        buttons.add(button("Build schematic (F)", "Builds the next part of your Litematica schematic", "build schematic build"));
-        buttons.add(button("Materials needed", "What the rest of the schematic still needs", "build schematic materials"));
         buttons.add(button("All settings...", "Fill, replace, mirror, radial, array, randomizer, reach", "build menu"));
         return "{\"type\":\"minecraft:multi_action\","
                 + "\"title\":{\"text\":\"Advanced Building\",\"color\":\"aqua\",\"bold\":true},"

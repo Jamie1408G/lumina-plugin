@@ -332,6 +332,3 @@ build:
   # Breaking a shape in survival (left-click) uses the tool in your hand and takes as long as
   # mining those blocks by hand. 2 = twice as fast, 0.5 = half as fast.
   survival-break-speed: 1.0
-  # Litematica schematics (.litematic) for /build schematic go in plugins/Lumina/schematics.
-  # The biggest schematic it reads, in blocks.
-  max-schematic-blocks: 500000

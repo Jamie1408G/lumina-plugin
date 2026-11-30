@@ -119,27 +119,6 @@ final class BlockTurn {
                 r.setRotation(SIXTEEN.get(i));
             }
         }
-        if (d instanceof org.bukkit.block.data.MultipleFacing mf) {
-            java.util.Set<BlockFace> had = new java.util.HashSet<>(mf.getFaces());
-            for (BlockFace f : mf.getAllowedFaces()) {
-                mf.setFace(f, false);
-            }
-            for (BlockFace f : had) {
-                BlockFace t = face(f, mx, my, mz, turns);
-                if (mf.getAllowedFaces().contains(t)) {
-                    mf.setFace(t, true);
-                }
-            }
-        }
-        if (d instanceof org.bukkit.block.data.type.Wall wall) {
-            java.util.Map<BlockFace, org.bukkit.block.data.type.Wall.Height> had = new java.util.HashMap<>();
-            for (BlockFace f : List.of(BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.WEST)) {
-                had.put(f, wall.getHeight(f));
-            }
-            for (java.util.Map.Entry<BlockFace, org.bukkit.block.data.type.Wall.Height> e : had.entrySet()) {
-                wall.setHeight(face(e.getKey(), mx, my, mz, turns), e.getValue());
-            }
-        }
         if (d instanceof Orientable o && turns % 2 == 1 && o.getAxis() != Axis.Y) {
             Axis a = o.getAxis() == Axis.X ? Axis.Z : Axis.X;
             if (o.getAxes().contains(a)) {
