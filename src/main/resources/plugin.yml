@@ -47,6 +47,11 @@ commands:
     usage: /lulaws [offence]
     aliases: [luminalaws, laws]
     permission: lumina.use
+  events:
+    description: The Lumina event calendar (see what's on, get reminders, propose an event)
+    usage: /events [list|propose]
+    aliases: [calendar, kalender]
+    permission: lumina.events
   build:
     description: Advanced Building (lines, walls, floors, cubes, circles, spheres... with preview, undo and copy/paste)
     usage: /build [menu|mode|undo|redo|copy|paste|help]
@@ -72,6 +77,7 @@ permissions:
       lumina.admin.signs: true
       lumina.admin.lights: true
       lumina.build: true
+      lumina.admin.events: true
       lumina.admin.eco: true
       lumina.admin.card: true
       lumina.admin.jobs: true
@@ -99,6 +105,15 @@ permissions:
   lumina.lights.place:
     description: Put up and take down light items made in a stonecutter
     default: true
+  lumina.events:
+    description: See the event calendar (/events), get reminders and LumiCoins for attending
+    default: true
+  lumina.events.propose:
+    description: Propose events for the calendar (staff approve them)
+    default: true
+  lumina.admin.events:
+    description: Approve, turn down and cancel events; your own events go on the calendar straight away
+    default: op
   lumina.build:
     description: Use Advanced Building (/build, sneak + F, the Quick Actions key) - like the Effortless Structure mod
     default: true

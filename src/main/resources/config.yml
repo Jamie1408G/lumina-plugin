@@ -332,3 +332,18 @@ build:
   # Breaking a shape in survival (left-click) uses the tool in your hand and takes as long as
   # mining those blocks by hand. 2 = twice as fast, 0.5 = half as fast.
   survival-break-speed: 1.0
+
+# Event calendar (/events): players propose events, staff (lumina.admin.events) approve them.
+events:
+  # Times are typed and shown in this time zone.
+  timezone: Europe/Amsterdam
+  # LumiCoins for being at an event while it's on (staff can change it per event: /events reward).
+  reward: 25
+  # How close to the event's place counts as being there, in blocks.
+  radius: 32
+  # How many minutes you have to be there to get the reward.
+  minutes-to-earn: 5
+  # How many proposals one player can have waiting at once.
+  max-proposals-per-player: 3
+  # How far ahead events can be planned, in days.
+  max-days-ahead: 90

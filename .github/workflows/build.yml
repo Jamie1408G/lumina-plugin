@@ -24,14 +24,16 @@ jobs:
         run: echo "::add-matcher::.github/maven-problem-matcher.json"
 
       # The shapes of Advanced Building and the light fixtures are plain Java: test them before building.
-      - name: Geometry tests (build shapes, lights)
+      - name: Plain Java tests (build shapes, lights, event times)
         run: |
           mkdir -p /tmp/geo
           javac -d /tmp/geo src/main/java/nl/jamie1408g/lumina/build/BuildMode.java src/main/java/nl/jamie1408g/lumina/build/Shapes.java \
-            src/main/java/nl/jamie1408g/lumina/lights/LightModel.java \
-            .github/tests/nl/jamie1408g/lumina/build/ShapeTest.java .github/tests/nl/jamie1408g/lumina/lights/LightTest.java
+            src/main/java/nl/jamie1408g/lumina/lights/LightModel.java src/main/java/nl/jamie1408g/lumina/events/EventTime.java \
+            .github/tests/nl/jamie1408g/lumina/build/ShapeTest.java .github/tests/nl/jamie1408g/lumina/lights/LightTest.java \
+            .github/tests/nl/jamie1408g/lumina/events/EventTimeTest.java
           java -cp /tmp/geo nl.jamie1408g.lumina.build.ShapeTest
           java -cp /tmp/geo nl.jamie1408g.lumina.lights.LightTest
+          java -cp /tmp/geo nl.jamie1408g.lumina.events.EventTimeTest
 
       - name: Build
         run: mvn -B -U package -Dbuild.number=${{ github.run_number }}
@@ -193,7 +195,7 @@ jobs:
                      "lumina light place table-lamp default 1 8 -57 14 up" "lumina light pillar pendant 15 10 -59 4" \
                      "lumina light list wood" "lumina light place oak-slats default 2 10 -57 14 down x" \
                      "lumina light place cherry-lattice 11 1 12 -57 14 up" "lumina light pillar spruce-slats-across default 10 -60 4" \
-                     "build help" \
+                     "build help" "events list" "events approve 99" \
                      "lumina light place oak-coffer-white default 2 12 -57 14 down x" "lumina light place strip-white 15 1 7 -57 14 down" \
                      "fill 2 -57 20 6 -57 23 minecraft:stone" "lumina light place spruce-coffer default 3x2 2 -57 20 down x" \
                      "execute if block 4 -58 21 minecraft:light"; do
@@ -317,6 +319,9 @@ jobs:
           grep -q 'Lights: 209 stonecutter recipes' lumina.log || { echo "::error::Not every light has a stonecutter recipe"; exit 1; }
           # Advanced Building: /build is there (players only), and nothing went wrong starting it.
           grep -q 'Only players can use this' lumina.log || { echo "::error::/build did not answer"; exit 1; }
+          # The event calendar: /events answers from the console, and an unknown event is reported.
+          grep -q 'No events planned yet' lumina.log || { echo "::error::/events list did not answer"; exit 1; }
+          grep -q "There's no event #99" lumina.log || { echo "::error::/events approve did not answer"; exit 1; }
           grep -qiE 'build preview|BuildManager' lumina.log && { echo "::error::Advanced Building had an error"; exit 1; }
           # The guard never posts by itself any more (only /lumina lag guard shows what it did).
           grep -qE 'now runs every [0-9]+ ticks|\[Lag\] ' lumina.log && { echo "::error::The guard still posts messages by itself"; exit 1; }
