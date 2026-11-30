@@ -60,11 +60,13 @@ import org.bukkit.util.BoundingBox;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
@@ -116,9 +118,12 @@ public final class BuildManager implements Listener {
     int history = 20;
     double survivalBreakSpeed = 1.0;
 
+    final Schematics schematics;
+
     public BuildManager(LuminaPlugin plugin) {
         this.plugin = plugin;
         this.settingsKey = new NamespacedKey(plugin, "build_settings");
+        this.schematics = new Schematics(plugin);
     }
 
     public void load() {
@@ -130,6 +135,8 @@ public final class BuildManager implements Listener {
         perTick = Math.max(100, c.getInt("build.blocks-per-tick", 2000));
         history = Math.max(1, c.getInt("build.undo-steps", 20));
         survivalBreakSpeed = Math.max(0.1, c.getDouble("build.survival-break-speed", 1.0));
+        schematics.maxBlocks = Math.max(1000, c.getInt("build.max-schematic-blocks", 500_000));
+        schematics.folder();
         if (previewTask != null) {
             previewTask.cancel();
         }
@@ -1432,10 +1439,56 @@ public final class BuildManager implements Listener {
             Pos c = s.points.get(0);
             dot(p, c.x() + 0.5 + s.arrayX, c.y() + 0.5 + s.arrayY, c.z() + 0.5 + s.arrayZ, Color.YELLOW);
         }
+        if (s.schematic != null && s.schematicOrigin != null && p.getWorld().getName().equals(s.schematicWorld)) {
+            outline(p, s);
+        }
+    }
+
+    /** The schematic's box in white dots, so you see where it will be built. */
+    private void outline(Player p, BuildSession s) {
+        Schematics.Loaded l;
+        try {
+            l = schematics.load(s.schematic);
+        } catch (IOException e) {
+            return;
+        }
+        Litematic lit = l.lit();
+        int x0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
+        for (int[] c : new int[][]{{lit.minX, lit.minZ}, {lit.maxX, lit.minZ}, {lit.minX, lit.maxZ}, {lit.maxX, lit.maxZ}}) {
+            int[] w = where(s, c[0], 0, c[1]);
+            x0 = Math.min(x0, w[0]);
+            x1 = Math.max(x1, w[0]);
+            z0 = Math.min(z0, w[2]);
+            z1 = Math.max(z1, w[2]);
+        }
+        double ax = x0, bx = x1 + 1, az = z0, bz = z1 + 1;
+        double ay = s.schematicOrigin.y() + lit.minY, by = s.schematicOrigin.y() + lit.maxY + 1;
+        if (p.getLocation().distanceSquared(new Location(p.getWorld(), (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2))
+                > Math.pow(96 + Math.max(bx - ax, bz - az), 2)) {
+            return;
+        }
+        double perimeter = 4 * ((bx - ax) + (by - ay) + (bz - az));
+        double step = Math.max(1, perimeter / 240);
+        Color c = Color.WHITE;
+        for (double t = 0; t <= bx - ax; t += step) {
+            for (double[] yz : new double[][]{{ay, az}, {ay, bz}, {by, az}, {by, bz}}) {
+                dot(p, ax + t, yz[0], yz[1], c);
+            }
+        }
+        for (double t = 0; t <= bz - az; t += step) {
+            for (double[] xy : new double[][]{{ax, ay}, {bx, ay}, {ax, by}, {bx, by}}) {
+                dot(p, xy[0], xy[1], az + t, c);
+            }
+        }
+        for (double t = 0; t <= by - ay; t += step) {
+            for (double[] xz : new double[][]{{ax, az}, {bx, az}, {ax, bz}, {bx, bz}}) {
+                dot(p, xz[0], ay + t, xz[1], c);
+            }
+        }
     }
 
     private static void dot(Player p, double x, double y, double z, Color color) {
-        if (p.getLocation().distanceSquared(new Location(p.getWorld(), x, y, z)) < 48 * 48) {
+        if (p.getLocation().distanceSquared(new Location(p.getWorld(), x, y, z)) < 64 * 64) {
             p.spawnParticle(Particle.DUST, x, y, z, 1, 0, 0, 0, 0, new Particle.DustOptions(color, 1.2f));
         }
     }
@@ -1468,7 +1521,16 @@ public final class BuildManager implements Listener {
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onSwap(PlayerSwapHandItemsEvent event) {
         Player p = event.getPlayer();
-        if (!p.isSneaking() || !p.hasPermission(PERMISSION)) {
+        if (!p.hasPermission(PERMISSION)) {
+            return;
+        }
+        if (!p.isSneaking()) {
+            // F with a schematic chosen: build its next part
+            BuildSession s = existing(p);
+            if (s != null && s.schematic != null && s.schematicKey && canBuild(p)) {
+                event.setCancelled(true);
+                schematicStep(p);
+            }
             return;
         }
         BuildSession s = session(p);
@@ -1530,6 +1592,446 @@ public final class BuildManager implements Listener {
         }
         clearPreview(p, s);
         plugin.msg().actionBar(p, "build.cancelled");
+    }
+
+    // ------------------------------------------------------------------ Litematica schematics
+
+    /** Where block (x, y, z) of the schematic goes in the world: mirrored, then turned, like Litematica. */
+    private static int[] where(BuildSession s, int x, int y, int z) {
+        if (s.schematicMirror == 1) {
+            z = -z;
+        } else if (s.schematicMirror == 2) {
+            x = -x;
+        }
+        for (int t = 0; t < s.schematicTurns; t++) {
+            int tmp = x;
+            x = -z;
+            z = tmp;
+        }
+        return new int[]{s.schematicOrigin.x() + x, s.schematicOrigin.y() + y, s.schematicOrigin.z() + z};
+    }
+
+    private static final String[] ROTATIONS = {"none", "clockwise_90", "clockwise_180", "counterclockwise_90"};
+    private static final String[] MIRRORS = {"none", "left_right", "front_back"};
+
+    public List<String> schematicNames() {
+        return schematics.names();
+    }
+
+    public void schematicList(Player p) {
+        List<String> names = schematics.names();
+        plugin.msg().send(p, names.isEmpty() ? "build.schem-none" : "build.schem-list", "names", String.join(", ", names),
+                "folder", "plugins/Lumina/schematics");
+    }
+
+    /** Chooses a schematic; it goes where you stand until you place it like in Litematica. */
+    public void schematicLoad(Player p, String name) {
+        Schematics.Loaded l;
+        try {
+            l = schematics.load(name);
+        } catch (IOException e) {
+            plugin.msg().send(p, "build.schem-bad", "name", name, "reason", e.getMessage());
+            return;
+        }
+        BuildSession s = session(p);
+        s.schematic = l.file();
+        s.schematicWorld = p.getWorld().getName();
+        s.schematicOrigin = here(p);
+        s.schematicTurns = 0;
+        s.schematicMirror = 0;
+        save(p, s);
+        Litematic lit = l.lit();
+        plugin.msg().send(p, "build.schem-loaded", "name", l.file(), "count", lit.count,
+                "size", (lit.maxX - lit.minX + 1) + "x" + (lit.maxY - lit.minY + 1) + "x" + (lit.maxZ - lit.minZ + 1));
+    }
+
+    private BuildSession withSchematic(Player p) {
+        BuildSession s = session(p);
+        if (s.schematic == null || s.schematicOrigin == null) {
+            plugin.msg().send(p, "build.schem-choose");
+            return null;
+        }
+        return s;
+    }
+
+    /** Puts the schematic where Litematica has it: origin, rotation and mirror from its placement settings. */
+    public void schematicPlace(Player p, int x, int y, int z, String rotation, String mirror) {
+        BuildSession s = withSchematic(p);
+        if (s == null) {
+            return;
+        }
+        s.schematicOrigin = new Pos(x, y, z);
+        s.schematicWorld = p.getWorld().getName();
+        if (rotation != null) {
+            int r = rotation(rotation);
+            if (r < 0) {
+                plugin.msg().send(p, "build.schem-usage");
+                return;
+            }
+            s.schematicTurns = r;
+        }
+        if (mirror != null) {
+            int m = mirror(mirror);
+            if (m < 0) {
+                plugin.msg().send(p, "build.schem-usage");
+                return;
+            }
+            s.schematicMirror = m;
+        }
+        save(p, s);
+        schematicInfo(p);
+    }
+
+    static int rotation(String r) {
+        return switch (r.toLowerCase(Locale.ROOT).replace("-", "_")) {
+            case "none", "0" -> 0;
+            case "clockwise_90", "cw90", "cw", "90" -> 1;
+            case "clockwise_180", "cw180", "180" -> 2;
+            case "counterclockwise_90", "ccw90", "ccw", "270", "-90" -> 3;
+            default -> -1;
+        };
+    }
+
+    static int mirror(String m) {
+        return switch (m.toLowerCase(Locale.ROOT).replace("-", "_")) {
+            case "none", "off" -> 0;
+            case "left_right", "lr", "leftright" -> 1;
+            case "front_back", "fb", "frontback" -> 2;
+            default -> -1;
+        };
+    }
+
+    public void schematicHere(Player p) {
+        BuildSession s = withSchematic(p);
+        if (s != null) {
+            schematicPlace(p, here(p).x(), here(p).y(), here(p).z(), null, null);
+        }
+    }
+
+    public void schematicRotate(Player p) {
+        BuildSession s = withSchematic(p);
+        if (s != null) {
+            s.schematicTurns = (s.schematicTurns + 1) % 4;
+            save(p, s);
+            schematicInfo(p);
+        }
+    }
+
+    public void schematicMirror(Player p, String m) {
+        BuildSession s = withSchematic(p);
+        if (s == null) {
+            return;
+        }
+        int v = m == null ? (s.schematicMirror + 1) % 3 : mirror(m);
+        if (v < 0) {
+            plugin.msg().send(p, "build.schem-usage");
+            return;
+        }
+        s.schematicMirror = v;
+        save(p, s);
+        schematicInfo(p);
+    }
+
+    public void schematicOff(Player p) {
+        BuildSession s = session(p);
+        s.schematic = null;
+        s.schematicOrigin = null;
+        save(p, s);
+        plugin.msg().send(p, "build.schem-off");
+    }
+
+    public void schematicKey(Player p, boolean on) {
+        BuildSession s = session(p);
+        s.schematicKey = on;
+        save(p, s);
+        plugin.msg().send(p, on ? "build.schem-key-on" : "build.schem-key-off");
+    }
+
+    public void schematicDownload(Player p, String url, String name) {
+        plugin.msg().send(p, "build.schem-downloading");
+        schematics.download(url, name, result -> {
+            if (!p.isOnline()) {
+                return;
+            }
+            if (result.startsWith("!")) {
+                plugin.msg().send(p, "build.schem-download-failed", "reason", result.substring(1));
+            } else {
+                plugin.msg().send(p, "build.schem-downloaded", "name", result);
+                schematicLoad(p, result);
+            }
+        });
+    }
+
+    /** Where the schematic is, how it's turned, and how far along it is. */
+    public void schematicInfo(Player p) {
+        BuildSession s = withSchematic(p);
+        if (s == null) {
+            return;
+        }
+        Schematics.Loaded l;
+        try {
+            l = schematics.load(s.schematic);
+        } catch (IOException e) {
+            plugin.msg().send(p, "build.schem-bad", "name", s.schematic, "reason", e.getMessage());
+            return;
+        }
+        World w = Bukkit.getWorld(s.schematicWorld);
+        int done = 0;
+        if (w != null) {
+            BlockData[] want = new BlockData[l.data().length];
+            Litematic lit = l.lit();
+            for (int i = 0; i < lit.count; i++) {
+                BlockData d = wanted(l, want, lit.states[i], s);
+                int[] at = where(s, lit.xs[i], lit.ys[i], lit.zs[i]);
+                if (d != null && inWorld(w, at[1]) && w.isChunkLoaded(at[0] >> 4, at[2] >> 4)
+                        && w.getBlockAt(at[0], at[1], at[2]).getBlockData().equals(d)) {
+                    done++;
+                }
+            }
+        }
+        Pos o = s.schematicOrigin;
+        plugin.msg().send(p, "build.schem-info", "name", s.schematic, "x", o.x(), "y", o.y(), "z", o.z(),
+                "world", s.schematicWorld, "rotation", ROTATIONS[s.schematicTurns], "mirror", MIRRORS[s.schematicMirror],
+                "done", done, "count", l.lit().count);
+    }
+
+    /**
+     * Everything still needed to finish the schematic: per item how many, how many you have, how many
+     * more you need. Blocks already right don't count; blocks that can't be made from an item are
+     * listed apart. Page {@code page} of the list (10 per page), most missing first.
+     */
+    public void schematicMaterials(Player p, int page) {
+        BuildSession s = withSchematic(p);
+        if (s == null) {
+            return;
+        }
+        Schematics.Loaded l;
+        try {
+            l = schematics.load(s.schematic);
+        } catch (IOException e) {
+            plugin.msg().send(p, "build.schem-bad", "name", s.schematic, "reason", e.getMessage());
+            return;
+        }
+        World w = Bukkit.getWorld(s.schematicWorld);
+        Litematic lit = l.lit();
+        BlockData[] want = new BlockData[l.data().length];
+        Map<Material, Integer> need = new HashMap<>();
+        Map<String, Integer> special = new HashMap<>();
+        int done = 0, inWay = 0;
+        for (int i = 0; i < lit.count; i++) {
+            int state = lit.states[i];
+            BlockData d = wanted(l, want, state, s);
+            if (d == null) {
+                special.merge(lit.palette.get(state).replaceAll("\\[.*", "").replace("minecraft:", ""), 1, Integer::sum);
+                continue;
+            }
+            int[] at = where(s, lit.xs[i], lit.ys[i], lit.zs[i]);
+            if (w != null && inWorld(w, at[1]) && w.isChunkLoaded(at[0] >> 4, at[2] >> 4)) {
+                Block b = w.getBlockAt(at[0], at[1], at[2]);
+                if (b.getBlockData().equals(d)) {
+                    done++;
+                    continue;
+                }
+                if (!replaceable(b, Replace.DISABLE, true, Material.AIR)) {
+                    inWay++;
+                }
+            }
+            Material item = l.items()[state];
+            int cost = l.cost()[state];
+            if (cost <= 0) {
+                continue;
+            }
+            if (item == null) {
+                special.merge(itemName(d.getMaterial()), cost, Integer::sum);
+            } else {
+                need.merge(item, cost, Integer::sum);
+            }
+        }
+        boolean creative = p.getGameMode() == GameMode.CREATIVE;
+        List<Map.Entry<Material, Integer>> rows = new ArrayList<>(need.entrySet());
+        Map<Material, Integer> have = new HashMap<>();
+        for (Material m : need.keySet()) {
+            have.put(m, count(p, m));
+        }
+        rows.sort((a, b) -> {
+            int ma = Math.max(0, a.getValue() - have.get(a.getKey())), mb = Math.max(0, b.getValue() - have.get(b.getKey()));
+            return ma != mb ? Integer.compare(mb, ma) : Integer.compare(b.getValue(), a.getValue());
+        });
+        int short_ = 0;
+        int kinds = 0;
+        for (Map.Entry<Material, Integer> e : rows) {
+            int m = Math.max(0, e.getValue() - have.get(e.getKey()));
+            short_ += m;
+            if (m > 0) {
+                kinds++;
+            }
+        }
+        int pages = Math.max(1, (rows.size() + 9) / 10);
+        page = Math.max(1, Math.min(page, pages));
+        plugin.msg().line(p, "build.mat-header", "name", s.schematic, "done", done, "count", lit.count, "kinds", rows.size(),
+                "page", page, "pages", pages);
+        if (rows.isEmpty() && special.isEmpty()) {
+            plugin.msg().line(p, "build.mat-nothing");
+        }
+        for (int i = (page - 1) * 10; i < Math.min(rows.size(), page * 10); i++) {
+            Map.Entry<Material, Integer> e = rows.get(i);
+            int h = have.get(e.getKey());
+            int more = Math.max(0, e.getValue() - h);
+            plugin.msg().line(p, more == 0 || creative ? "build.mat-row-ok" : "build.mat-row", "item", itemName(e.getKey()),
+                    "need", e.getValue(), "have", h, "more", more);
+        }
+        if (page == pages && !special.isEmpty()) {
+            List<String> names = new ArrayList<>();
+            special.forEach((k, v) -> names.add(v + "x " + k));
+            plugin.msg().line(p, "build.mat-special", "list", String.join(", ", names));
+        }
+        if (!creative) {
+            plugin.msg().line(p, short_ == 0 ? "build.mat-all-there" : "build.mat-short", "more", short_, "kinds", kinds);
+        }
+        if (inWay > 0) {
+            plugin.msg().line(p, "build.mat-in-way", "count", inWay);
+        }
+        if (pages > 1) {
+            plugin.msg().line(p, "build.mat-more", "next", Math.min(pages, page + 1));
+        }
+    }
+
+    private static BlockData wanted(Schematics.Loaded l, BlockData[] cache, int state, BuildSession s) {
+        if (cache[state] == null && l.data()[state] != null) {
+            cache[state] = BlockTurn.transform(l.data()[state], s.schematicMirror == 2, false, s.schematicMirror == 1, s.schematicTurns);
+        }
+        return cache[state];
+    }
+
+    private int count(Player p, Material m) {
+        int n = 0;
+        for (ItemStack it : p.getInventory().getContents()) {
+            if (it != null && it.getType() == m && plugin.lightItems().typeOf(it) == null) {
+                n += it.getAmount();
+            }
+        }
+        return n;
+    }
+
+    private static String itemName(Material m) {
+        String n = m.name().toLowerCase(Locale.ROOT).replace('_', ' ');
+        return Character.toUpperCase(n.charAt(0)) + n.substring(1);
+    }
+
+    /**
+     * Builds the next part of the schematic (F): bottom layer first, block by block, until a block it
+     * needs isn't in your inventory (survival), or 5000 blocks are placed. Blocks that are already right
+     * are skipped; it only builds into air, never over other blocks.
+     */
+    public void schematicStep(Player p) {
+        BuildSession s = withSchematic(p);
+        if (s == null) {
+            return;
+        }
+        if (busy.contains(p.getUniqueId())) {
+            plugin.msg().actionBar(p, "build.busy");
+            return;
+        }
+        Schematics.Loaded l;
+        try {
+            l = schematics.load(s.schematic);
+        } catch (IOException e) {
+            plugin.msg().send(p, "build.schem-bad", "name", s.schematic, "reason", e.getMessage());
+            return;
+        }
+        World w = p.getWorld();
+        if (!w.getName().equals(s.schematicWorld)) {
+            plugin.msg().send(p, "build.schem-other-world", "world", s.schematicWorld);
+            return;
+        }
+        boolean survival = p.getGameMode() != GameMode.CREATIVE;
+        Litematic lit = l.lit();
+        int[] order = l.order();
+        BlockData[] want = new BlockData[l.data().length];
+        List<Change> changes = new ArrayList<>();
+        int[] st = new int[7]; // placed, already right, in the way, not allowed, not loaded, can't pay, unknown block
+        Material[] missing = new Material[1];
+        int[] missingNeed = new int[1];
+        int max = maxBlocks(p);
+        List<Integer> list = new java.util.AbstractList<>() {
+            @Override
+            public Integer get(int i) {
+                return order[i];
+            }
+
+            @Override
+            public int size() {
+                return order.length;
+            }
+        };
+        job(p, list, i -> {
+            int state = lit.states[i];
+            BlockData d = wanted(l, want, state, s);
+            if (d == null) {
+                st[6]++;
+                return true;
+            }
+            int[] at = where(s, lit.xs[i], lit.ys[i], lit.zs[i]);
+            if (!inWorld(w, at[1])) {
+                return true;
+            }
+            if (!w.isChunkLoaded(at[0] >> 4, at[2] >> 4)) {
+                st[4]++;
+                return true;
+            }
+            Block b = w.getBlockAt(at[0], at[1], at[2]);
+            if (b.getBlockData().equals(d)) {
+                st[1]++;
+                return true;
+            }
+            if (!replaceable(b, Replace.DISABLE, true, Material.AIR)) {
+                st[2]++;
+                return true;
+            }
+            Material item = l.items()[state];
+            int cost = l.cost()[state];
+            if (survival && cost > 0) {
+                if (item == null) {
+                    st[5]++;
+                    return true;
+                }
+                if (count(p, item) < cost) {
+                    missing[0] = item;
+                    missingNeed[0] = cost;
+                    return false; // the inventory doesn't have the next block: stop here
+                }
+            }
+            if (!mayPlace(p, b, BlockFace.UP, new ItemStack(item != null ? item : Material.STONE))) {
+                st[3]++;
+                return true;
+            }
+            if (survival) {
+                for (int k = 0; k < cost; k++) {
+                    take(p, item);
+                }
+            }
+            BlockData before = b.getBlockData();
+            b.setBlockData(d, false);
+            changes.add(new Change(b.getX(), b.getY(), b.getZ(), before, b.getBlockData()));
+            st[0]++;
+            return st[0] < max;
+        }, () -> {
+            if (!changes.isEmpty()) {
+                remember(p, s, new Operation(w.getName(), changes, List.of(), List.of(), survival));
+                w.playSound(p.getLocation(), Sound.BLOCK_STONE_PLACE, 0.8f, 1.2f);
+            }
+            if (missing[0] != null) {
+                plugin.msg().send(p, "build.schem-out", "count", st[0], "item", itemName(missing[0]), "need", missingNeed[0]);
+                schematicMaterials(p, 1);
+            } else if (st[0] >= max) {
+                plugin.msg().send(p, "build.schem-limit", "count", st[0]);
+            } else if (st[2] + st[3] + st[4] + st[5] + st[6] == 0) {
+                plugin.msg().send(p, "build.schem-done", "count", st[0], "name", s.schematic);
+            } else {
+                plugin.msg().send(p, "build.schem-left", "count", st[0], "way", st[2], "blocked", st[3], "far", st[4],
+                        "pay", st[5], "unknown", st[6]);
+            }
+        });
     }
 
     /** Where you stand, as a block: the centre for mirror and radial. */

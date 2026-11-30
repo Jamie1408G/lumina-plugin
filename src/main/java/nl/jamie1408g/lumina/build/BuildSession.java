@@ -55,6 +55,15 @@ public final class BuildSession {
     public boolean preview = true;
     public boolean menuKey = true;
     public boolean showPlanes = true;
+    /** The active Litematica schematic (file name in plugins/Lumina/schematics), where it goes and how it's turned. */
+    public String schematic;
+    public String schematicWorld;
+    public Pos schematicOrigin;
+    public int schematicTurns;
+    /** Like Litematica: 0 none, 1 left-right (flips north-south), 2 front-back (flips east-west). */
+    public int schematicMirror;
+    /** F (swap hands) builds the next part of the schematic. */
+    public boolean schematicKey = true;
 
     // Right now
     public Task task = Task.BUILD;
@@ -119,7 +128,9 @@ public final class BuildSession {
         return String.join(";", mode.name(), fill.name(), b(fromCenter), replace.name(), b(randomizer), b(mirrorX), b(mirrorY),
                 b(mirrorZ), b(mirrorEven), pos(mirrorCenter), b(arrayOn), arrayX + "," + arrayY + "," + arrayZ + "," + arrayCount,
                 b(radialOn), b(radialAlternate), String.valueOf(radialSlices), pos(radialCenter), String.valueOf(reach),
-                b(preview), b(menuKey), b(showPlanes));
+                b(preview), b(menuKey), b(showPlanes), schematic == null ? "" : schematic.replace(";", ""),
+                schematicWorld == null ? "" : schematicWorld, pos(schematicOrigin), String.valueOf(schematicTurns), b(schematicKey),
+                String.valueOf(schematicMirror));
     }
 
     public void load(String line) {
@@ -152,6 +163,12 @@ public final class BuildSession {
             preview = p[17].equals("1");
             menuKey = p[18].equals("1");
             showPlanes = p[19].equals("1");
+            schematic = p[20].isEmpty() ? null : p[20];
+            schematicWorld = p[21].isEmpty() ? null : p[21];
+            schematicOrigin = pos(p[22]);
+            schematicTurns = Integer.parseInt(p[23]);
+            schematicKey = p[24].equals("1");
+            schematicMirror = Integer.parseInt(p[25]);
         } catch (RuntimeException ignored) {
             // an older or damaged line: what was read so far stays, the rest keeps its default
         }

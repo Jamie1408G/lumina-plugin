@@ -296,7 +296,7 @@ lights:
 
 # /build: Advanced Building (like the Effortless Structure mod, without a mod)
 build:
-  help: "&b&lAdvanced Building\n &7Open the menu: &fsneak + F&7, &f/build&7, or the &fQuick Actions&7 key (put it on Option/Alt in Controls)\n &7Hold blocks (or a Lumina light) and &fright-click&7 each point of the shape; you see a preview first.\n &fLeft-click&7 the points to break the same shape (survival: the blocks go back into your inventory; with the right tool, as long as mining by hand). Left-click in the air: start over.\n &f/build <mode>&7: disable, single, line, wall, floor, diagonal-line, diagonal-wall, slope-floor, cube, circle, cylinder, sphere, pyramid, cone\n &f/build fill filled|hollow|skeleton &8| &fcenter&7/&fcorner &8| &freplace off|all|blocks|offhand &8| &frandom on|off\n &f/build mirror x|y|z|here|even|odd|off &8| &fradial <slices>|here|alternate|off &8| &farray <dx> <dy> <dz> <count>|off\n &f/build undo &8| &fredo &8| &fcopy &8| &fpaste &8| &frotate &8| &fcancel &8| &freach <blocks> &8| &fpreview on|off &8| &fkey on|off"
+  help: "&b&lAdvanced Building\n &7Open the menu: &fsneak + F&7, &f/build&7, or the &fQuick Actions&7 key (put it on Option/Alt in Controls)\n &7Hold blocks (or a Lumina light) and &fright-click&7 each point of the shape; you see a preview first.\n &fLeft-click&7 the points to break the same shape (survival: the blocks go back into your inventory; with the right tool, as long as mining by hand). Left-click in the air: start over.\n &f/build <mode>&7: disable, single, line, wall, floor, diagonal-line, diagonal-wall, slope-floor, cube, circle, cylinder, sphere, pyramid, cone\n &f/build fill filled|hollow|skeleton &8| &fcenter&7/&fcorner &8| &freplace off|all|blocks|offhand &8| &frandom on|off\n &f/build mirror x|y|z|here|even|odd|off &8| &fradial <slices>|here|alternate|off &8| &farray <dx> <dy> <dz> <count>|off\n &f/build undo &8| &fredo &8| &fcopy &8| &fpaste &8| &frotate &8| &fcancel &8| &freach <blocks> &8| &fpreview on|off &8| &fkey on|off\n &7Litematica schematics: &f/build schematic&7 (load, place like in Litematica, F to build, materials)"
   usage: "&7Use &f/build help&7 to see everything, or &f/build&7 for the menu."
   unknown-mode: "&cThere's no such mode. Modes: &f{modes}"
   saved: "&aBuild: &f{settings}"
@@ -333,6 +333,33 @@ build:
   rotated: "&7Clipboard turned to {deg}°."
   pasted: "&aPasted {count} blocks and {entities} decorations."
   pasted-missing: "&ePasted {count} blocks; {missing} left out (you didn't have those blocks)."
+  schem-usage: "&7Schematics: &f/build schematic list&7, &fload <name>&7, &fplace <x> <y> <z> [rotation] [mirror]&7 (as in Litematica's placement settings), &fhere&7, &frotate&7, &fmirror&7, &fbuild&7 (or press &fF&7), &fmaterials&7, &finfo&7, &fdownload <link> [name]&7, &fkey on|off&7, &foff"
+  schem-none: "&7No schematics yet. Put &f.litematic&7 files (from &f.minecraft/schematics&7) in &f{folder}&7, or use &f/build schematic download <link>&7."
+  schem-list: "&7Schematics: &f{names}&7. Choose one with &f/build schematic load <name>&7."
+  schem-bad: "&cCan't use schematic &f{name}&c: {reason}"
+  schem-choose: "&cChoose a schematic first: &f/build schematic load <name>&c (&f/build schematic list&c shows them)."
+  schem-loaded: "&aSchematic &f{name}&a: {count} blocks, {size}. &7It starts where you stand. To match Litematica, use &f/build schematic place <x> <y> <z> [rotation] [mirror]&7 with the origin from its placement settings. Then press &fF&7 to build, &f/build schematic materials&7 for what it needs."
+  schem-info: "&b{name}&7 at &f{x} {y} {z}&7 ({world}), rotation &f{rotation}&7, mirror &f{mirror}&7: &f{done}/{count}&7 blocks done. Press &fF&7 to build the next part, &f/build schematic materials&7 for what's still needed."
+  schem-off: "&7No schematic any more; F swaps hands again."
+  schem-key-on: "&7F builds the next part of the schematic."
+  schem-key-off: "&7F swaps hands again; build with &f/build schematic build&7."
+  schem-other-world: "&cThat schematic is placed in &f{world}&c."
+  schem-downloading: "&7Downloading the schematic..."
+  schem-download-failed: "&cDownload didn't work: {reason}"
+  schem-downloaded: "&aDownloaded &f{name}&a."
+  schem-out: "&ePlaced {count} blocks, then stopped: the next block is &f{item}&e and you don't have it (needs {need})."
+  schem-limit: "&aPlaced {count} blocks (the most at once). Press F again for the next part."
+  schem-done: "&aPlaced {count} blocks. &f{name}&a is finished!"
+  schem-left: "&ePlaced {count} blocks. Left over: {way} with another block in the way, {blocked} not allowed there, {far} too far away (not loaded), {pay} that can't be placed from items, {unknown} unknown to this version."
+  mat-header: "&b&lMaterials still needed &7for &f{name}&7 ({done}/{count} blocks done, {kinds} kinds) &8page {page}/{pages}"
+  mat-row: " &c✗ &f{item}&7: needs &f{need}&7, you have &f{have}&7 → &c{more} more"
+  mat-row-ok: " &a✓ &f{item}&7: needs &f{need}&7, you have &f{have}"
+  mat-nothing: " &aNothing: every block is in place."
+  mat-special: " &7Can't be placed from an item (place them yourself): &f{list}"
+  mat-short: "&eYou need &f{more}&e more items of &f{kinds}&e kinds to finish it."
+  mat-all-there: "&aYou have everything to finish it. Press F!"
+  mat-in-way: "&7{count} spots have another block in the way (it never builds over blocks)."
+  mat-more: "&7More: &f/build schematic materials {next}"
 
 # /lumina sign: signs drawn on maps in invisible frames (no resource pack needed)
 signage:

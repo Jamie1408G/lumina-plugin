@@ -119,6 +119,9 @@ public final class BuildMenu implements InventoryHolder {
                 "Left-click the points: breaks the same shape", "(survival: the blocks go back into your inventory).",
                 "Left-click in the air: start over.", "Survival: blocks come from your inventory."));
 
+        inv.setItem(42, item(Material.FILLED_MAP, "Schematic: " + ChatColor.AQUA + (s.schematic == null ? "none" : s.schematic),
+                s.schematic != null, s.schematic == null ? "/build schematic load <name>" : "F: build the next part",
+                "Left-click: build the next part", "Right-click: list the materials still needed"));
         inv.setItem(45, item(Material.ARROW, "Undo", false, "Take back your last build (" + s.undo.size() + ")"));
         inv.setItem(46, item(Material.SPECTRAL_ARROW, "Redo", false, "Do it again (" + s.redo.size() + ")"));
         inv.setItem(48, item(Material.WRITABLE_BOOK, "Copy", s.task == Task.COPY, "Then right-click two corners"));
@@ -130,7 +133,7 @@ public final class BuildMenu implements InventoryHolder {
                 s.clipboard == null ? "" : "Now: " + s.clipboard.turns() * 90 + "°"));
         inv.setItem(52, item(Material.STRUCTURE_VOID, "Start over", false, "Forget the points you clicked"));
         inv.setItem(53, item(Material.OAK_DOOR, "Close", false));
-        Arrays.asList(23, 32, 39, 41, 42, 43, 44, 47, 51, 14).forEach(i -> inv.setItem(i,
+        Arrays.asList(23, 32, 39, 41, 43, 44, 47, 51, 14).forEach(i -> inv.setItem(i,
                 item(Material.GRAY_STAINED_GLASS_PANE, " ", false)));
     }
 
@@ -199,6 +202,15 @@ public final class BuildMenu implements InventoryHolder {
                 return;
             }
             case 50 -> build.rotateClipboard(p);
+            case 42 -> {
+                p.closeInventory();
+                if (less) {
+                    build.schematicMaterials(p, 1);
+                } else {
+                    build.schematicStep(p);
+                }
+                return;
+            }
             case 52 -> build.cancel(p);
             case 53 -> {
                 p.closeInventory();
