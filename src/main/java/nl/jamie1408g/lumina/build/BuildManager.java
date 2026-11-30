@@ -777,7 +777,7 @@ public final class BuildManager implements Listener {
                         break;
                     }
                     budget -= cost;
-                    if (p.breakBlock(b)) {
+                    if (breakInto(p, b)) {
                         broken++;
                     } else {
                         blocked++;
@@ -799,6 +799,69 @@ public final class BuildManager implements Listener {
                 }
             }
         }.runTaskTimer(plugin, 1L, 1L);
+    }
+
+    /**
+     * Breaks one block for a survival player and puts it in their inventory as the block itself (like
+     * Silk Touch: glass gives glass, stone gives stone), what a container held too. Like mining, a block
+     * that needs a tool (stone needs a pickaxe) only comes back when you hold one; the tool wears.
+     * Whatever doesn't fit lands at the player's feet.
+     */
+    private boolean breakInto(Player p, Block b) {
+        BlockBreakEvent check = new BlockBreakEvent(b, p);
+        check.setDropItems(false);
+        Bukkit.getPluginManager().callEvent(check);
+        if (check.isCancelled()) {
+            return false;
+        }
+        ItemStack tool = p.getInventory().getItemInMainHand();
+        ItemStack silk = tool.getType().isAir() ? new ItemStack(Material.STICK) : tool.clone();
+        silk.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.SILK_TOUCH, 1);
+        List<ItemStack> items = new ArrayList<>(b.getDrops(silk, p));
+        boolean asBlock = !items.isEmpty();
+        if (!asBlock) {
+            items.addAll(b.getDrops(tool, p));
+        }
+        BlockState state = b.getState();
+        if (state instanceof org.bukkit.block.Container container && !(state instanceof org.bukkit.block.ShulkerBox)) {
+            org.bukkit.inventory.Inventory inv = state instanceof org.bukkit.block.Chest chest
+                    ? chest.getBlockInventory() : container.getInventory();
+            for (ItemStack it : inv.getContents()) {
+                if (it != null && !it.getType().isAir()) {
+                    items.add(it.clone());
+                }
+            }
+            inv.clear(); // so they don't spill out as well
+        }
+        b.setType(Material.AIR, true);
+        for (ItemStack it : items) {
+            give(p, it);
+        }
+        if (!asBlock && check.getExpToDrop() > 0) {
+            p.giveExp(check.getExpToDrop());
+        }
+        p.setExhaustion(p.getExhaustion() + 0.005f);
+        wear(p, tool, b);
+        return true;
+    }
+
+    /** One use of the tool, like mining (Unbreaking makes that less likely). */
+    private static void wear(Player p, ItemStack tool, Block b) {
+        if (tool == null || tool.getType().isAir() || tool.getType().getMaxDurability() <= 0
+                || !(tool.getItemMeta() instanceof org.bukkit.inventory.meta.Damageable meta) || meta.isUnbreakable()) {
+            return;
+        }
+        int unbreaking = tool.getEnchantmentLevel(org.bukkit.enchantments.Enchantment.UNBREAKING);
+        if (unbreaking > 0 && Math.random() >= 1.0 / (unbreaking + 1)) {
+            return;
+        }
+        meta.setDamage(meta.getDamage() + 1);
+        if (meta.getDamage() >= tool.getType().getMaxDurability()) {
+            tool.setAmount(0);
+            p.getWorld().playSound(p.getLocation(), Sound.ENTITY_ITEM_BREAK, 1f, 1f);
+        } else {
+            tool.setItemMeta(meta);
+        }
     }
 
     private void report(Player p, int[] stats) {
