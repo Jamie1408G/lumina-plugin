@@ -103,6 +103,7 @@ public final class BuildManager implements Listener {
     private final NamespacedKey settingsKey;
     private final Map<UUID, BuildSession> sessions = new HashMap<>();
     private final Set<UUID> busy = new HashSet<>();
+    private final Set<UUID> stop = new HashSet<>();
     private final Random random = new Random();
     private BukkitTask previewTask;
     private int tick;
@@ -113,6 +114,7 @@ public final class BuildManager implements Listener {
     int previewMax = 4096;
     int perTick = 2000;
     int history = 20;
+    double survivalBreakSpeed = 1.0;
 
     public BuildManager(LuminaPlugin plugin) {
         this.plugin = plugin;
@@ -127,6 +129,7 @@ public final class BuildManager implements Listener {
         previewMax = Math.max(0, c.getInt("build.preview-max-blocks", 4096));
         perTick = Math.max(100, c.getInt("build.blocks-per-tick", 2000));
         history = Math.max(1, c.getInt("build.undo-steps", 20));
+        survivalBreakSpeed = Math.max(0.1, c.getDouble("build.survival-break-speed", 1.0));
         if (previewTask != null) {
             previewTask.cancel();
         }
@@ -344,9 +347,13 @@ public final class BuildManager implements Listener {
             return;
         }
         Source src = source(p, s);
-        boolean active = s.task != Task.BUILD || (s.mode != BuildMode.DISABLE && (src != null
-                || (p.getGameMode() == GameMode.CREATIVE && (event.getAction() == Action.LEFT_CLICK_BLOCK
-                || event.getAction() == Action.LEFT_CLICK_AIR))));
+        Action a = event.getAction();
+        boolean leftClick = a == Action.LEFT_CLICK_BLOCK || a == Action.LEFT_CLICK_AIR;
+        // Left-click breaks the same shape: in creative in every mode, in survival in the shape modes
+        // (single stays normal mining there).
+        boolean breaks = s.task == Task.BUILD && s.mode != BuildMode.DISABLE
+                && (p.getGameMode() == GameMode.CREATIVE || s.mode.clicks >= 2);
+        boolean active = s.task != Task.BUILD || (s.mode != BuildMode.DISABLE && (src != null || (leftClick && breaks)));
         if (!active) {
             return;
         }
@@ -354,21 +361,27 @@ public final class BuildManager implements Listener {
             event.setCancelled(true);
             return;
         }
-        Action a = event.getAction();
         if (a == Action.LEFT_CLICK_AIR) {
-            if (!s.points.isEmpty() || s.task == Task.COPY) {
-                s.cancel();
-                clearPreview(p, s);
-                plugin.msg().actionBar(p, "build.cancelled");
+            if (busy.contains(p.getUniqueId())) {
+                stop.add(p.getUniqueId()); // left-click in the air stops a slow (survival) break
+                return;
             }
-            return;
+            // Further away than normal reach, the game reports a click on a block as a click in the air.
+            if (!breaks || firstTarget(p, s, true, null) == null) {
+                if (!s.points.isEmpty() || s.task == Task.COPY) {
+                    s.cancel();
+                    clearPreview(p, s);
+                    plugin.msg().actionBar(p, "build.cancelled");
+                }
+                return;
+            }
         }
         if (a == Action.PHYSICAL) {
             return;
         }
         boolean place = a == Action.RIGHT_CLICK_BLOCK || a == Action.RIGHT_CLICK_AIR;
-        if (!place && (s.task != Task.BUILD || p.getGameMode() != GameMode.CREATIVE)) {
-            return; // in survival, breaking stays normal; copying and pasting are right-clicks
+        if (!place && !breaks) {
+            return; // copying and pasting are right-clicks; survival single mode mines normally
         }
         Block clicked = event.getClickedBlock();
         if (place && clicked != null && clicked.getType().isInteractable() && !p.isSneaking() && s.points.isEmpty()
@@ -457,7 +470,11 @@ public final class BuildManager implements Listener {
             return;
         }
         if (s.breaking) {
-            breakShape(p, plan);
+            if (p.getGameMode() == GameMode.CREATIVE) {
+                breakShape(p, plan);
+            } else {
+                breakSurvival(p, plan);
+            }
         } else if (src != null) {
             placeShape(p, s, plan, src);
         }
@@ -700,6 +717,88 @@ public final class BuildManager implements Listener {
             }
             plugin.msg().actionBar(p, "build.broken", "count", stats[0]);
         });
+    }
+
+    /**
+     * Breaking a shape in survival: with the tool in your hand (its drops, its wear, its enchantments),
+     * and it takes as long as mining those blocks one by one (build.survival-break-speed: 2 = twice as
+     * fast). Left-click in the air stops it. Can't be undone (the blocks dropped as items).
+     */
+    private void breakSurvival(Player p, List<Placement> plan) {
+        UUID id = p.getUniqueId();
+        World w = p.getWorld();
+        List<Block> blocks = new ArrayList<>();
+        for (Placement pl : plan) {
+            if (!inWorld(w, pl.pos().y())) {
+                continue;
+            }
+            Block b = w.getBlockAt(pl.pos().x(), pl.pos().y(), pl.pos().z());
+            Material m = b.getType();
+            if (!m.isAir() && !b.isLiquid() && m.getHardness() >= 0
+                    && !(m == Material.LIGHT && plugin.lights().at(b, null) != null)) {
+                blocks.add(b);
+            }
+        }
+        if (blocks.isEmpty()) {
+            return;
+        }
+        busy.add(id);
+        stop.remove(id);
+        new BukkitRunnable() {
+            int i;
+            int broken;
+            int blocked;
+            int ticks;
+            double budget;
+
+            @Override
+            public void run() {
+                ticks++;
+                boolean done = !p.isOnline() || p.getGameMode() != GameMode.SURVIVAL || stop.remove(id)
+                        || !p.getWorld().equals(w);
+                budget += survivalBreakSpeed;
+                int n = 0;
+                while (!done && i < blocks.size() && n < perTick) {
+                    Block b = blocks.get(i);
+                    Material m = b.getType();
+                    if (m.isAir() || b.isLiquid() || m.getHardness() < 0) {
+                        i++;
+                        continue;
+                    }
+                    float speed = b.getBreakSpeed(p);
+                    if (speed <= 0) {
+                        i++;
+                        blocked++;
+                        continue;
+                    }
+                    double cost = Math.ceil(1.0 / speed);
+                    if (budget < cost) {
+                        p.sendBlockDamage(b.getLocation(), (float) Math.min(0.99, budget / cost));
+                        break;
+                    }
+                    budget -= cost;
+                    if (p.breakBlock(b)) {
+                        broken++;
+                    } else {
+                        blocked++;
+                    }
+                    i++;
+                    n++;
+                }
+                if (!done && ticks % 10 == 0) {
+                    plugin.msg().actionBar(p, "build.breaking", "done", i, "total", blocks.size());
+                }
+                if (done || i >= blocks.size()) {
+                    cancel();
+                    busy.remove(id);
+                    stop.remove(id);
+                    if (p.isOnline()) {
+                        plugin.msg().send(p, blocked > 0 ? "build.broken-some" : "build.broken-survival", "count", broken,
+                                "blocked", blocked);
+                    }
+                }
+            }
+        }.runTaskTimer(plugin, 1L, 1L);
     }
 
     private void report(Player p, int[] stats) {
@@ -1359,6 +1458,9 @@ public final class BuildManager implements Listener {
 
     public void cancel(Player p) {
         BuildSession s = session(p);
+        if (busy.contains(p.getUniqueId())) {
+            stop.add(p.getUniqueId());
+        }
         s.cancel();
         if (s.task == Task.PASTE) {
             s.task = Task.BUILD;

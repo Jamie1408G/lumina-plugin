@@ -116,8 +116,8 @@ public final class BuildMenu implements InventoryHolder {
                 "Off: only /build opens it", "Click to switch"));
         inv.setItem(40, item(Material.KNOWLEDGE_BOOK, "How it works", false,
                 "Hold blocks (or a Lumina light) and right-click", "each point of the shape: you see it first.",
-                "Left-click in the air: start over.", "Creative: left-click points to break a shape.",
-                "Survival: blocks come from your inventory."));
+                "Left-click the points: breaks the same shape", "(survival: with your tool, as long as mining).",
+                "Left-click in the air: start over.", "Survival: blocks come from your inventory."));
 
         inv.setItem(45, item(Material.ARROW, "Undo", false, "Take back your last build (" + s.undo.size() + ")"));
         inv.setItem(46, item(Material.SPECTRAL_ARROW, "Redo", false, "Do it again (" + s.redo.size() + ")"));
