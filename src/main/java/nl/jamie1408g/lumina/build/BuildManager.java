@@ -526,8 +526,14 @@ public final class BuildManager implements Listener {
         if (s == null || !p.hasPermission(PERMISSION) || !canBuild(p)) {
             return;
         }
-        Source src = source(p, s);
         Action a = event.getAction();
+        // Litematica's Easy Place (and printer mods) click the exact empty spot where a block goes. The game's own
+        // crosshair can never target an empty (air) block, so such a click comes from a mod: leave it to the game,
+        // so Easy Place puts the block where the schematic says, with any build mode on.
+        if (a == Action.RIGHT_CLICK_BLOCK && event.getClickedBlock() != null && event.getClickedBlock().getType().isAir()) {
+            return;
+        }
+        Source src = source(p, s);
         boolean leftClick = a == Action.LEFT_CLICK_BLOCK || a == Action.LEFT_CLICK_AIR;
         // Left-click breaks the same shape: in creative in every mode, in survival in the shape modes
         // (single stays normal mining there).
