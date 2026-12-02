@@ -67,6 +67,7 @@ public final class BuildSession {
     public final Map<Pos, BlockData> previewed = new HashMap<>();
     public String previewWorld;
     public String previewKey = "";
+    public java.util.UUID outline; // the glowing outline past the game's 64-block reach (never saved)
 
     public final Deque<Operation> undo = new ArrayDeque<>();
     public final Deque<Operation> redo = new ArrayDeque<>();

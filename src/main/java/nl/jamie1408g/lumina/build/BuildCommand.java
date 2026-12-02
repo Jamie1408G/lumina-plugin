@@ -254,7 +254,7 @@ public final class BuildCommand implements TabExecutor {
                 case "mirror" -> out.addAll(List.of("x", "y", "z", "here", "even", "odd", "off"));
                 case "radial" -> out.addAll(List.of("4", "6", "8", "here", "alternate", "on", "off"));
                 case "array" -> out.addAll(List.of("1", "0", "on", "off"));
-                case "reach" -> out.addAll(List.of("8", "16", "32", "64"));
+                case "reach" -> out.addAll(List.of("8", "16", "32", "64", "128", "256", "500", "1000"));
                 case "random", "randomizer", "preview", "key", "dots" -> out.addAll(List.of("on", "off"));
                 default -> {
                 }

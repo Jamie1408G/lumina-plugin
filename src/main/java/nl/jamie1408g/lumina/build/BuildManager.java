@@ -35,6 +35,7 @@ import org.bukkit.block.data.type.RedstoneWire;
 import org.bukkit.block.data.type.Stairs;
 import org.bukkit.block.data.type.Wall;
 import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntitySnapshot;
@@ -63,7 +64,10 @@ import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.BoundingBox;
 import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
+import org.joml.AxisAngle4f;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -82,8 +86,9 @@ import java.util.function.Function;
  * shape point by point, with a preview only you can see. Undo, redo, copy and paste, replace
  * modes, a randomizer, and array / mirror / radial copies, like the mod.
  *
- * <p>Long reach: while a mode is on, the game's own block reach is raised to your build reach, so the normal
- * block outline shows on blocks that far away, and whatever is outlined can be placed against and broken.
+ * <p>Long reach (up to 1000 blocks in creative, 300 in survival): while a mode is on, the game's own block reach is raised to your build reach,
+ * so the normal block outline shows on blocks up to 64 away (the game's limit); further than that Advanced Building
+ * draws a glowing outline of its own. Whatever is outlined can be placed against and broken.
  *
  * <p>Survival: every block comes out of your inventory, the reach is shorter, replacing and breaking
  * shapes are creative only. At most 5000 blocks per build (config: build.max-blocks). Every block goes through the normal place and
@@ -118,8 +123,8 @@ public final class BuildManager implements Listener {
     private int tick;
 
     int maxBlocks = 5000;
-    int reachCreative = 64;
-    int reachSurvival = 8;
+    int reachCreative = 1000;
+    int reachSurvival = 300;
     int previewMax = 4096;
     int perTick = 2000;
     int history = 20;
@@ -134,8 +139,8 @@ public final class BuildManager implements Listener {
     public void load() {
         var c = plugin.getConfig();
         maxBlocks = Math.max(1, c.getInt("build.max-blocks", 5000));
-        reachCreative = Math.max(5, c.getInt("build.max-reach-creative", 64));
-        reachSurvival = Math.max(5, c.getInt("build.max-reach-survival", 8));
+        reachCreative = Math.max(5, c.getInt("build.reach-creative", 1000));
+        reachSurvival = Math.max(5, c.getInt("build.reach-survival", 300));
         previewMax = Math.max(0, c.getInt("build.preview-max-blocks", 4096));
         perTick = Math.max(100, c.getInt("build.blocks-per-tick", 2000));
         history = Math.max(1, c.getInt("build.undo-steps", 20));
@@ -159,6 +164,7 @@ public final class BuildManager implements Listener {
             BuildSession s = sessions.get(p.getUniqueId());
             if (s != null) {
                 clearPreview(p, s);
+                removeOutline(s);
             }
             syncReach(p, null);
         }
@@ -212,6 +218,129 @@ public final class BuildManager implements Listener {
      * Off again with Disable, in adventure or spectator, without the permission, and when leaving. The modifier has
      * its own key, so a leftover one (after a crash) is found and fixed on the next join.
      */
+    private boolean longReach(Player p, BuildSession s) {
+        return s != null && p.isOnline() && p.hasPermission(PERMISSION) && canBuild(p)
+                && (s.task != Task.BUILD || s.mode != BuildMode.DISABLE);
+    }
+
+    /** The game never reaches further than this (block_interaction_range tops out at 64). */
+    private static final double GAME_REACH_LIMIT = 64;
+
+    /** How far the game itself outlines and clicks blocks for this player right now. */
+    private static double gameReach(Player p) {
+        AttributeInstance range = p.getAttribute(Attribute.BLOCK_INTERACTION_RANGE);
+        return range == null ? 4.5 : range.getValue();
+    }
+
+    /**
+     * How far a look may be traced: the build reach, but never into chunks that aren't loaded (a 1000-block
+     * reach must not make the server load land) and never past what the player's game shows (view distance).
+     */
+    private double traceDistance(Player p, BuildSession s) {
+        double max = reach(p, s);
+        if (max <= GAME_REACH_LIMIT) {
+            return max;
+        }
+        World w = p.getWorld();
+        int view = Math.max(2, Math.min(p.getClientViewDistance(), w.getViewDistance()));
+        max = Math.min(max, view * 16.0);
+        Location eye = p.getEyeLocation();
+        Vector d = eye.getDirection().normalize();
+        // walk the chunk columns along the look (2D DDA) and stop just before the first one that isn't loaded
+        double ox = eye.getX(), oz = eye.getZ(), dx = d.getX(), dz = d.getZ();
+        int cx = Math.floorDiv((int) Math.floor(ox), 16), cz = Math.floorDiv((int) Math.floor(oz), 16);
+        int stepX = dx > 0 ? 1 : -1, stepZ = dz > 0 ? 1 : -1;
+        double tMaxX = Math.abs(dx) < 1e-9 ? Double.MAX_VALUE : ((dx > 0 ? (cx + 1) * 16.0 : cx * 16.0) - ox) / dx;
+        double tMaxZ = Math.abs(dz) < 1e-9 ? Double.MAX_VALUE : ((dz > 0 ? (cz + 1) * 16.0 : cz * 16.0) - oz) / dz;
+        double tDX = Math.abs(dx) < 1e-9 ? Double.MAX_VALUE : 16.0 / Math.abs(dx);
+        double tDZ = Math.abs(dz) < 1e-9 ? Double.MAX_VALUE : 16.0 / Math.abs(dz);
+        double entered = 0;
+        while (true) {
+            if (!w.isChunkLoaded(cx, cz)) {
+                return Math.max(1, entered - 0.05);
+            }
+            double next = Math.min(tMaxX, tMaxZ);
+            if (next >= max) {
+                return max;
+            }
+            entered = next;
+            if (tMaxX < tMaxZ) {
+                cx += stepX;
+                tMaxX += tDX;
+            } else {
+                cz += stepZ;
+                tMaxZ += tDZ;
+            }
+        }
+    }
+
+    /** The block you look at (and its face), up to your build reach, loaded chunks only. */
+    private RayTraceResult look(Player p, BuildSession s) {
+        return p.rayTraceBlocks(traceDistance(p, s), FluidCollisionMode.NEVER);
+    }
+
+    /**
+     * Further away than the game outlines (64 blocks): a glowing outline only this player sees, on the block they
+     * look at, so what is about to be placed against or broken is always marked.
+     */
+    private void outline(Player p, BuildSession s) {
+        Block target = null;
+        if (longReach(p, s) && !busy.contains(p.getUniqueId()) && reach(p, s) > gameReach(p) + 0.5) {
+            RayTraceResult r = look(p, s);
+            if (r != null && r.getHitBlock() != null
+                    && r.getHitPosition().distance(p.getEyeLocation().toVector()) > gameReach(p)) {
+                target = r.getHitBlock();
+            }
+        }
+        Entity old = s.outline == null ? null : Bukkit.getEntity(s.outline);
+        if (target == null) {
+            removeOutline(s);
+            return;
+        }
+        Location at = target.getLocation();
+        if (old instanceof BlockDisplay d && d.isValid() && d.getWorld().equals(at.getWorld())) {
+            Location now = d.getLocation();
+            if (now.getBlockX() != at.getBlockX() || now.getBlockY() != at.getBlockY() || now.getBlockZ() != at.getBlockZ()) {
+                d.teleport(at);
+            }
+            return;
+        }
+        removeOutline(s);
+        BlockDisplay d = at.getWorld().spawn(at, BlockDisplay.class, e -> {
+            e.setVisibleByDefault(false);
+            e.setPersistent(false);
+            e.setBlock(Material.WHITE_STAINED_GLASS.createBlockData());
+            e.setTransformation(new Transformation(new Vector3f(-0.01f, -0.01f, -0.01f), new AxisAngle4f(),
+                    new Vector3f(1.02f, 1.02f, 1.02f), new AxisAngle4f()));
+            e.setGlowing(true);
+            e.setGlowColorOverride(Color.WHITE);
+            e.setBrightness(new Display.Brightness(15, 15));
+            e.setViewRange(16f);
+            e.addScoreboardTag("lumina_build_outline");
+        });
+        p.showEntity(plugin, d);
+        s.outline = d.getUniqueId();
+    }
+
+    /** Looking at a block further away than the game reaches (so only Advanced Building can click it)? */
+    private boolean beyondGame(Player p, BuildSession s) {
+        if (reach(p, s) <= gameReach(p) + 0.5) {
+            return false;
+        }
+        RayTraceResult r = look(p, s);
+        return r != null && r.getHitBlock() != null && r.getHitPosition().distance(p.getEyeLocation().toVector()) > gameReach(p);
+    }
+
+    private static void removeOutline(BuildSession s) {
+        if (s.outline != null) {
+            Entity e = Bukkit.getEntity(s.outline);
+            if (e != null) {
+                e.remove();
+            }
+            s.outline = null;
+        }
+    }
+
     void syncReach(Player p, BuildSession s) {
         AttributeInstance range = p.getAttribute(Attribute.BLOCK_INTERACTION_RANGE);
         if (range == null) {
@@ -225,10 +354,9 @@ public final class BuildManager implements Listener {
             }
         }
         double add = 0;
-        if (s != null && p.isOnline() && p.hasPermission(PERMISSION) && canBuild(p)
-                && (s.task != Task.BUILD || s.mode != BuildMode.DISABLE)) {
+        if (longReach(p, s)) {
             double normal = range.getValue() - (ours == null ? 0 : ours.getAmount());
-            add = Math.max(0, reach(p, s) - normal);
+            add = Math.max(0, Math.min(reach(p, s), GAME_REACH_LIMIT) - normal);
         }
         if (ours != null && Math.abs(ours.getAmount() - add) < 0.01) {
             return;
@@ -330,7 +458,7 @@ public final class BuildManager implements Listener {
 
     /** The block a shape starts at: the block you look at, or the empty space in front of it. */
     private Pos firstTarget(Player p, BuildSession s, boolean onBlock, BlockFace[] face) {
-        RayTraceResult r = p.rayTraceBlocks(reach(p, s), FluidCollisionMode.NEVER);
+        RayTraceResult r = look(p, s);
         if (r == null || r.getHitBlock() == null || r.getHitBlockFace() == null) {
             return null;
         }
@@ -404,7 +532,8 @@ public final class BuildManager implements Listener {
         // Left-click breaks the same shape: in creative in every mode, in survival in the shape modes
         // (single stays normal mining there).
         boolean breaks = s.task == Task.BUILD && s.mode != BuildMode.DISABLE
-                && (p.getGameMode() == GameMode.CREATIVE || s.mode.clicks >= 2);
+                && (p.getGameMode() == GameMode.CREATIVE || s.mode.clicks >= 2
+                    || (a == Action.LEFT_CLICK_AIR && !busy.contains(p.getUniqueId()) && beyondGame(p, s)));
         boolean active = s.task != Task.BUILD || (s.mode != BuildMode.DISABLE && (src != null || (leftClick && breaks)));
         if (!active) {
             return;
@@ -1285,6 +1414,7 @@ public final class BuildManager implements Listener {
                     syncReach(p, s); // mode, game mode, permission or reach changed: the outline follows
                 }
                 preview(p, s);
+                outline(p, s);
                 if (tick % 5 == 0 && s.showPlanes) {
                     planes(p, s);
                 }
@@ -1361,8 +1491,8 @@ public final class BuildManager implements Listener {
                 BlockData lightGhost = Material.LIGHT_BLUE_STAINED_GLASS.createBlockData();
                 for (Placement pl : plan) {
                     Pos q = pl.pos();
-                    if (!inWorld(w, q.y())) {
-                        continue;
+                    if (!inWorld(w, q.y()) || !w.isChunkLoaded(q.x() >> 4, q.z() >> 4)) {
+                        continue; // far shapes: never load chunks just for a preview
                     }
                     Block b = w.getBlockAt(q.x(), q.y(), q.z());
                     if (s.breaking) {
@@ -1401,7 +1531,7 @@ public final class BuildManager implements Listener {
     }
 
     private BlockFace lookFace(Player p, BuildSession s) {
-        RayTraceResult r = p.rayTraceBlocks(reach(p, s), FluidCollisionMode.NEVER);
+        RayTraceResult r = look(p, s);
         return r == null || r.getHitBlockFace() == null ? BlockFace.UP : r.getHitBlockFace();
     }
 
@@ -1412,8 +1542,9 @@ public final class BuildManager implements Listener {
             s.previewed.clear();
         }
         List<BlockState> send = new ArrayList<>();
+        want.keySet().removeIf(q -> !w.isChunkLoaded(q.x() >> 4, q.z() >> 4));
         for (Map.Entry<Pos, BlockData> old : s.previewed.entrySet()) {
-            if (!want.containsKey(old.getKey())) {
+            if (!want.containsKey(old.getKey()) && w.isChunkLoaded(old.getKey().x() >> 4, old.getKey().z() >> 4)) {
                 send.add(w.getBlockAt(old.getKey().x(), old.getKey().y(), old.getKey().z()).getState());
             }
         }
@@ -1451,7 +1582,9 @@ public final class BuildManager implements Listener {
         if (w != null && w.equals(p.getWorld())) {
             List<BlockState> send = new ArrayList<>();
             for (Pos q : s.previewed.keySet()) {
-                send.add(w.getBlockAt(q.x(), q.y(), q.z()).getState());
+                if (w.isChunkLoaded(q.x() >> 4, q.z() >> 4)) {
+                    send.add(w.getBlockAt(q.x(), q.y(), q.z()).getState());
+                }
             }
             p.sendBlockChanges(send);
         }
@@ -1543,6 +1676,9 @@ public final class BuildManager implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         syncReach(event.getPlayer(), null); // never saved with the player: back to normal reach when leaving
         BuildSession s = sessions.remove(event.getPlayer().getUniqueId());
+        if (s != null) {
+            removeOutline(s);
+        }
         busy.remove(event.getPlayer().getUniqueId());
         if (s != null) {
             s.previewed.clear();
@@ -1556,6 +1692,7 @@ public final class BuildManager implements Listener {
             s.cancel();
             s.previewed.clear();
             s.previewKey = "";
+            removeOutline(s);
         }
     }
 
