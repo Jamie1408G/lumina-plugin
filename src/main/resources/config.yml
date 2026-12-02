@@ -320,10 +320,13 @@ autosave-minutes: 5
 build:
   # Most blocks one build may place or break, in every mode.
   max-blocks: 5000
-  # How far away players can build. While Advanced Building is on, the normal block outline (and normal
-  # placing and mining) reaches this far too, up to the reach set in the build menu.
-  max-reach-creative: 64
-  max-reach-survival: 8
+  # How far away players can build (each player picks their own reach in the build menu, up to this).
+  # While Advanced Building is on, the game's own block outline (and normal placing and mining) reaches
+  # that far, up to 64 blocks (the game's limit); further away Advanced Building draws a glowing outline
+  # itself. Far looks only go as far as loaded chunks and the player's view distance.
+  # (New names: old max-reach-creative / max-reach-survival lines are no longer read.)
+  reach-creative: 1000
+  reach-survival: 300
   # Bigger shapes are built but not previewed.
   preview-max-blocks: 4096
   # Big builds are spread over several ticks: this many blocks per tick.

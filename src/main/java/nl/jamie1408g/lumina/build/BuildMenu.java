@@ -108,7 +108,7 @@ public final class BuildMenu implements InventoryHolder {
         inv.setItem(34, item(Material.BUNDLE, "Randomizer: " + on(s.randomizer), s.randomizer,
                 "Places random blocks from your hotbar", "(more of a block = more often)", "Click to switch"));
         inv.setItem(35, item(Material.SPYGLASS, "Reach: " + ChatColor.AQUA + s.reach + " blocks", false,
-                "How far away you can build", "Left: +4, right: -4"));
+                "How far away you can build", "Left: more, right: less", "Shift: double / half"));
 
         inv.setItem(36, item(Material.GLASS, "Preview: " + on(s.preview), s.preview, "Ghost blocks only you see", "Click to switch"));
         inv.setItem(37, item(Material.GLOWSTONE_DUST, "Show mirror/radial dots: " + on(s.showPlanes), s.showPlanes, "Click to switch"));
@@ -174,7 +174,11 @@ public final class BuildMenu implements InventoryHolder {
             case 31 -> s.arrayCount = clamp(s.arrayCount + (less ? -step : step), 1, 100);
             case 33 -> s.radialAlternate = !s.radialAlternate;
             case 34 -> s.randomizer = !s.randomizer;
-            case 35 -> s.reach = clamp(s.reach + (less ? -4 : 4), 5, build.reachCreative);
+            case 35 -> {
+                int by = s.reach < 64 ? 4 : s.reach < 256 ? 16 : 64;
+                int to = type.isShiftClick() ? (less ? s.reach / 2 : s.reach * 2) : s.reach + (less ? -by : by);
+                s.reach = clamp(to, 5, build.reachCreative);
+            }
             case 36 -> s.preview = !s.preview;
             case 37 -> s.showPlanes = !s.showPlanes;
             case 38 -> s.menuKey = !s.menuKey;
