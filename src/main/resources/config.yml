@@ -320,7 +320,8 @@ autosave-minutes: 5
 build:
   # Most blocks one build may place or break, in every mode.
   max-blocks: 5000
-  # How far away players can build.
+  # How far away players can build. While Advanced Building is on, the normal block outline (and normal
+  # placing and mining) reaches this far too, up to the reach set in the build menu.
   max-reach-creative: 64
   max-reach-survival: 8
   # Bigger shapes are built but not previewed.

@@ -23,6 +23,9 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.BlockState;
@@ -48,9 +51,11 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerGameModeChangeEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.persistence.PersistentDataType;
@@ -77,6 +82,9 @@ import java.util.function.Function;
  * shape point by point, with a preview only you can see. Undo, redo, copy and paste, replace
  * modes, a randomizer, and array / mirror / radial copies, like the mod.
  *
+ * <p>Long reach: while a mode is on, the game's own block reach is raised to your build reach, so the normal
+ * block outline shows on blocks that far away, and whatever is outlined can be placed against and broken.
+ *
  * <p>Survival: every block comes out of your inventory, the reach is shorter, replacing and breaking
  * shapes are creative only. At most 5000 blocks per build (config: build.max-blocks). Every block goes through the normal place and
  * break checks, so protection plugins (and Lumina's own property rules) decide where it's allowed.
@@ -101,6 +109,7 @@ public final class BuildManager implements Listener {
 
     private final LuminaPlugin plugin;
     private final NamespacedKey settingsKey;
+    private final NamespacedKey reachKey;
     private final Map<UUID, BuildSession> sessions = new HashMap<>();
     private final Set<UUID> busy = new HashSet<>();
     private final Set<UUID> stop = new HashSet<>();
@@ -119,6 +128,7 @@ public final class BuildManager implements Listener {
     public BuildManager(LuminaPlugin plugin) {
         this.plugin = plugin;
         this.settingsKey = new NamespacedKey(plugin, "build_settings");
+        this.reachKey = new NamespacedKey(plugin, "build_reach");
     }
 
     public void load() {
@@ -135,6 +145,9 @@ public final class BuildManager implements Listener {
         }
         previewTask = Bukkit.getScheduler().runTaskTimer(plugin, this::previewAll, 2L, 2L);
         QuickActions.install(plugin);
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            syncReach(p, existing(p));
+        }
     }
 
     public void stop() {
@@ -147,6 +160,7 @@ public final class BuildManager implements Listener {
             if (s != null) {
                 clearPreview(p, s);
             }
+            syncReach(p, null);
         }
     }
 
@@ -174,6 +188,7 @@ public final class BuildManager implements Listener {
     public void save(Player p, BuildSession s) {
         p.getPersistentDataContainer().set(settingsKey, PersistentDataType.STRING, s.save());
         s.previewKey = ""; // settings changed: redraw the preview
+        syncReach(p, s);
     }
 
     /** The most blocks one build may place or break: the same in every mode. */
@@ -187,6 +202,43 @@ public final class BuildManager implements Listener {
 
     private static boolean canBuild(Player p) {
         return p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SURVIVAL;
+    }
+
+    /**
+     * Long reach. While Advanced Building is on (any mode but Disable, or copying / pasting), the player's own
+     * block reach (the block_interaction_range attribute) goes up to their build reach. The game then draws the
+     * normal block outline on blocks that far away, and the client and server both accept clicks on them, so
+     * placing and breaking work on anything that is outlined (survival mining too, up to the survival reach).
+     * Off again with Disable, in adventure or spectator, without the permission, and when leaving. The modifier has
+     * its own key, so a leftover one (after a crash) is found and fixed on the next join.
+     */
+    void syncReach(Player p, BuildSession s) {
+        AttributeInstance range = p.getAttribute(Attribute.BLOCK_INTERACTION_RANGE);
+        if (range == null) {
+            return;
+        }
+        AttributeModifier ours = null;
+        for (AttributeModifier m : range.getModifiers()) {
+            if (reachKey.equals(m.getKey())) {
+                ours = m;
+                break;
+            }
+        }
+        double add = 0;
+        if (s != null && p.isOnline() && p.hasPermission(PERMISSION) && canBuild(p)
+                && (s.task != Task.BUILD || s.mode != BuildMode.DISABLE)) {
+            double normal = range.getValue() - (ours == null ? 0 : ours.getAmount());
+            add = Math.max(0, reach(p, s) - normal);
+        }
+        if (ours != null && Math.abs(ours.getAmount() - add) < 0.01) {
+            return;
+        }
+        if (ours != null) {
+            range.removeModifier(ours);
+        }
+        if (add > 0) {
+            range.addModifier(new AttributeModifier(reachKey, add, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.ANY));
+        }
     }
 
     /** True when a click of this player is a Advanced Building click (other Lumina features leave it alone). */
@@ -1229,6 +1281,9 @@ public final class BuildManager implements Listener {
                 continue;
             }
             try {
+                if (tick % 5 == 0) {
+                    syncReach(p, s); // mode, game mode, permission or reach changed: the outline follows
+                }
                 preview(p, s);
                 if (tick % 5 == 0 && s.showPlanes) {
                     planes(p, s);
@@ -1480,7 +1535,13 @@ public final class BuildManager implements Listener {
     }
 
     @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        syncReach(event.getPlayer(), existing(event.getPlayer()));
+    }
+
+    @EventHandler
     public void onQuit(PlayerQuitEvent event) {
+        syncReach(event.getPlayer(), null); // never saved with the player: back to normal reach when leaving
         BuildSession s = sessions.remove(event.getPlayer().getUniqueId());
         busy.remove(event.getPlayer().getUniqueId());
         if (s != null) {
@@ -1500,10 +1561,12 @@ public final class BuildManager implements Listener {
 
     @EventHandler
     public void onGameMode(PlayerGameModeChangeEvent event) {
-        BuildSession s = sessions.get(event.getPlayer().getUniqueId());
+        Player p = event.getPlayer();
+        BuildSession s = sessions.get(p.getUniqueId());
         if (s != null) {
             s.cancel();
-            clearPreview(event.getPlayer(), s);
+            clearPreview(p, s);
+            Bukkit.getScheduler().runTask(plugin, () -> syncReach(p, s)); // after the switch: creative and survival reach differ
         }
     }
 
