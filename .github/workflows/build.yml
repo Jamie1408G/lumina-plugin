@@ -315,7 +315,7 @@ jobs:
           grep -q 'sign: psd-towards-lm1' plugins/Lumina/signs.yml || { echo "::error::The placed sign was not saved to signs.yml"; exit 1; }
           # Aero speakers: listed, placed (9 model parts), a taken spot and a bad radius refused, a second
           # one placed, listed, the first removed, the console usage shown, and the second one saved.
-          for want in 'Aero speakers: 0 placed (sound lumina:ambient.frutiger_aero, 205 s loop)' \
+          for want in 'Aero speakers: 0 placed (sound lumina:aero, 205 s loop)' \
                       'Aero speaker #1 placed at 13, -59, 2: everyone within 24 blocks hears it, volume 0.8.' \
                       'Test passed. Count: 9' "There's already an Aero speaker at 13, -59, 2." \
                       'The radius is 4 to 128 blocks and the volume 0.05 to 1.' \

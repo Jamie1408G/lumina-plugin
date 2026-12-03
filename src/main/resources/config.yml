@@ -360,7 +360,7 @@ events:
 ambient:
   enabled: true
   # The sound to play and how long it lasts (it starts again when it ends).
-  sound: lumina:ambient.frutiger_aero
+  sound: lumina:aero
   length-seconds: 205
   # Which volume slider players use for it: ambient, music, records, master, ...
   category: ambient

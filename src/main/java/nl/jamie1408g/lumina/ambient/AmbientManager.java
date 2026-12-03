@@ -41,7 +41,7 @@ import java.util.UUID;
  * Aero speakers: a glossy orb (block displays, see {@link AmbientModel}) that plays music around
  * it on a loop. Every player within a speaker's radius hears the sound coming from the orb, getting
  * quieter further away; walking out of range stops it. The sound itself (by default
- * lumina:ambient.frutiger_aero) is in the Lumina_MLRT_aero resource pack, so players need that pack.
+ * lumina:aero) is in the Lumina_MLRT_aero resource pack, so players need that pack.
  * Saved in ambient.yml; the displays are kept by the world.
  */
 public final class AmbientManager implements Listener {
@@ -64,7 +64,7 @@ public final class AmbientManager implements Listener {
     private BukkitTask task;
 
     private boolean enabled = true;
-    private String sound = "lumina:ambient.frutiger_aero";
+    private String sound = "lumina:aero";
     private long lengthMillis = 205_000;
     private SoundCategory category = SoundCategory.AMBIENT;
     private double packRange = 24;
@@ -98,7 +98,7 @@ public final class AmbientManager implements Listener {
         stopAll();
         ConfigurationSection c = plugin.getConfig().getConfigurationSection("ambient");
         enabled = c == null || c.getBoolean("enabled", true);
-        sound = c == null ? "lumina:ambient.frutiger_aero" : c.getString("sound", "lumina:ambient.frutiger_aero");
+        sound = c == null ? "lumina:aero" : c.getString("sound", "lumina:aero");
         lengthMillis = Math.round(1000 * Math.max(1.0, c == null ? 205 : c.getDouble("length-seconds", 205)));
         packRange = Math.max(1, c == null ? 24 : c.getDouble("pack-range", 24));
         defaultRadius = clampRadius(c == null ? 24 : c.getDouble("default-radius", 24));

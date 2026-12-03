@@ -61,7 +61,7 @@ Een Aero-speaker is een glanzende glazen bol met een gloeiende kern op een witte
 - **Weghalen:** `/lumina ambient remove` (de dichtstbijzijnde, tot 8 blokken ver). **Overzicht:** `/lumina ambient list`.
 - **Console:** `/lumina ambient place <bereik> <volume> <x> <y> <z> [wereld]` en `/lumina ambient remove <x> <y> <z> [wereld]`.
 - **Recht:** `lumina.admin.ambient` (zit in `lumina.admin`).
-- **Geluid:** standaard `lumina:ambient.frutiger_aero` (3:25). Dat staat in de resourcepack **Lumina_MLRT_aero**: spelers horen het alleen met die pack. Een ander nummer? Zet het in de pack en pas `ambient.sound` en `ambient.length-seconds` aan.
+- **Geluid:** standaard `lumina:aero` (3:25). Dat staat in de resourcepack **Lumina_MLRT_aero**: spelers horen het alleen met die pack. Een ander nummer? Zet het in de pack en pas `ambient.sound` en `ambient.length-seconds` aan.
 - Staan er twee speakers dicht bij elkaar, dan hoor je alleen de dichtstbijzijnde. Bij een bereik groter dan 24 (`ambient.pack-range`, de fade-afstand in de pack) speelt hij op vol volume zodat hij zo ver reikt.
 
 ## Goed om te weten
