@@ -71,6 +71,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
     private SignageManager signs;
     private LightManager lights;
     private nl.jamie1408g.lumina.lights.LightItems lightItems;
+    private nl.jamie1408g.lumina.ambient.AmbientManager ambient;
     private nl.jamie1408g.lumina.build.BuildManager build;
     private nl.jamie1408g.lumina.events.EventManager events;
     private BukkitTask autosave;
@@ -126,6 +127,8 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         lights.load();
         lightItems = new nl.jamie1408g.lumina.lights.LightItems(this);
         lightItems.registerRecipes();
+        ambient = new nl.jamie1408g.lumina.ambient.AmbientManager(this);
+        ambient.load();
         build = new nl.jamie1408g.lumina.build.BuildManager(this);
         build.load();
         events = new nl.jamie1408g.lumina.events.EventManager(this);
@@ -133,6 +136,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
 
         Bukkit.getPluginManager().registerEvents(this, this);
         Bukkit.getPluginManager().registerEvents(lightItems, this);
+        Bukkit.getPluginManager().registerEvents(ambient, this);
         Bukkit.getPluginManager().registerEvents(build, this);
         Bukkit.getPluginManager().registerEvents(events, this);
         Bukkit.getPluginManager().registerEvents(gates, this);
@@ -176,6 +180,9 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         }
         if (build != null) {
             build.stop();
+        }
+        if (ambient != null) {
+            ambient.stop();
         }
         if (events != null) {
             events.stop();
@@ -228,6 +235,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         signs.load();
         lights.load();
         lightItems.registerRecipes(); // their names and descriptions come from messages.yml
+        ambient.load();
         build.load();
         events.save();
         events.load();
@@ -321,6 +329,10 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
 
     public nl.jamie1408g.lumina.lights.LightItems lightItems() {
         return lightItems;
+    }
+
+    public nl.jamie1408g.lumina.ambient.AmbientManager ambient() {
+        return ambient;
     }
 
     public nl.jamie1408g.lumina.build.BuildManager build() {

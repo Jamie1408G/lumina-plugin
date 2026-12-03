@@ -24,16 +24,18 @@ jobs:
         run: echo "::add-matcher::.github/maven-problem-matcher.json"
 
       # The shapes of Advanced Building and the light fixtures are plain Java: test them before building.
-      - name: Plain Java tests (build shapes, lights, event times)
+      - name: Plain Java tests (build shapes, lights, event times, Aero speaker)
         run: |
           mkdir -p /tmp/geo
           javac -d /tmp/geo src/main/java/nl/jamie1408g/lumina/build/BuildMode.java src/main/java/nl/jamie1408g/lumina/build/Shapes.java \
             src/main/java/nl/jamie1408g/lumina/lights/LightModel.java src/main/java/nl/jamie1408g/lumina/events/EventTime.java \
+            src/main/java/nl/jamie1408g/lumina/ambient/AmbientModel.java \
             .github/tests/nl/jamie1408g/lumina/build/ShapeTest.java .github/tests/nl/jamie1408g/lumina/lights/LightTest.java \
-            .github/tests/nl/jamie1408g/lumina/events/EventTimeTest.java
+            .github/tests/nl/jamie1408g/lumina/events/EventTimeTest.java .github/tests/nl/jamie1408g/lumina/ambient/AmbientTest.java
           java -cp /tmp/geo nl.jamie1408g.lumina.build.ShapeTest
           java -cp /tmp/geo nl.jamie1408g.lumina.lights.LightTest
           java -cp /tmp/geo nl.jamie1408g.lumina.events.EventTimeTest
+          java -cp /tmp/geo nl.jamie1408g.lumina.ambient.AmbientTest
 
       - name: Build
         run: mvn -B -U package -Dbuild.number=${{ github.run_number }}
@@ -198,7 +200,11 @@ jobs:
                      "build help" "events list" "events approve 99" \
                      "lumina light place oak-coffer-white default 2 12 -57 14 down x" "lumina light place strip-white 15 1 7 -57 14 down" \
                      "fill 2 -57 20 6 -57 23 minecraft:stone" "lumina light place spruce-coffer default 3x2 2 -57 20 down x" \
-                     "execute if block 4 -58 21 minecraft:light"; do
+                     "execute if block 4 -58 21 minecraft:light" \
+                     "lumina ambient list" "lumina ambient place 24 0.8 13 -59 2" "execute if entity @e[tag=lumina_ambient]" \
+                     "lumina ambient place 24 0.8 13 -59 2" "lumina ambient place 500 0.8 13 -59 4" \
+                     "lumina ambient place 16 0.5 13 -59 4" "lumina ambient list" "lumina ambient remove 13 -59 2" \
+                     "lumina ambient place"; do
             echo "$cmd" >&3
             sleep 1
           done
@@ -307,6 +313,18 @@ jobs:
           grep -qE 'Test passed\. Count: 8$' lumina.log || { echo "::error::Lights: after removing the strips only the 8 napier parts should be left"; exit 1; }
           grep -q 'type: napier' plugins/Lumina/lights.yml && grep -q 'level: 12' plugins/Lumina/lights.yml || { echo "::error::Lights were not saved"; exit 1; }
           grep -q 'sign: psd-towards-lm1' plugins/Lumina/signs.yml || { echo "::error::The placed sign was not saved to signs.yml"; exit 1; }
+          # Aero speakers: listed, placed (9 model parts), a taken spot and a bad radius refused, a second
+          # one placed, listed, the first removed, the console usage shown, and the second one saved.
+          for want in 'Aero speakers: 0 placed (sound lumina:ambient.frutiger_aero, 205 s loop)' \
+                      'Aero speaker #1 placed at 13, -59, 2: everyone within 24 blocks hears it, volume 0.8.' \
+                      'Test passed. Count: 9' "There's already an Aero speaker at 13, -59, 2." \
+                      'The radius is 4 to 128 blocks and the volume 0.05 to 1.' \
+                      'Aero speaker #2 placed at 13, -59, 4: everyone within 16 blocks hears it, volume 0.5.' \
+                      '13, -59, 4 | radius 16, volume 0.5' 'Aero speaker #1 removed.' \
+                      'From the console: /lumina ambient place <radius> <volume> <x> <y> <z> [world]'; do
+            grep -qF "$want" lumina.log || { echo "::error::Aero speakers: missing '$want'"; exit 1; }
+          done
+          grep -q 'radius: 16' plugins/Lumina/ambient.yml && ! grep -q 'z: 2$' plugins/Lumina/ambient.yml || { echo "::error::Aero speakers were not saved right"; exit 1; }
           # Lumina no longer touches TrainCarts' realtime physics.
           grep -qiE '\[Lumina\].*realtime' lumina.log && { echo "::error::Lumina still mentions realtime trains"; exit 1; }
           # Datapack timing: hooked into the server, measured the test datapack, and the guard slowed it down.
