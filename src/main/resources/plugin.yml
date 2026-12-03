@@ -76,6 +76,7 @@ permissions:
       lumina.admin.network: true
       lumina.admin.signs: true
       lumina.admin.lights: true
+      lumina.admin.ambient: true
       lumina.build: true
       lumina.admin.events: true
       lumina.admin.eco: true
@@ -101,6 +102,9 @@ permissions:
     default: op
   lumina.admin.lights:
     description: Place modern light fixtures with real light (/lumina light)
+    default: op
+  lumina.admin.ambient:
+    description: Place and remove Aero speakers that play music around them (/lumina ambient)
     default: op
   lumina.lights.place:
     description: Put up and take down light items made in a stonecutter

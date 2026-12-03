@@ -351,3 +351,24 @@ events:
   max-proposals-per-player: 3
   # How far ahead events can be planned, in days.
   max-days-ahead: 90
+
+# ---------- Aero speakers ----------
+# /lumina ambient place puts an Aero speaker (a glossy glowing orb) where you look. It plays music
+# on a loop to every player within its radius, coming from the orb and getting quieter further away;
+# walking away stops it. The sound is in the Lumina_MLRT_aero resource pack, so players only hear it
+# with that pack loaded. Existing speakers: /lumina ambient list. Staff need lumina.admin.ambient.
+ambient:
+  enabled: true
+  # The sound to play and how long it lasts (it starts again when it ends).
+  sound: lumina:aero
+  length-seconds: 205
+  # Which volume slider players use for it: ambient, music, records, master, ...
+  category: ambient
+  # How many blocks the sound fades out over in the resource pack (attenuation_distance there).
+  pack-range: 24
+  # For new speakers when /lumina ambient place doesn't say: radius in blocks (4-128) and volume
+  # (0.05-1). A radius above pack-range plays at full volume so it reaches that far.
+  default-radius: 24
+  default-volume: 0.8
+  # A soft glow around the speaker (light level 0-15, 0 = none).
+  light-level: 9

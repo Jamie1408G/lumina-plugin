@@ -17,6 +17,7 @@ import nl.jamie1408g.lumina.property.Property;
 import nl.jamie1408g.lumina.property.PropertyManager;
 import nl.jamie1408g.lumina.shop.ShopManager;
 import nl.jamie1408g.lumina.signage.SignageManager;
+import nl.jamie1408g.lumina.ambient.AmbientManager;
 import nl.jamie1408g.lumina.lights.LightManager;
 import nl.jamie1408g.lumina.lights.LightModel;
 import nl.jamie1408g.lumina.update.Updater;
@@ -145,6 +146,7 @@ public final class LuminaCommand implements TabExecutor {
             case "gate", "gates" -> gate(sender, args);
             case "sign", "signs", "signage" -> sign(sender, args);
             case "light", "lights" -> light(sender, args);
+            case "ambient", "speaker", "speakers" -> ambient(sender, args);
             case "lag", "tps", "lagfinder" -> lag(sender, args);
             case "where" -> {
                 if (!(sender instanceof Player player)) {
@@ -1643,6 +1645,118 @@ public final class LuminaCommand implements TabExecutor {
         }
     }
 
+    /** /lumina ambient place [radius] [volume] | remove | list: Aero speakers that play music around them. */
+    private void ambient(CommandSender sender, String[] args) {
+        if (!check(sender, "lumina.admin.ambient")) {
+            return;
+        }
+        AmbientManager ambient = plugin.ambient();
+        String action = args.length < 2 ? "list" : args[1].toLowerCase(Locale.ROOT);
+        switch (action) {
+            case "list" -> {
+                plugin.msg().line(sender, "ambient.list-header", "count", ambient.speakers().size(), "sound", ambient.sound(),
+                        "length", ambient.lengthSeconds(), "off", ambient.enabled() ? "" : plugin.msg().get("ambient.list-off"));
+                if (ambient.speakers().isEmpty()) {
+                    plugin.msg().line(sender, "ambient.list-none");
+                }
+                for (AmbientManager.Speaker s : ambient.speakers()) {
+                    plugin.msg().line(sender, "ambient.list-entry", "id", s.id(), "world", s.world(), "x", s.x(), "y", s.y(),
+                            "z", s.z(), "radius", AmbientManager.fmt(s.radius()), "volume", AmbientManager.fmt(s.volume()));
+                }
+                plugin.msg().line(sender, "ambient.pack-note");
+            }
+            case "place" -> {
+                double radius = ambient.defaultRadius();
+                double volume = ambient.defaultVolume();
+                try {
+                    if (args.length > 2) {
+                        radius = Double.parseDouble(args[2]);
+                    }
+                    if (args.length > 3) {
+                        volume = Double.parseDouble(args[3]);
+                    }
+                } catch (NumberFormatException e) {
+                    ambientUsage(sender);
+                    return;
+                }
+                if (sender instanceof Player player && args.length <= 4) {
+                    RayTraceResult hit = player.rayTraceBlocks(10);
+                    if (hit == null || hit.getHitBlock() == null || hit.getHitBlockFace() == null) {
+                        plugin.msg().send(sender, "ambient.look-at");
+                        return;
+                    }
+                    AmbientManager.Result r = ambient.place(hit.getHitBlock().getRelative(hit.getHitBlockFace()), radius, volume);
+                    plugin.msg().send(sender, r.key(), r.args());
+                    return;
+                }
+                // /lumina ambient place <radius> <volume> <x> <y> <z> [world]
+                if (args.length < 7) {
+                    ambientUsage(sender);
+                    return;
+                }
+                int x;
+                int y;
+                int z;
+                try {
+                    x = Integer.parseInt(args[4]);
+                    y = Integer.parseInt(args[5]);
+                    z = Integer.parseInt(args[6]);
+                } catch (NumberFormatException e) {
+                    ambientUsage(sender);
+                    return;
+                }
+                World world = signWorld(sender, args, 7);
+                if (world == null) {
+                    return;
+                }
+                AmbientManager.Result r = ambient.place(world.getBlockAt(x, y, z), radius, volume);
+                plugin.msg().send(sender, r.key(), r.args());
+            }
+            case "remove", "delete" -> {
+                AmbientManager.Speaker target;
+                if (args.length >= 5 && isNumber(args[2])) {
+                    int x;
+                    int y;
+                    int z;
+                    try {
+                        x = Integer.parseInt(args[2]);
+                        y = Integer.parseInt(args[3]);
+                        z = Integer.parseInt(args[4]);
+                    } catch (NumberFormatException e) {
+                        ambientUsage(sender);
+                        return;
+                    }
+                    World world = signWorld(sender, args, 5);
+                    if (world == null) {
+                        return;
+                    }
+                    target = ambient.at(world.getBlockAt(x, y, z));
+                    if (target == null) {
+                        plugin.msg().send(sender, "ambient.none-at", "x", x, "y", y, "z", z);
+                        return;
+                    }
+                } else if (sender instanceof Player player) {
+                    target = ambient.nearest(player.getLocation(), AmbientManager.REMOVE_REACH);
+                    if (target == null) {
+                        plugin.msg().send(sender, "ambient.none");
+                        return;
+                    }
+                } else {
+                    ambientUsage(sender);
+                    return;
+                }
+                ambient.remove(target);
+                plugin.msg().send(sender, "ambient.removed", "id", target.id());
+            }
+            default -> ambientUsage(sender);
+        }
+    }
+
+    private void ambientUsage(CommandSender sender) {
+        plugin.msg().send(sender, sender instanceof Player ? "ambient.usage" : "ambient.usage-console",
+                "sound", plugin.ambient().sound(), "radius", AmbientManager.fmt(plugin.ambient().defaultRadius()));
+    }
+
     private void lightUsage(CommandSender sender) {
         plugin.msg().send(sender, sender instanceof Player ? "lights.usage" : "lights.usage-console");
     }
@@ -1691,7 +1805,7 @@ public final class LuminaCommand implements TabExecutor {
         if (args.length == 1) {
             List<String> subs = new ArrayList<>(List.of("help", "where", "shop", "walkthrough", "planner"));
             if (sender.hasPermission("lumina.admin")) {
-                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "update", "version", "job", "questreset", "exit", "entrance", "sign", "light"));
+                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "update", "version", "job", "questreset", "exit", "entrance", "sign", "light", "ambient"));
             }
             return Cmd.filter(subs, args[0]);
         }
@@ -1706,6 +1820,7 @@ public final class LuminaCommand implements TabExecutor {
                 case "gate", "gates" -> Cmd.filter(args[1], "place", "set", "remove", "rebuild", "list");
                 case "sign", "signs", "signage" -> Cmd.filter(args[1], "place", "remove", "list");
                 case "light", "lights" -> Cmd.filter(args[1], "place", "pillar", "give", "remove", "level", "list");
+                case "ambient", "speaker", "speakers" -> Cmd.filter(args[1], "place", "remove", "list");
                 case "lag", "tps", "lagfinder" -> Cmd.filter(args[1], "scan", "history", "tp", "guard", "datapacks");
                 case "city" -> Cmd.filter(args[1], "set", "show", "info");
                 case "pos", "positions" -> Cmd.filter(args[1], "done", "clear");
@@ -1828,6 +1943,14 @@ public final class LuminaCommand implements TabExecutor {
             }
             if (args[1].equalsIgnoreCase("level")) {
                 return Cmd.filter(args[3], "run");
+            }
+        }
+        if ((sub.equals("ambient") || sub.equals("speaker") || sub.equals("speakers")) && args[1].equalsIgnoreCase("place")) {
+            if (args.length == 3) {
+                return Cmd.filter(args[2], "24", "16", "32", "48");
+            }
+            if (args.length == 4) {
+                return Cmd.filter(args[3], "0.8", "0.5", "1");
             }
         }
         if (args.length == 3 && (sub.equals("sign") || sub.equals("signs") || sub.equals("signage")) && args[1].equalsIgnoreCase("place")) {

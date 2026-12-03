@@ -49,9 +49,20 @@ Eén plugin voor Minecraft Lumina (Spigot/Paper/Purpur 1.21.x, getest tegen de 1
 | `/lquests` | Quests en voortgang |
 | `/property list \| info \| buy \| sell \| mine \| trust \| untrust` | Woningen |
 
-Admin: `/lumina reload | network | setstation | pos1 … pos20 | pos [done|clear] | city set|show | district … | property … | trips <speler> [reset] | lag … (ook `lag datapacks`) | job | questreset` en `/lumicoins give|take|set`. Alle admin-rechten zitten onder `lumina.admin` (standaard alleen voor ops).
+Admin: `/lumina reload | network | setstation | pos1 … pos20 | pos [done|clear] | city set|show | district … | property … | trips <speler> [reset] | lag … (ook `lag datapacks`) | ambient place|remove|list | job | questreset` en `/lumicoins give|take|set`. Alle admin-rechten zitten onder `lumina.admin` (standaard alleen voor ops).
 
 **Banen met permissie:** Lumina Authority vraagt standaard `lumina.job.authority`. Geef die permissie aan wie het mag worden, of maak `permission: ""` leeg in `config.yml`.
+
+## Aero-speakers (muziek in de stad)
+
+Een Aero-speaker is een glanzende glazen bol met een gloeiende kern op een witte voet. Hij speelt muziek af in een lus, voor iedereen binnen zijn bereik. Het geluid komt uit de bol en wordt zachter hoe verder je weg bent; loop je weg, dan stopt het.
+
+- **Plaatsen:** kijk naar een blok en doe `/lumina ambient place [bereik] [volume]`. De speaker komt aan de kant waar je naar kijkt. Standaard bereik 24 blokken, volume 0,8 (`ambient.default-radius` en `default-volume` in `config.yml`). Bereik 4 tot 128, volume 0,05 tot 1.
+- **Weghalen:** `/lumina ambient remove` (de dichtstbijzijnde, tot 8 blokken ver). **Overzicht:** `/lumina ambient list`.
+- **Console:** `/lumina ambient place <bereik> <volume> <x> <y> <z> [wereld]` en `/lumina ambient remove <x> <y> <z> [wereld]`.
+- **Recht:** `lumina.admin.ambient` (zit in `lumina.admin`).
+- **Geluid:** standaard `lumina:aero` (3:25). Dat staat in de resourcepack **Lumina_MLRT_aero**: spelers horen het alleen met die pack. Een ander nummer? Zet het in de pack en pas `ambient.sound` en `ambient.length-seconds` aan.
+- Staan er twee speakers dicht bij elkaar, dan hoor je alleen de dichtstbijzijnde. Bij een bereik groter dan 24 (`ambient.pack-range`, de fade-afstand in de pack) speelt hij op vol volume zodat hij zo ver reikt.
 
 ## Goed om te weten
 
