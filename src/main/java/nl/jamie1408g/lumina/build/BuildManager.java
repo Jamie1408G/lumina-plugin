@@ -54,7 +54,6 @@ import org.bukkit.event.player.PlayerGameModeChangeEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.ItemStack;
@@ -82,7 +81,7 @@ import java.util.function.Function;
 
 /**
  * Advanced Building: the building modes of the Effortless Structure mod, done on the server, so nobody
- * needs a mod. Pick a mode in the build menu (sneak + F, or /build), then right-click to place a
+ * needs a mod. Pick a mode in the build menu (/build), then right-click to place a
  * shape point by point, with a preview only you can see. Undo, redo, copy and paste, replace
  * modes, a randomizer, and array / mirror / radial copies, like the mod.
  *
@@ -149,7 +148,7 @@ public final class BuildManager implements Listener {
             previewTask.cancel();
         }
         previewTask = Bukkit.getScheduler().runTaskTimer(plugin, this::previewAll, 2L, 2L);
-        QuickActions.install(plugin);
+        QuickActions.remove(plugin); // the old Quick Actions key shortcut
         for (Player p : Bukkit.getOnlinePlayers()) {
             syncReach(p, existing(p));
         }
@@ -1651,20 +1650,6 @@ public final class BuildManager implements Listener {
 
     public void openMenu(Player p) {
         BuildMenu.open(plugin, p, session(p));
-    }
-
-    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
-    public void onSwap(PlayerSwapHandItemsEvent event) {
-        Player p = event.getPlayer();
-        if (!p.isSneaking() || !p.hasPermission(PERMISSION)) {
-            return;
-        }
-        BuildSession s = session(p);
-        if (!s.menuKey) {
-            return;
-        }
-        event.setCancelled(true);
-        BuildMenu.open(plugin, p, s);
     }
 
     @EventHandler

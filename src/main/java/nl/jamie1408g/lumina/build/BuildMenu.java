@@ -19,7 +19,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * The build menu (sneak + F, or /build): what the radial menu of the Effortless Structure mod does,
+ * The build menu (/build): what the radial menu of the Effortless Structure mod does,
  * as a chest menu. Modes on top, shape options, mirror / radial / array, and undo, redo, copy and
  * paste at the bottom. Left-click: more or on; right-click: less or off.
  */
@@ -112,8 +112,6 @@ public final class BuildMenu implements InventoryHolder {
 
         inv.setItem(36, item(Material.GLASS, "Preview: " + on(s.preview), s.preview, "Ghost blocks only you see", "Click to switch"));
         inv.setItem(37, item(Material.GLOWSTONE_DUST, "Show mirror/radial dots: " + on(s.showPlanes), s.showPlanes, "Click to switch"));
-        inv.setItem(38, item(Material.TRIPWIRE_HOOK, "Sneak + F opens this menu: " + on(s.menuKey), s.menuKey,
-                "Off: only /build opens it", "Click to switch"));
         inv.setItem(40, item(Material.KNOWLEDGE_BOOK, "How it works", false,
                 "Hold blocks (or a Lumina light) and right-click", "each point of the shape: you see it first.",
                 "Left-click the points: breaks the same shape", "(survival: the blocks go back into your inventory).",
@@ -181,7 +179,6 @@ public final class BuildMenu implements InventoryHolder {
             }
             case 36 -> s.preview = !s.preview;
             case 37 -> s.showPlanes = !s.showPlanes;
-            case 38 -> s.menuKey = !s.menuKey;
             case 45 -> {
                 p.closeInventory();
                 build.undo(p);

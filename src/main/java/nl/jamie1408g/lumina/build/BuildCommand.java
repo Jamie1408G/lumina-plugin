@@ -18,7 +18,7 @@ import java.util.Locale;
  * /build [menu | mode <mode> | fill <filled|hollow|skeleton> | center | corner | replace <mode> |
  * random on|off | mirror x|y|z|here|even|odd|off | radial <slices>|here|alternate|off |
  * array <dx> <dy> <dz> <count> | array off | reach <blocks> | undo | redo | copy | paste | rotate |
- * cancel | preview on|off | key on|off | dots on|off | help]
+ * cancel | preview on|off | dots on|off | help]
  */
 public final class BuildCommand implements TabExecutor {
 
@@ -180,7 +180,6 @@ public final class BuildCommand implements TabExecutor {
                 }
             }
             case "preview" -> s.preview = !a1.equals("off");
-            case "key" -> s.menuKey = !a1.equals("off");
             case "dots", "planes" -> s.showPlanes = !a1.equals("off");
             default -> {
                 BuildMode m = BuildMode.parse(sub);
@@ -241,7 +240,7 @@ public final class BuildCommand implements TabExecutor {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
             out.addAll(List.of("menu", "mode", "fill", "center", "corner", "replace", "random", "mirror", "radial", "array",
-                    "reach", "undo", "redo", "copy", "paste", "rotate", "cancel", "preview", "key", "dots", "off", "help"));
+                    "reach", "undo", "redo", "copy", "paste", "rotate", "cancel", "preview", "dots", "off", "help"));
         } else if (args.length == 2) {
             switch (args[0].toLowerCase(Locale.ROOT)) {
                 case "mode" -> {
@@ -255,7 +254,7 @@ public final class BuildCommand implements TabExecutor {
                 case "radial" -> out.addAll(List.of("4", "6", "8", "here", "alternate", "on", "off"));
                 case "array" -> out.addAll(List.of("1", "0", "on", "off"));
                 case "reach" -> out.addAll(List.of("8", "16", "32", "64", "128", "256", "500", "1000"));
-                case "random", "randomizer", "preview", "key", "dots" -> out.addAll(List.of("on", "off"));
+                case "random", "randomizer", "preview", "dots" -> out.addAll(List.of("on", "off"));
                 default -> {
                 }
             }

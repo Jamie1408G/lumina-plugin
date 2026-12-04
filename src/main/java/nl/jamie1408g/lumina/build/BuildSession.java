@@ -53,7 +53,6 @@ public final class BuildSession {
     public Pos radialCenter;
     public int reach = 32;
     public boolean preview = true;
-    public boolean menuKey = true;
     public boolean showPlanes = true;
 
     // Right now
@@ -120,7 +119,7 @@ public final class BuildSession {
         return String.join(";", mode.name(), fill.name(), b(fromCenter), replace.name(), b(randomizer), b(mirrorX), b(mirrorY),
                 b(mirrorZ), b(mirrorEven), pos(mirrorCenter), b(arrayOn), arrayX + "," + arrayY + "," + arrayZ + "," + arrayCount,
                 b(radialOn), b(radialAlternate), String.valueOf(radialSlices), pos(radialCenter), String.valueOf(reach),
-                b(preview), b(menuKey), b(showPlanes));
+                b(preview), "1", b(showPlanes)); // "1": the place of the old sneak + F switch, so older lines still load
     }
 
     public void load(String line) {
@@ -151,7 +150,7 @@ public final class BuildSession {
             radialCenter = pos(p[15]);
             reach = Integer.parseInt(p[16]);
             preview = p[17].equals("1");
-            menuKey = p[18].equals("1");
+            // p[18] was the sneak + F switch (that shortcut is gone)
             showPlanes = p[19].equals("1");
         } catch (RuntimeException ignored) {
             // an older or damaged line: what was read so far stays, the rest keeps its default
