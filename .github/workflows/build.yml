@@ -243,8 +243,9 @@ jobs:
             echo "::error::The datapacks did not load after removing the old Quick Actions datapack"; exit 1
           fi
           grep -q 'Done (' restart.log || { tail -40 restart.log; echo "::error::The server did not start again"; exit 1; }
-          grep -q 'file/lumina_advanced_building' restart.log && { grep -i 'data pack' restart.log; echo "::error::The old Quick Actions datapack is still enabled"; exit 1; }
+          # (the server says "Missing data pack file/lumina_advanced_building" once and drops it: fine)
           grep -qi 'data pack.*enabled' restart.log || { tail -40 restart.log; echo "::error::The datapack list did not show up after the restart"; exit 1; }
+          grep -i 'data pack.*enabled' restart.log | grep -q 'file/lumina_advanced_building' && { grep -i 'data pack' restart.log; echo "::error::The old Quick Actions datapack is still enabled"; exit 1; }
           grep -q 'removed the old Quick Actions datapack' restart.log && { echo "::error::Lumina tried to remove the old Quick Actions datapack again"; exit 1; }
 
       - name: Check the log
