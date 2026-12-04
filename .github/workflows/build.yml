@@ -245,8 +245,12 @@ jobs:
           grep -q 'Done (' restart.log || { tail -40 restart.log; echo "::error::The server did not start again"; exit 1; }
           # (the server says "Missing data pack file/lumina_advanced_building" once and drops it: fine)
           grep -qi 'data pack.*enabled' restart.log || { tail -40 restart.log; echo "::error::The datapack list did not show up after the restart"; exit 1; }
-          grep -i 'data pack.*enabled' restart.log | grep -q 'file/lumina_advanced_building' && { grep -i 'data pack' restart.log; echo "::error::The old Quick Actions datapack is still enabled"; exit 1; }
-          grep -q 'removed the old Quick Actions datapack' restart.log && { echo "::error::Lumina tried to remove the old Quick Actions datapack again"; exit 1; }
+          if grep -i 'data pack.*enabled' restart.log | grep -q 'file/lumina_advanced_building'; then
+            grep -i 'data pack' restart.log; echo "::error::The old Quick Actions datapack is still enabled"; exit 1
+          fi
+          if grep -q 'removed the old Quick Actions datapack' restart.log; then
+            echo "::error::Lumina tried to remove the old Quick Actions datapack again"; exit 1
+          fi
 
       - name: Check the log
         if: always()
