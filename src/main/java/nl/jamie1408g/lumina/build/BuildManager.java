@@ -127,7 +127,9 @@ public final class BuildManager implements Listener {
     int previewMax = 4096;
     int perTick = 2000;
     int history = 20;
-    double survivalBreakSpeed = 1.0;
+    int placeBlocks = 10; // placing: this many blocks...
+    int placeTicks = 10;  // ...every this many ticks (0.5 s)
+    int breakTicks = 16;  // breaking: this many ticks per block (0.8 s)
 
     public BuildManager(LuminaPlugin plugin) {
         this.plugin = plugin;
@@ -143,7 +145,9 @@ public final class BuildManager implements Listener {
         previewMax = Math.max(0, c.getInt("build.preview-max-blocks", 4096));
         perTick = Math.max(100, c.getInt("build.blocks-per-tick", 2000));
         history = Math.max(1, c.getInt("build.undo-steps", 20));
-        survivalBreakSpeed = Math.max(0.1, c.getDouble("build.survival-break-speed", 1.0));
+        placeBlocks = Math.max(1, c.getInt("build.place-blocks", 10));
+        placeTicks = Math.max(1, (int) Math.round(c.getDouble("build.place-every-seconds", 0.5) * 20));
+        breakTicks = Math.max(1, (int) Math.round(c.getDouble("build.break-seconds-per-block", 0.8) * 20));
         if (previewTask != null) {
             previewTask.cancel();
         }
@@ -543,7 +547,7 @@ public final class BuildManager implements Listener {
         }
         if (a == Action.LEFT_CLICK_AIR) {
             if (busy.contains(p.getUniqueId())) {
-                stop.add(p.getUniqueId()); // left-click in the air stops a slow (survival) break
+                stop.add(p.getUniqueId()); // left-click in the air stops placing or breaking a shape
                 return;
             }
             // Further away than normal reach, the game reports a click on a block as a click in the air.
@@ -650,11 +654,7 @@ public final class BuildManager implements Listener {
             return;
         }
         if (s.breaking) {
-            if (p.getGameMode() == GameMode.CREATIVE) {
-                breakShape(p, plan);
-            } else {
-                breakSurvival(p, plan);
-            }
+            breakShape(p, plan);
         } else if (src != null) {
             placeShape(p, s, plan, src);
         }
@@ -704,6 +704,59 @@ public final class BuildManager implements Listener {
                     cancel();
                     busy.remove(id);
                     done.run();
+                }
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    /** Ticks as seconds for texts: 10 -> "0.5", 16 -> "0.8", 20 -> "1". */
+    static String seconds(int ticks) {
+        return java.math.BigDecimal.valueOf(ticks / 20.0).stripTrailingZeros().toPlainString();
+    }
+
+    /**
+     * Placing at a steady pace, in creative and survival: {@link #placeBlocks} blocks every
+     * {@link #placeTicks} ticks (10 every 0.5 s). Only blocks that really go down count (stats[0]), so
+     * spots that are skipped don't slow it down. Left-click in the air (or /build cancel) stops it;
+     * what was placed by then stays and can be undone. {@code done} gets true when it was stopped.
+     */
+    private <T> void placing(Player p, List<T> list, int[] stats, Function<T, Boolean> step,
+                             java.util.function.Consumer<Boolean> done) {
+        UUID id = p.getUniqueId();
+        GameMode mode = p.getGameMode();
+        World world = p.getWorld();
+        busy.add(id);
+        stop.remove(id);
+        new BukkitRunnable() {
+            int i;
+            int ticks;
+            int allowed;
+
+            @Override
+            public void run() {
+                boolean stopped = !p.isOnline() || p.getGameMode() != mode || !p.getWorld().equals(world) || stop.remove(id);
+                if (ticks % placeTicks == 0) {
+                    allowed = placeBlocks; // a new batch (never more than placeBlocks at once)
+                }
+                ticks++;
+                int n = 0;
+                while (!stopped && i < list.size() && allowed > 0 && n < perTick) {
+                    int before = stats[0];
+                    boolean go = step.apply(list.get(i++));
+                    allowed -= stats[0] - before;
+                    n++;
+                    if (!go) {
+                        i = list.size();
+                    }
+                }
+                if (!stopped && i < list.size() && ticks % 10 == 1) {
+                    plugin.msg().actionBar(p, "build.placing", "done", stats[0], "at", i, "total", list.size());
+                }
+                if (stopped || i >= list.size()) {
+                    cancel();
+                    busy.remove(id);
+                    stop.remove(id);
+                    done.accept(stopped && i < list.size());
                 }
             }
         }.runTaskTimer(plugin, 0L, 1L);
@@ -772,7 +825,7 @@ public final class BuildManager implements Listener {
         BlockFace clicked = s.firstFace == null ? BlockFace.UP : s.firstFace;
         Map<Material, BlockData> placed = new HashMap<>();
         BlockFace facing = BlockTurn.horizontal(p.getLocation().getYaw());
-        job(p, plan, pl -> {
+        placing(p, plan, stats, pl -> {
             if (!inWorld(w, pl.pos().y())) {
                 return true;
             }
@@ -803,7 +856,7 @@ public final class BuildManager implements Listener {
             changes.add(new Change(b.getX(), b.getY(), b.getZ(), before, b.getBlockData()));
             stats[0]++;
             return true;
-        }, () -> {
+        }, stopped -> {
             List<Change> done = connect(w, changes);
             if (!done.isEmpty() || !lights.isEmpty()) {
                 remember(p, s, new Operation(w.getName(), done, lights, List.of(), survival));
@@ -867,61 +920,33 @@ public final class BuildManager implements Listener {
         return out;
     }
 
-    private void breakShape(Player p, List<Placement> plan) {
-        BuildSession s = session(p);
-        World w = p.getWorld();
-        List<Change> changes = new ArrayList<>();
-        int[] stats = new int[3];
-        job(p, plan, pl -> {
-            if (!inWorld(w, pl.pos().y())) {
-                return true;
-            }
-            Block b = w.getBlockAt(pl.pos().x(), pl.pos().y(), pl.pos().z());
-            Material m = b.getType();
-            if (m.isAir() || m.getHardness() < 0 || (m == Material.LIGHT && plugin.lights().at(b, null) != null)) {
-                return true;
-            }
-            if (!mayBreak(p, b)) {
-                stats[1]++;
-                return true;
-            }
-            BlockData before = b.getBlockData();
-            b.setType(Material.AIR, true);
-            changes.add(new Change(b.getX(), b.getY(), b.getZ(), before, b.getBlockData()));
-            stats[0]++;
-            return true;
-        }, () -> {
-            if (!changes.isEmpty()) {
-                remember(p, s, new Operation(w.getName(), changes, List.of(), List.of(), false));
-                w.playSound(p.getLocation(), Sound.BLOCK_STONE_BREAK, 0.8f, 1f);
-            }
-            plugin.msg().actionBar(p, "build.broken", "count", stats[0]);
-        });
-    }
-
     /**
-     * Breaking a shape in survival: with the tool in your hand (its drops, its wear, its enchantments),
-     * and it takes as long as mining those blocks one by one (build.survival-break-speed: 2 = twice as
-     * fast). Left-click in the air stops it. Can't be undone (the blocks dropped as items).
+     * Breaking a shape (left-click), in creative and survival: every block takes {@link #breakTicks}
+     * ticks (0.8 s), whatever tool you hold, and you see the crack grow on the block being broken.
+     * Survival: the blocks go into your inventory and the tool wears one use per block, like mining;
+     * that can't be undone. Creative: nothing drops and it can be undone. Left-click in the air (or
+     * /build cancel) stops it.
      */
-    private void breakSurvival(Player p, List<Placement> plan) {
+    private void breakShape(Player p, List<Placement> plan) {
         UUID id = p.getUniqueId();
         World w = p.getWorld();
+        GameMode mode = p.getGameMode();
+        boolean creative = mode == GameMode.CREATIVE;
+        BuildSession s = session(p);
         List<Block> blocks = new ArrayList<>();
         for (Placement pl : plan) {
             if (!inWorld(w, pl.pos().y())) {
                 continue;
             }
             Block b = w.getBlockAt(pl.pos().x(), pl.pos().y(), pl.pos().z());
-            Material m = b.getType();
-            if (!m.isAir() && !b.isLiquid() && m.getHardness() >= 0
-                    && !(m == Material.LIGHT && plugin.lights().at(b, null) != null)) {
+            if (breakable(b, creative)) {
                 blocks.add(b);
             }
         }
         if (blocks.isEmpty()) {
             return;
         }
+        List<Change> changes = new ArrayList<>();
         busy.add(id);
         stop.remove(id);
         new BukkitRunnable() {
@@ -929,56 +954,84 @@ public final class BuildManager implements Listener {
             int broken;
             int blocked;
             int ticks;
-            double budget;
+            int progress;
 
             @Override
             public void run() {
                 ticks++;
-                boolean done = !p.isOnline() || p.getGameMode() != GameMode.SURVIVAL || stop.remove(id)
-                        || !p.getWorld().equals(w);
-                budget += survivalBreakSpeed;
+                boolean done = !p.isOnline() || p.getGameMode() != mode || stop.remove(id) || !p.getWorld().equals(w);
                 int n = 0;
-                while (!done && i < blocks.size() && n < perTick) {
+                while (!done && i < blocks.size() && n < perTick) { // skip what's gone (or can't be broken) by now
                     Block b = blocks.get(i);
-                    Material m = b.getType();
-                    if (m.isAir() || b.isLiquid() || m.getHardness() < 0) {
+                    if (!breakable(b, creative)) {
                         i++;
-                        continue;
-                    }
-                    float speed = b.getBreakSpeed(p);
-                    if (speed <= 0) {
+                    } else if (!creative && b.getBreakSpeed(p) <= 0) {
                         i++;
                         blocked++;
-                        continue;
-                    }
-                    double cost = Math.ceil(1.0 / speed);
-                    if (budget < cost) {
-                        p.sendBlockDamage(b.getLocation(), (float) Math.min(0.99, budget / cost));
+                    } else {
                         break;
                     }
-                    budget -= cost;
-                    if (breakInto(p, b)) {
-                        broken++;
-                    } else {
-                        blocked++;
-                    }
-                    i++;
+                    progress = 0;
                     n++;
                 }
-                if (!done && ticks % 10 == 0) {
+                if (!done && i < blocks.size()) {
+                    Block b = blocks.get(i);
+                    if (++progress < breakTicks) {
+                        p.sendBlockDamage(b.getLocation(), Math.min(0.99f, progress / (float) breakTicks));
+                    } else {
+                        progress = 0;
+                        p.sendBlockDamage(b.getLocation(), 0f);
+                        if (creative ? breakCreative(p, b, changes) : breakInto(p, b)) {
+                            broken++;
+                        } else {
+                            blocked++;
+                        }
+                        i++;
+                    }
+                }
+                if (!done && i < blocks.size() && ticks % 10 == 0) {
                     plugin.msg().actionBar(p, "build.breaking", "done", i, "total", blocks.size());
                 }
                 if (done || i >= blocks.size()) {
                     cancel();
                     busy.remove(id);
                     stop.remove(id);
-                    if (p.isOnline()) {
+                    if (i < blocks.size() && p.isOnline()) {
+                        p.sendBlockDamage(blocks.get(i).getLocation(), 0f); // stopped half way: no crack left behind
+                    }
+                    if (creative) {
+                        if (!changes.isEmpty()) {
+                            remember(p, s, new Operation(w.getName(), changes, List.of(), List.of(), false));
+                            w.playSound(p.getLocation(), Sound.BLOCK_STONE_BREAK, 0.8f, 1f);
+                        }
+                        if (p.isOnline()) {
+                            plugin.msg().actionBar(p, "build.broken", "count", broken);
+                        }
+                    } else if (p.isOnline()) {
                         plugin.msg().send(p, blocked > 0 ? "build.broken-some" : "build.broken-survival", "count", broken,
                                 "blocked", blocked);
                     }
                 }
             }
         }.runTaskTimer(plugin, 1L, 1L);
+    }
+
+    /** Something a shape break takes: no air, bedrock or Lumina light (and in survival no water or lava). */
+    private boolean breakable(Block b, boolean creative) {
+        Material m = b.getType();
+        return !m.isAir() && m.getHardness() >= 0 && (creative || !b.isLiquid())
+                && !(m == Material.LIGHT && plugin.lights().at(b, null) != null);
+    }
+
+    /** One block of a creative shape break: nothing drops, and it's remembered for undo. */
+    private boolean breakCreative(Player p, Block b, List<Change> changes) {
+        if (!mayBreak(p, b)) {
+            return false;
+        }
+        BlockData before = b.getBlockData();
+        b.setType(Material.AIR, true);
+        changes.add(new Change(b.getX(), b.getY(), b.getZ(), before, b.getBlockData()));
+        return true;
     }
 
     /**
@@ -1341,7 +1394,7 @@ public final class BuildManager implements Listener {
         Material offhand = p.getInventory().getItemInOffHand().getType();
         List<Change> changes = new ArrayList<>();
         int[] stats = new int[3];
-        job(p, plan.placements(), pl -> {
+        placing(p, plan.placements(), stats, pl -> {
             if (!inWorld(w, pl.pos().y())) {
                 return true;
             }
@@ -1368,9 +1421,9 @@ public final class BuildManager implements Listener {
             changes.add(new Change(b.getX(), b.getY(), b.getZ(), before, b.getBlockData()));
             stats[0]++;
             return true;
-        }, () -> {
+        }, stopped -> {
             List<UUID> spawned = new ArrayList<>();
-            if (!survival) {
+            if (!survival && !stopped) { // decorations only with a whole paste
                 int turns = s.clipboard.turns();
                 for (EntityCopy e : s.clipboard.entities()) {
                     double dx = e.dx() - 0.5, dz = e.dz() - 0.5;

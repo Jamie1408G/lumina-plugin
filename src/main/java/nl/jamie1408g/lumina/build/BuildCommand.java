@@ -48,7 +48,8 @@ public final class BuildCommand implements TabExecutor {
                 return true;
             }
             case "help", "?" -> {
-                plugin.msg().line(p, "build.help");
+                plugin.msg().line(p, "build.help", "place", build.placeBlocks, "every", BuildManager.seconds(build.placeTicks),
+                        "break", BuildManager.seconds(build.breakTicks));
                 return true;
             }
             case "undo", "u" -> {
