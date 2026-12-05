@@ -460,6 +460,12 @@ public final class Simulator {
         return true;
     }
 
+    /** Trains drive differently now (speeding up, braking, top speed): plan and predict again. */
+    public void speedsChanged() {
+        planCache.clear();
+        legTimes.clear();
+    }
+
     private void refreshCaches() {
         if (planVersion != net.version()) {
             planCache.clear();
