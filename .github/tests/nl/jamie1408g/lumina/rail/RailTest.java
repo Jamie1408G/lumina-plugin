@@ -23,6 +23,7 @@ public class RailTest {
         marking();
         doorSides();
         boards();
+        smoothStops();
         System.out.println("all railway tests passed");
     }
 
@@ -150,6 +151,92 @@ public class RailTest {
             none |= e.text().contains(b.none);
         }
         check(none, "an empty board says no trains are coming");
+    }
+
+    /**
+     * Brake blending and flare-out: power and brakes change no faster than the jerk limit (three
+     * times that only when it has to brake harder than planned), the brakes ease off before the
+     * train stops, it never brakes harder than 1.5 times the service brake, and it still stops
+     * exactly on its mark.
+     */
+    static void smoothStops() {
+        TrainSpec spec = spec();
+        check(Math.abs(spec.stopDistance(spec.stopSpeed(37.5)) - 37.5) < 0.01, "stopping speed and distance match");
+        check(spec.stopDistance(2.5) > 2.5 * 2.5 / (2 * spec.deceleration), "flaring takes a bit longer to stop");
+        check(Math.abs(spec.brakeAt(0) - spec.flareBrake) < 1e-9 && spec.brakeAt(20) == spec.deceleration, "brakes ease off when slow");
+
+        RailNetwork net = new RailNetwork();
+        Node s0 = net.addNode("w", new Vec3(-160, 64, 0), 90);
+        Node s1 = net.addNode("w", new Vec3(-80, 64, 0), 90);
+        Node p1a = net.addNode("w", new Vec3(0, 64, 0), 90);
+        Node p1b = net.addNode("w", new Vec3(80, 64, 0), 90);
+        Node p2a = net.addNode("w", new Vec3(700, 64, 0), 90);
+        Node p2b = net.addNode("w", new Vec3(780, 64, 0), 90);
+        Rail siding = net.connect(s0, s1, RailType.SIDING, 40);
+        net.connect(s1, p1a, RailType.NORMAL, 80);
+        Rail plat1 = net.connect(p1a, p1b, RailType.PLATFORM, 80);
+        net.connect(p1b, p2a, RailType.NORMAL, 80);
+        Rail plat2 = net.connect(p2a, p2b, RailType.PLATFORM, 80);
+        net.platform(plat1.id).station = "LM1";
+        net.platform(plat2.id).station = "LM2";
+        Route east = net.addRoute("east");
+        east.platforms.add(plat1.id);
+        east.platforms.add(plat2.id);
+        Depot depot = net.addDepot("depot");
+        depot.routes.add(east.id);
+        depot.headwaySeconds = 600;
+        net.siding(siding.id).depotId = depot.id;
+        Simulator sim = new Simulator(net, k -> spec);
+        List<double[]> stopsAt = new ArrayList<>();
+        sim.setListener(new Simulator.Listener() {
+            @Override
+            public void arrived(Train train, Stop stop) {
+                if (!stop.isSiding()) {
+                    stopsAt.add(new double[]{train.head(), stop.at});
+                }
+            }
+        });
+        sim.deploy(depot, 0);
+        long now = 0;
+        double lastA = 0, lastV = 0, worstJerk = 0, hardest = 0, lastBrake = 0, top = 0;
+        int over = 0, steps = 0;
+        boolean wasRunning = false;
+        for (int i = 0; i < 20 * 150; i++) {
+            now += 50;
+            sim.tick(0.05, now);
+            Train t = sim.trains().iterator().next();
+            boolean running = t.state() == Train.State.RUNNING;
+            if (running && wasRunning) {
+                double jerk = Math.abs(t.acceleration() - lastA) / 0.05;
+                worstJerk = Math.max(worstJerk, jerk);
+                if (jerk > spec.jerk * 1.01) {
+                    over++;
+                }
+                steps++;
+                hardest = Math.min(hardest, t.acceleration());
+                if (t.speed() < 0.4 && t.speed() < lastV && t.acceleration() < 0) {
+                    lastBrake = t.acceleration();
+                }
+            }
+            top = Math.max(top, t.speed());
+            lastA = t.acceleration();
+            lastV = t.speed();
+            wasRunning = running;
+        }
+        check(stopsAt.size() >= 2, "the train stops at both platforms (" + stopsAt.size() + ")");
+        boolean exact = true;
+        for (double[] a : stopsAt) {
+            exact &= Math.abs(a[0] - a[1]) < 1e-3;
+        }
+        check(exact, "and exactly on its marks");
+        check(top > 70 / 3.6, "it gets up to speed on the long stretch (" + Math.round(top * 3.6) + " km/h)");
+        check(worstJerk <= spec.jerk * 3 + 0.01, "power and brakes never change faster than 3x the jerk limit ("
+                + String.format("%.2f", worstJerk) + " m/s3)");
+        check(over <= steps / 50, "and nearly always within it (" + over + " of " + steps + " steps over)");
+        check(hardest >= -1.1 * spec.deceleration, "brakes no harder than the service brake, give or take 10% ("
+                + String.format("%.2f", hardest) + ")");
+        check(lastBrake > -(spec.flareBrake + 0.15), "the brakes have eased off when it stops ("
+                + String.format("%.2f", lastBrake) + " m/s2)");
     }
 
     static boolean near(Vec3 a, Vec3 b) {

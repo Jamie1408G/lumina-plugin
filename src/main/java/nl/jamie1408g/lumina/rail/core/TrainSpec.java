@@ -94,6 +94,15 @@ public final class TrainSpec {
     /** Acceleration and braking in blocks (metres) per second squared. */
     public double acceleration = 1.0;
     public double deceleration = 1.0;
+    /**
+     * Brake blending: how fast power and brakes build up and ease off (m/s per second per second).
+     * Lower = smoother: a train doesn't jerk from full power to full brake.
+     */
+    public double jerk = 0.8;
+    /** Flare-out: below this speed (km/h) the brakes ease off towards flareBrake, so the stop is soft. 0 = off. */
+    public double flareSpeedKmh = 9;
+    /** How hard it still brakes at the moment it stops (m/s²). */
+    public double flareBrake = 0.3;
     /** Door centres measured from the middle of each car, and the width of a door opening. */
     public final List<Double> doors = new ArrayList<>();
     public double doorWidth = 1.6;
@@ -191,6 +200,77 @@ public final class TrainSpec {
 
     public double totalLength() {
         return cars * carLength + (cars - 1) * gap;
+    }
+
+    // ------------------------------------------------------------ braking curve (flare-out)
+
+    private double flareMin() {
+        return Math.max(0.05, Math.min(flareBrake, deceleration));
+    }
+
+    private boolean flares() {
+        return flareSpeedKmh > 0 && flareMin() < deceleration - 1e-6;
+    }
+
+    /** The braking a stop asks for at a speed: the full service brake, easing off below the flare speed. */
+    public double brakeAt(double v) {
+        double vf = flareSpeedKmh / 3.6;
+        if (!flares() || v >= vf) {
+            return deceleration;
+        }
+        double dmin = flareMin();
+        return dmin + (deceleration - dmin) * Math.max(0, v) / vf;
+    }
+
+    /** How far it takes to stop from a speed, braking that way. */
+    public double stopDistance(double v) {
+        double d = deceleration;
+        if (!flares()) {
+            return v * v / (2 * d);
+        }
+        double vf = flareSpeedKmh / 3.6, dmin = flareMin(), k = (d - dmin) / vf;
+        double u = Math.min(Math.max(0, v), vf);
+        double s = u / k - dmin / (k * k) * Math.log(1 + k * u / dmin);
+        if (v > vf) {
+            s += (v * v - vf * vf) / (2 * d);
+        }
+        return s;
+    }
+
+    /** The highest speed from which it can still stop within a distance, braking that way. */
+    public double stopSpeed(double gap) {
+        if (gap <= 0) {
+            return 0;
+        }
+        if (!flares()) {
+            return Math.sqrt(2 * deceleration * gap);
+        }
+        double vf = flareSpeedKmh / 3.6;
+        double sf = stopDistance(vf);
+        if (gap >= sf) {
+            return Math.sqrt(vf * vf + 2 * deceleration * (gap - sf));
+        }
+        double lo = 0, hi = vf;
+        for (int i = 0; i < 40; i++) {
+            double mid = (lo + hi) / 2;
+            if (stopDistance(mid) > gap) {
+                hi = mid;
+            } else {
+                lo = mid;
+            }
+        }
+        return lo;
+    }
+
+    /** Seconds a run takes longer than with instant power and brakes: building up, easing off, flaring. */
+    public double smoothingSeconds() {
+        double j = Math.max(0.05, jerk);
+        double extra = acceleration / (2 * j) + deceleration / (2 * j);
+        if (flares()) {
+            double vf = flareSpeedKmh / 3.6, dmin = flareMin(), k = (deceleration - dmin) / vf;
+            extra += Math.log(deceleration / dmin) / k - vf / deceleration;
+        }
+        return extra;
     }
 
     public double maxSpeedBps() {

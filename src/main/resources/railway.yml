@@ -157,6 +157,13 @@ trains:
     max-speed: 80
     acceleration: 1.0
     deceleration: 1.0
+    # Brake blending: how fast power and brakes build up and ease off (m/s³): full braking builds up
+    # over deceleration / this seconds instead of at once, and braking starts that much earlier.
+    brake-blending: 0.8
+    # Flare-out: below this speed (km/h) the brakes ease off to flare-brake (m/s²) as the train
+    # stops, so it settles on its mark instead of jolting. 0 = off.
+    flare-speed: 9
+    flare-brake: 0.3
     doors: [-2.5, 2.5]
     door-width: 1.6
     door-slide: 0.8125

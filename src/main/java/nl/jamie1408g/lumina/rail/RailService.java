@@ -193,6 +193,9 @@ public final class RailService {
                 s.maxSpeedKmh = c.getDouble("max-speed", 90);
                 s.acceleration = Math.max(0.1, c.getDouble("acceleration", 1.0));
                 s.deceleration = Math.max(0.1, c.getDouble("deceleration", 1.0));
+                s.jerk = Math.max(0.05, c.getDouble("brake-blending", 0.8));
+                s.flareSpeedKmh = Math.max(0, c.getDouble("flare-speed", 9));
+                s.flareBrake = Math.max(0.05, c.getDouble("flare-brake", 0.3));
                 s.doorWidth = c.getDouble("door-width", 1.6);
                 s.doorSlide = c.getDouble("door-slide", s.doorWidth / 2);
                 s.doorMoveSeconds = Math.max(0.5, c.getDouble("door-move-seconds", 3));
@@ -737,10 +740,12 @@ public final class RailService {
         // how the trains drive: the same train types the running trains use, changed in place
         for (TrainSpec s : specs.values()) {
             String k = "trains." + s.id + ".";
-            if (config.contains(k + "acceleration") || config.contains(k + "deceleration") || config.contains(k + "max-speed")) {
+            if (config.isConfigurationSection("trains." + s.id)) {
                 s.acceleration = Math.max(0.1, config.getDouble(k + "acceleration", s.acceleration));
                 s.deceleration = Math.max(0.1, config.getDouble(k + "deceleration", s.deceleration));
                 s.maxSpeedKmh = config.getDouble(k + "max-speed", s.maxSpeedKmh);
+                s.jerk = Math.max(0.05, config.getDouble(k + "brake-blending", s.jerk));
+                s.flareSpeedKmh = Math.max(0, config.getDouble(k + "flare-speed", s.flareSpeedKmh));
             }
         }
         if (sim != null) {
