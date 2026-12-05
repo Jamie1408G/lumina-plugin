@@ -254,6 +254,8 @@ public final class RailService {
                         s.closingRepeat = Math.max(1, Math.min(10, anim.getInt("repeat", 1)));
                         s.closingPause = Math.max(0, anim.getDouble("pause", 0));
                         s.closingWarningRuns = Math.max(0, anim.getInt("warning-runs", 0));
+                        s.closingFlashTicks = Math.max(1, anim.getInt("flash-ticks", 7));
+                        s.closingTitleFlashTicks = Math.max(0, anim.getInt("title-flash-ticks", 14));
                         List<Double> curve = anim.getDoubleList("curve");
                         if (curve.size() >= 2) {
                             s.closingCurve = curve.stream().mapToDouble(Double::doubleValue).toArray();
@@ -261,6 +263,7 @@ public final class RailService {
                         for (Map<?, ?> m : anim.getMapList("parts")) {
                             TrainSpec.Overlay o = new TrainSpec.Overlay();
                             o.model = m.get("model") == null ? "" : String.valueOf(m.get("model"));
+                            o.flashModel = m.get("flash") == null ? "" : String.valueOf(m.get("flash"));
                             o.move = num(m.get("move"), 0);
                             o.pivot = num(m.get("pivot"), Double.NaN);
                             o.width = Math.max(1e-4, num(m.get("width"), 1));

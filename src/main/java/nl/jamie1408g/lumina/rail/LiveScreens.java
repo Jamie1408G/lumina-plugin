@@ -114,6 +114,8 @@ final class LiveScreens {
             s.doors = TrainRenderer.openSides(t);
             if (phase == DoorPhase.WARNING || phase == DoorPhase.CLOSING) {
                 s.state = "closing";
+                // the title flashes red with the arrows, at a slower beat
+                s.flash = t.spec.closingTitleRed(Math.max(0, t.secondsSinceWarning()));
             } else if (phase == DoorPhase.CLOSED && t.stopTimer() > 3) {
                 Stop after = t.stopAfter();
                 if ((stop.terminus && stop.departsAs == null) || after == null || after.platform == null) {

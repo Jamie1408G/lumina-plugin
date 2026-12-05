@@ -305,6 +305,23 @@ public class RailTest {
             w += DrmdFont.advance(ch, true);
         }
         check(w == DrmdFont.width("Civic Skyline", true) && w > 200, "text widths in the DRMD font (" + w + " units)");
+        // the Doors Closing title flashes slower than the arrows, and only changes when they do
+        TrainSpec sp = TrainSpec.placeholder();
+        boolean together = true;
+        int titleChanges = 0, arrowChanges = 0;
+        for (int tick = 1; tick <= 160; tick++) {
+            boolean a0 = sp.closingArrowsRed((tick - 1) / 20.0), a1 = sp.closingArrowsRed(tick / 20.0);
+            boolean t0 = sp.closingTitleRed((tick - 1) / 20.0), t1 = sp.closingTitleRed(tick / 20.0);
+            if (a0 != a1) {
+                arrowChanges++;
+            }
+            if (t0 != t1) {
+                titleChanges++;
+                together &= a0 != a1;
+            }
+        }
+        check(together && titleChanges * 2 == arrowChanges && sp.closingArrowsRed(0) && sp.closingTitleRed(0),
+                "title flashes with every second flash of the arrows (" + titleChanges + " / " + arrowChanges + ")");
     }
 
     /** A circle with two platforms and three trains going round: they must keep their distance. */

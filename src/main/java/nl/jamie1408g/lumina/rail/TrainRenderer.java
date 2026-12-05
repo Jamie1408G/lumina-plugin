@@ -543,6 +543,16 @@ public final class TrainRenderer implements Listener {
      * each quarter second, with the time to get there, and the client slides it there smoothly.
      */
     private static void overlay(PartView pv, Quat frame, TrainSpec spec, boolean shown, double elapsed, double window) {
+        TrainSpec.Overlay o = pv.overlay;
+        if (!o.flashModel.isEmpty()) {
+            // the arrows flash red and pink on the server's clock, so the title can flash with them
+            String model = !shown || spec.closingArrowsRed(elapsed) ? o.model : o.flashModel;
+            if (!model.equals(pv.model)) {
+                pv.model = model;
+                Material m = Material.matchMaterial(pv.part.value);
+                pv.fake.setItem(Fake.modelItem(m == null ? Material.STRUCTURE_VOID : m, model, -1));
+            }
+        }
         if (!shown) {
             // waits, hidden, where the animation starts
             pv.run = -1;

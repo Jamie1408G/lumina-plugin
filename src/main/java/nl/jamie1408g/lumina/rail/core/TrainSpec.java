@@ -126,6 +126,19 @@ public final class TrainSpec {
     public double closingPause;
     /** The first runs are a warning: the bars stay open and only their red arrows flash. */
     public int closingWarningRuns;
+    /** Ticks per flash of the arrows (red, then pink), and of the "Doors Closing" title (red, then dark). */
+    public int closingFlashTicks = 7;
+    public int closingTitleFlashTicks = 14;
+
+    /** Whether the arrows are red (not pink) now, this many seconds after the door warning started. */
+    public boolean closingArrowsRed(double elapsed) {
+        return ((long) Math.floor(elapsed * 20 / Math.max(1, closingFlashTicks))) % 2 == 0;
+    }
+
+    /** Whether the title is red now: it changes with the arrows, every few of their flashes. */
+    public boolean closingTitleRed(double elapsed) {
+        return closingTitleFlashTicks > 0 && ((long) Math.floor(elapsed * 20 / closingTitleFlashTicks)) % 2 == 0;
+    }
 
     /** Whether it is still the warning, this many seconds after the door warning started. */
     public boolean closingWarning(double elapsed) {
@@ -136,6 +149,8 @@ public final class TrainSpec {
     /** One display over the screens: slid along the screen (move), or stretched from an edge (pivot). */
     public static final class Overlay {
         public String model = "";
+        /** Swapped with model every closingFlashTicks (the red arrows flashing pink), or empty. */
+        public String flashModel = "";
         /** +1 or -1: slides that way along the screen (the model's z), by the travel. */
         public double move;
         /** Model z (blocks) of the screen edge it is stretched from; NaN = it slides instead. */
