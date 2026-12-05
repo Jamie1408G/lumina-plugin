@@ -85,6 +85,8 @@ public final class TrainSpec {
     public double height = 3.6;
     /** Height of the floor above the rails (platforms are usually one block above the rails). */
     public double floorHeight = 1.0;
+    /** How far the whole train is raised to stand on the drawn track's rails (blocks). */
+    public double lift;
     /** Distance from each car end to its bogie. */
     public double bogieInset = 3;
     public double maxSpeedKmh = 90;

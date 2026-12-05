@@ -132,7 +132,8 @@ public final class RailRenderer implements Listener {
                 Fake f = piece();
                 f.setViewRange(2f);
                 boolean block = item == null;
-                Vec3 scale = new Vec3(width, 1, block ? seg * 1.02 : 1);
+                // a model is made for piece-length: stretched a little to fit this rail exactly
+                Vec3 scale = new Vec3(width, 1, block ? seg * 1.02 : seg / pieceLength);
                 Vec3 offset = block ? rot.rotate(new Vec3(-width / 2, lift, -seg * 1.02 / 2)) : new Vec3(0, lift, 0);
                 f.spawnAt(at);
                 f.setTransform(offset, rot, scale);

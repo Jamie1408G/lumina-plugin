@@ -356,7 +356,8 @@ public final class TrainRenderer implements Listener {
     public static CarPose pose(Train t, int physicalCar) {
         Vec3[] c = t.car(logical(t, physicalCar));
         Vec3 fwd = t.flipped() ? c[1].mul(-1) : c[1];
-        return new CarPose(c[0], fwd, (float) fwd.yaw(), (float) fwd.pitch());
+        // raised to stand on the drawn track's rails
+        return new CarPose(c[0].add(new Vec3(0, t.spec.lift, 0)), fwd, (float) fwd.yaw(), (float) fwd.pitch());
     }
 
     /** Which sides of a train open at a stop: {left, right} of the physical front. */
@@ -493,7 +494,7 @@ public final class TrainRenderer implements Listener {
                     int logical = logical(t, car);
                     boolean logicalFront = front != t.flipped();
                     double behind = spec.carFront(logical) + (logicalFront ? spec.bogieInset : spec.carLength - spec.bogieInset);
-                    Vec3 point = t.pointBehind(behind);
+                    Vec3 point = t.pointBehind(behind).add(new Vec3(0, spec.lift, 0));
                     Vec3 dir = t.directionBehind(behind);
                     if (t.flipped()) {
                         dir = dir.mul(-1);

@@ -31,16 +31,20 @@ rails:
   # vanilla rails are needed. Pieces of about one block, turned with every curve and slope.
   draw:
     enabled: true
-    # What a piece looks like: a block (here the vanilla rail, any angle), or an item model from the
-    # pack instead (item + model or cmd), drawn at the size the model has.
+    # What a piece looks like: an item model from the pack (item + model or cmd), made for pieces
+    # piece-length long (each is stretched a little to fit its rail exactly); or, with item: "",
+    # a block (block:, e.g. the vanilla rail "minecraft:rail[shape=north_south]"), any angle.
+    # lumina:track/concrete = steel rails on concrete sleepers (pack v24.12p): the sleepers lie
+    # flush with the block you click (so its top shows between them, like ballast) and the rails
+    # stand 0.125 above it; trains are raised by their "lift" to run on them.
     block: "minecraft:rail[shape=north_south]"
-    item: ""
-    model: ""
+    item: "structure_void"
+    model: "lumina:track/concrete"
     cmd: -1
-    # Width of the track (1 = a vanilla rail; MTR's standard track looks about 1.5 wide).
+    # Width of the track (1 = as made; for the vanilla rail block: 1 block wide).
     width: 1.0
-    piece-length: 1.0
-    # Height above the rail line (the floor the trains' wheels run on).
+    piece-length: 1.2
+    # Height above the rail line (the top of the block you clicked).
     lift: 0.0
     view-distance: 96
 
@@ -129,6 +133,9 @@ trains:
     gap: 0.5
     width: 2.62
     floor-height: 1.0
+    # raised this much to stand on the rails of the drawn track (lumina:track/concrete: 0.094;
+    # use 0 with the vanilla rail block)
+    lift: 0.094
     bogie-inset: 2.0
     max-speed: 80
     acceleration: 1.0
@@ -141,7 +148,7 @@ trains:
     gangways: true
     # The DRMD screens: {dest} and {next}/{here} are station short names (below), {side} left or
     # right (the doors), {progress} where the train arrow is on the route map between two stations
-    # (0 just left, 9 nearly there). Needs pack v24.12o.
+    # (0 just left, 9 nearly there). Needs pack v24.12p.
     screens:
       running: "smrt_t251:t251/drmd_map_{dest}_{next}_p{progress}"
       arriving: "smrt_t251:t251/drmd_arr_{dest}_{next}_{side}"
@@ -150,7 +157,7 @@ trains:
       idle: "smrt_t251:t251/drmd_idle"
       # Live screens: the stations, codes, lines you can change to and "alight here for" come
       # from network.yml, drawn with text displays in the pack's DRMD font (Noto Sans, with rounded
-      # pills and boxes, door icons and arrows; pack v24.12o) on the screens, so they are always
+      # pills and boxes, door icons and arrows; pack v24.12p) on the screens, so they are always
       # right. Off (enabled: false) = the pictures in the pack, which only know the three Lumina
       # Line stations. distance = how close (blocks) a player must be to a car to see its
       # screen texts. screens = the 4 screens of a car (from the pack's DRMD model): middle, right
