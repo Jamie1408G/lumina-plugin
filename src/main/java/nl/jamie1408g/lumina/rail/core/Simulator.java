@@ -51,7 +51,7 @@ public final class Simulator {
         }
     }
 
-    /** A train that will be at a platform. */
+    /** A train that will be at a platform (train is null for a new train that hasn't been made yet). */
     public record Arrival(Train train, Platform platform, Route route, double seconds, boolean terminates,
                           boolean here) {
     }
@@ -71,6 +71,10 @@ public final class Simulator {
     private final Map<Itinerary, double[][]> legTimes = new IdentityHashMap<>();
     private final Map<Long, String> depotProblems = new HashMap<>();
     private final Map<String, Itinerary> planCache = new HashMap<>();
+    /** When the next new train of a depot's route starts (depots with new trains), by "depot:route". */
+    private final Map<String, Long> spawnDue = new HashMap<>();
+    /** Trains that ran fully onto a destroy track this step: removed after it. */
+    private final List<Train> finished = new ArrayList<>();
     private long planVersion = -1;
     private long nextTrainId = 1;
     private Listener listener = new Listener() {
@@ -113,6 +117,9 @@ public final class Simulator {
 
     /** Puts a train in every empty siding of a depot. Returns how many were added. */
     public int deploy(Depot depot, long nowMillis) {
+        if (depot.spawn) {
+            return 0; // new trains are made when they leave
+        }
         int added = 0;
         TrainSpec spec = spec(depot);
         for (Siding siding : net.sidingsOf(depot.id)) {
@@ -139,6 +146,7 @@ public final class Simulator {
             }
         }
         nextDeparture.remove(depot.id);
+        spawnDue.keySet().removeIf(k -> k.startsWith(depot.id + ":"));
         return removed;
     }
 
@@ -164,6 +172,17 @@ public final class Simulator {
 
     /** Sends the next train of a depot right away. */
     public boolean dispatchNow(Depot depot, long nowMillis) {
+        if (depot.spawn) {
+            boolean any = false;
+            for (long routeId : depot.routes) {
+                Route route = net.route(routeId);
+                if (route != null && spawn(depot, route) != null) {
+                    spawnDue.put(depot.id + ":" + routeId, nowMillis + Math.max(10, depot.headwaySeconds) * 1000L);
+                    any = true;
+                }
+            }
+            return any;
+        }
         nextDeparture.put(depot.id, nowMillis);
         return trySend(depot, nowMillis);
     }
@@ -218,6 +237,26 @@ public final class Simulator {
         if (sidings.isEmpty()) {
             return "the depot has no sidings";
         }
+        if (depot.spawn) {
+            String problem = depot.routes.isEmpty() ? "the depot has no routes" : null;
+            for (long routeId : depot.routes) {
+                Route route = net.route(routeId);
+                if (route == null) {
+                    continue;
+                }
+                Start start = bestStart(depot, route, spec(depot), false);
+                if (start.plan == null) {
+                    problem = "route " + (route.name.isEmpty() ? "#" + route.id : route.name) + ": " + start.problem;
+                    break;
+                }
+            }
+            if (problem == null) {
+                depotProblems.remove(depot.id);
+            } else {
+                depotProblems.put(depot.id, problem);
+            }
+            return problem;
+        }
         Rail rail = net.rail(sidings.get(0).railId);
         TrainSpec spec = spec(depot);
         Itinerary it = finder.plan(depot, rail, PathFinder.parkedIn(rail, true, spec.totalLength()), spec);
@@ -254,6 +293,116 @@ public final class Simulator {
         return false;
     }
 
+    // ------------------------------------------------------------ new trains (depots with spawn)
+
+    /** Where a new train of a route starts: a siding and the way it faces, with its trip (or why not). */
+    private record Start(Rail siding, boolean forward, Itinerary plan, String problem) {
+    }
+
+    /** The rails trains are on now. */
+    private java.util.Set<Long> occupiedRails() {
+        java.util.Set<Long> out = new java.util.HashSet<>();
+        for (Train t : trains.values()) {
+            Run r = t.currentRun();
+            if (r == null) {
+                continue;
+            }
+            for (Piece p : r.slice(t.s - t.spec.totalLength(), t.s)) {
+                out.add(p.rail.id);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * The best siding of a depot to start a new train of a route from: the shortest way to the
+     * route's first stop without turning round. With {@code onlyFree}, sidings with a train on them
+     * are skipped (the last train hasn't left yet).
+     */
+    private Start bestStart(Depot depot, Route route, TrainSpec spec, boolean onlyFree) {
+        refreshCaches();
+        java.util.Set<Long> busy = onlyFree ? occupiedRails() : java.util.Set.of();
+        Start best = null;
+        String problem = net.sidingsOf(depot.id).isEmpty() ? "the depot has no sidings" : "no way from a siding";
+        double bestCost = Double.MAX_VALUE;
+        for (Siding sd : net.sidingsOf(depot.id)) {
+            Rail rail = net.rail(sd.railId);
+            if (rail == null) {
+                continue;
+            }
+            for (boolean fwd : new boolean[]{true, false}) {
+                String key = "spawn:" + route.id + ":" + rail.id + ":" + fwd + ":" + spec.id;
+                Itinerary it = planCache.computeIfAbsent(key,
+                        k -> finder.planOneWay(route, PathFinder.parkedIn(rail, fwd, spec.totalLength()), spec));
+                if (!it.ok() || it.runs.get(0).stops.isEmpty()) {
+                    if (it.problem != null) {
+                        problem = it.problem;
+                    }
+                    continue; // can't get there, or has to turn round in the siding first
+                }
+                if (busy.contains(rail.id)) {
+                    problem = null;
+                    continue;
+                }
+                Run first = it.runs.get(0);
+                double cost = first.stops.get(0).at - first.startAt;
+                if (cost < bestCost) {
+                    bestCost = cost;
+                    best = new Start(rail, fwd, it, null);
+                }
+            }
+        }
+        return best != null ? best : new Start(null, true, null, problem);
+    }
+
+    /** Makes a new train of a route in a free siding and sends it off; null when it can't now. */
+    private Train spawn(Depot depot, Route route) {
+        TrainSpec spec = spec(depot);
+        Start start = bestStart(depot, route, spec, true);
+        if (start.plan == null) {
+            if (start.problem != null) {
+                depotProblems.put(depot.id, start.problem);
+            }
+            return null;
+        }
+        depotProblems.remove(depot.id);
+        Train t = new Train(nextTrainId++, spec, start.siding.id, depot.id);
+        t.spawned = true;
+        t.parkedForward = start.forward;
+        t.itinerary = start.plan;
+        t.run = 0;
+        t.nextStop = 0;
+        t.s = start.plan.runs.get(0).startAt;
+        t.v = 0;
+        t.announcedArrival = false;
+        t.state = Train.State.RUNNING;
+        trains.put(t.id, t);
+        return t;
+    }
+
+    /** Starts the new trains that are due, keeping to the timetable (one every headway per route). */
+    private void spawnDue(Depot depot, long nowMillis) {
+        long headway = Math.max(10, depot.headwaySeconds) * 1000L;
+        for (long routeId : depot.routes) {
+            Route route = net.route(routeId);
+            if (route == null) {
+                continue;
+            }
+            String key = depot.id + ":" + routeId;
+            long due = spawnDue.computeIfAbsent(key, k -> nowMillis + 2000);
+            if (nowMillis >= due && spawn(depot, route) != null) {
+                long next = due + headway;
+                spawnDue.put(key, next < nowMillis ? nowMillis + headway : next);
+            }
+        }
+    }
+
+    /** Seconds until the next new train of a depot's route starts (depots with new trains). */
+    public double secondsToSpawn(Depot depot, Route route) {
+        Long due = spawnDue.get(depot.id + ":" + route.id);
+        return due == null ? 0 : Math.max(0, (due - now) / 1000.0);
+    }
+
     // ------------------------------------------------------------ simulation
 
     /** Moves everything on by a number of real seconds. */
@@ -262,6 +411,12 @@ public final class Simulator {
         if (net.version() != planVersion) {
             // something was built or removed: trains whose track is gone go back to their siding
             for (Train t : new ArrayList<>(trains.values())) {
+                if (t.spawned) {
+                    if (!trackExists(t)) {
+                        remove(t); // its way was changed: new trains follow the new track
+                    }
+                    continue;
+                }
                 if (net.rail(t.sidingId) == null || net.siding(t.sidingId) == null) {
                     remove(t);
                 } else if (!trackExists(t)) {
@@ -272,6 +427,10 @@ public final class Simulator {
         }
         for (Depot depot : net.depots()) {
             if (!depot.enabled) {
+                continue;
+            }
+            if (depot.spawn) {
+                spawnDue(depot, nowMillis);
                 continue;
             }
             Long next = nextDeparture.get(depot.id);
@@ -333,6 +492,12 @@ public final class Simulator {
                 }
             }
         }
+        if (!finished.isEmpty()) {
+            for (Train t : finished) {
+                remove(t);
+            }
+            finished.clear();
+        }
     }
 
     private void drive(Train t, double dt, Map<Long, List<Occupied>> occupied) {
@@ -376,6 +541,14 @@ public final class Simulator {
             t.v = Math.max(t.v, Math.min(0.6, gap / dt));
         }
         t.s = Math.min(t.s + t.v * dt, limitPoint);
+        if (stop.isDestroy()) {
+            // the destroy track is the last bit of this run: gone once the whole train is on it
+            Piece last = run.pieces.get(run.pieces.size() - 1);
+            if (t.s - len >= last.start - 1e-6 || stop.at - t.s < 1e-3) {
+                finished.add(t);
+                return;
+            }
+        }
         if (!t.announcedArrival && stop.platform != null) {
             double remaining = stop.at - t.s;
             if (remaining < Math.max(40, t.v * APPROACH_SECONDS)) {
@@ -640,29 +813,61 @@ public final class Simulator {
                     clock = legTime(r, t.s, s.at, t.v, t.spec);
                 }
             }
-            double[][] legs = legTimes(it, t.spec);
-            int guard = 0;
-            while (clock <= horizonSeconds && guard++ < 400) {
-                Stop s = it.runs.get(run).stops.get(stopIndex);
-                if (s.isSiding()) {
-                    break;
+            walk(list, t, it, t.spec, run, stopIndex, clock, platformRailId, horizonSeconds);
+        }
+        // new trains that haven't been made yet (depots with new trains), one every headway
+        for (Depot depot : net.depots()) {
+            if (!depot.enabled || !depot.spawn) {
+                continue;
+            }
+            TrainSpec spec = spec(depot);
+            for (long routeId : depot.routes) {
+                Route route = net.route(routeId);
+                if (route == null) {
+                    continue;
                 }
-                if (s.platform.railId == platformRailId) {
-                    list.add(new Arrival(t, s.platform, s.route, clock, s.terminus, false));
-                    break; // only the next visit of each train
+                Start start = bestStart(depot, route, spec, false);
+                if (start.plan == null || start.plan.runs.get(0).stops.isEmpty()) {
+                    continue;
                 }
-                clock += Math.max(MIN_DWELL, s.platform.dwellSeconds);
-                int[] nx = advance(it, run, stopIndex);
-                if (nx == null) {
-                    break;
+                double first = secondsToSpawn(depot, route);
+                double firstLeg = legTimes(start.plan, spec)[0][0];
+                for (int k = 0; k < 6; k++) {
+                    double clock = first + k * Math.max(10, depot.headwaySeconds) + firstLeg;
+                    if (clock > horizonSeconds) {
+                        break;
+                    }
+                    walk(list, null, start.plan, spec, 0, 0, clock, platformRailId, horizonSeconds);
                 }
-                run = nx[0];
-                stopIndex = nx[1];
-                clock += legs[run][stopIndex];
             }
         }
         list.sort((a, b) -> Double.compare(a.seconds(), b.seconds()));
         return list.size() > max ? new ArrayList<>(list.subList(0, max)) : list;
+    }
+
+    /** Follows a trip from a stop on and notes when it reaches the platform (once). */
+    private void walk(List<Arrival> list, Train t, Itinerary it, TrainSpec spec, int run, int stopIndex, double clock,
+                      long platformRailId, double horizonSeconds) {
+        double[][] legs = legTimes(it, spec);
+        int guard = 0;
+        while (clock <= horizonSeconds && guard++ < 400) {
+            Stop s = it.runs.get(run).stops.get(stopIndex);
+            if (s.isSiding()) {
+                break;
+            }
+            if (s.platform.railId == platformRailId) {
+                list.add(new Arrival(t, s.platform, s.route, clock, s.terminus, false));
+                break; // only the next visit of each train
+            }
+            clock += Math.max(MIN_DWELL, s.platform.dwellSeconds);
+            int[] nx = advance(it, run, stopIndex);
+            if (nx == null) {
+                break;
+            }
+            run = nx[0];
+            stopIndex = nx[1];
+            clock += legs[run][stopIndex];
+        }
     }
 
     private static int[] advance(Itinerary it, int run, int stop) {

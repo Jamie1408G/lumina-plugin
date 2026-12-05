@@ -49,6 +49,8 @@ public final class Train {
     boolean announcedArrival;
     /** Where it was waiting for track ahead (for the dashboard). */
     boolean blocked;
+    /** Made by a depot with new trains: runs one route and is removed on a destroy track. */
+    boolean spawned;
 
     Train(long id, TrainSpec spec, long sidingId, long depotId) {
         this.id = id;
@@ -79,6 +81,10 @@ public final class Train {
 
     public boolean blocked() {
         return blocked;
+    }
+
+    public boolean spawned() {
+        return spawned;
     }
 
     public Itinerary itinerary() {

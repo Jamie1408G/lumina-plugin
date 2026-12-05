@@ -385,6 +385,7 @@ public final class RailService {
                 d.trainType = c.getString("train", "");
                 d.enabled = c.getBoolean("enabled", true);
                 d.repeat = c.getBoolean("repeat", true);
+                d.spawn = c.getBoolean("new-trains", false);
                 for (long id : c.getLongList("routes")) {
                     if (net.route(id) != null) {
                         d.routes.add(id);
@@ -445,6 +446,7 @@ public final class RailService {
             y.set(k + "train", d.trainType);
             y.set(k + "enabled", d.enabled);
             y.set(k + "repeat", d.repeat);
+            y.set(k + "new-trains", d.spawn);
             y.set(k + "routes", new ArrayList<>(d.routes));
         }
         try {

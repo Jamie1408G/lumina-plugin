@@ -77,8 +77,14 @@ public final class Itinerary {
             this.terminus = terminus;
         }
 
+        /** Not a platform: the siding at the end, or a destroy track. */
         public boolean isSiding() {
             return platform == null;
+        }
+
+        /** The destroy track at the end: the train is removed there. */
+        public boolean isDestroy() {
+            return platform == null && rail.type == RailNetwork.RailType.DESTROY;
         }
     }
 

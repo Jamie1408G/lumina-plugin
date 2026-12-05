@@ -46,7 +46,7 @@ import java.util.UUID;
  */
 public final class RailTool implements Listener {
 
-    public enum Mode { RAIL, PLATFORM, SIDING, TRACE, SPEED, REMOVE, INFO }
+    public enum Mode { RAIL, PLATFORM, SIDING, DESTROY, TRACE, SPEED, REMOVE, INFO }
 
     private final RailService rail;
     private final NamespacedKey modeKey;
@@ -149,8 +149,8 @@ public final class RailTool implements Listener {
         RailNetwork net = rail.network();
         switch (mode) {
             case RAIL -> connect(p, world, spot, RailType.NORMAL, speed);
-            case PLATFORM, SIDING -> {
-                RailType type = mode == Mode.PLATFORM ? RailType.PLATFORM : RailType.SIDING;
+            case PLATFORM, SIDING, DESTROY -> {
+                RailType type = mode == Mode.PLATFORM ? RailType.PLATFORM : mode == Mode.SIDING ? RailType.SIDING : RailType.DESTROY;
                 Node at = net.nodeNear(world, spot, 0.7);
                 Hit hit = at == null ? net.railNear(world, spot, 1.2) : null;
                 if (hit != null || marked.containsKey(p.getUniqueId())) {
@@ -318,6 +318,8 @@ public final class RailTool implements Listener {
             rail.dashboard().openPlatform(p, plat);
         } else if (type == RailType.SIDING) {
             rail.dashboard().openSidingDepot(p, rail.network().siding(r.id));
+        } else if (type == RailType.DESTROY) {
+            rail.plugin().msg().send(p, "rail.destroy-made", "length", Math.round(r.length()));
         }
     }
 
@@ -359,7 +361,8 @@ public final class RailTool implements Listener {
     private void info(Player p, Rail r) {
         Platform plat = rail.network().platform(r.id);
         String what = r.type == RailType.PLATFORM ? rail.t("type-platform") + " " + rail.platformLabel(plat)
-                : r.type == RailType.SIDING ? rail.t("type-siding") : rail.t("type-normal");
+                : r.type == RailType.SIDING ? rail.t("type-siding")
+                : r.type == RailType.DESTROY ? rail.t("type-destroy") : rail.t("type-normal");
         rail.plugin().msg().send(p, "rail.info", "id", r.id, "what", what, "length", Math.round(r.length() * 10) / 10.0,
                 "speed", r.speed, "radius", r.curve.isStraight() ? "-" : String.valueOf(Math.round(r.curve.minimumRadius())));
     }
@@ -391,6 +394,7 @@ public final class RailTool implements Listener {
                 Color c = switch (r.type) {
                     case PLATFORM -> Color.fromRGB(80, 220, 255);
                     case SIDING -> Color.fromRGB(255, 170, 40);
+                    case DESTROY -> Color.fromRGB(255, 50, 50);
                     default -> Color.WHITE;
                 };
                 Particle.DustOptions dust = new Particle.DustOptions(c, 0.8f);

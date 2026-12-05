@@ -182,8 +182,8 @@ public final class Dashboard implements Listener {
     public void openTool(Player p) {
         Menu m = menu(rail.t("ui-tool-title"), 3);
         int slot = 0;
-        Material[] icons = {Material.RAIL, Material.LIGHT_BLUE_CONCRETE, Material.ORANGE_CONCRETE, Material.DETECTOR_RAIL,
-                Material.SUGAR, Material.BARRIER, Material.BOOK};
+        Material[] icons = {Material.RAIL, Material.LIGHT_BLUE_CONCRETE, Material.ORANGE_CONCRETE, Material.RED_CONCRETE,
+                Material.DETECTOR_RAIL, Material.SUGAR, Material.BARRIER, Material.BOOK};
         for (RailTool.Mode mode : RailTool.Mode.values()) {
             String key = mode.name().toLowerCase(Locale.ROOT);
             button(m, slot, icon(icons[slot], rail.t("mode-" + key), rail.t("mode-" + key + "-lore")), e -> {
@@ -480,18 +480,31 @@ public final class Dashboard implements Listener {
             rail.changed();
             openDepot(p, d);
         });
-        button(m, 15, icon(d.repeat ? Material.REPEATER : Material.COMPARATOR, rail.t("ui-repeat", "state", d.repeat ? rail.t("ui-on") : rail.t("ui-off")),
-                rail.t("ui-repeat-lore")), e -> {
-            d.repeat = !d.repeat;
+        if (!d.spawn) {
+            button(m, 15, icon(d.repeat ? Material.REPEATER : Material.COMPARATOR, rail.t("ui-repeat", "state", d.repeat ? rail.t("ui-on") : rail.t("ui-off")),
+                    rail.t("ui-repeat-lore")), e -> {
+                d.repeat = !d.repeat;
+                rail.changed();
+                openDepot(p, d);
+            });
+        }
+        button(m, 16, icon(d.spawn ? Material.END_CRYSTAL : Material.CHEST_MINECART,
+                rail.t("ui-new-trains", "state", d.spawn ? rail.t("ui-new-trains-on") : rail.t("ui-new-trains-off")),
+                rail.t("ui-new-trains-lore")), e -> {
+            d.spawn = !d.spawn;
+            rail.simulator().clear(d);
             rail.changed();
+            rail.simulator().check(d);
             openDepot(p, d);
         });
         String problem = rail.simulator().problem(d);
-        button(m, 19, icon(Material.EMERALD, rail.t("ui-deploy"), rail.t("ui-deploy-lore")), e -> {
-            int n = rail.simulator().deploy(d, System.currentTimeMillis());
-            rail.plugin().msg().send(p, "rail.deployed", "count", n, "depot", d.name);
-            openDepot(p, d);
-        });
+        if (!d.spawn) {
+            button(m, 19, icon(Material.EMERALD, rail.t("ui-deploy"), rail.t("ui-deploy-lore")), e -> {
+                int n = rail.simulator().deploy(d, System.currentTimeMillis());
+                rail.plugin().msg().send(p, "rail.deployed", "count", n, "depot", d.name);
+                openDepot(p, d);
+            });
+        }
         button(m, 20, icon(Material.TNT, rail.t("ui-clear"), rail.t("ui-clear-lore")), e -> {
             int n = rail.simulator().clear(d);
             rail.plugin().msg().send(p, "rail.cleared", "count", n, "depot", d.name);

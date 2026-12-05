@@ -14,7 +14,8 @@ import java.util.Map;
  */
 public final class RailNetwork {
 
-    public enum RailType { NORMAL, PLATFORM, SIDING }
+    /** What a rail is for. DESTROY: a train that has run onto it with its whole length is removed. */
+    public enum RailType { NORMAL, PLATFORM, SIDING, DESTROY }
 
     /** Which side of a platform rail (looking from node A to node B) the platform is on. */
     public enum Side {
@@ -146,6 +147,12 @@ public final class RailNetwork {
         public boolean enabled = true;
         /** Keep running the routes over and over instead of going back to the siding after each round. */
         public boolean repeat = true;
+        /**
+         * New trains: every headway a new train starts from a siding of the depot for each of its
+         * routes, runs that route once and is removed on a destroy track after the last stop. No
+         * trains wait in the sidings, so any headway works whatever the number of sidings.
+         */
+        public boolean spawn;
 
         public Depot(long id) {
             this.id = id;
@@ -396,6 +403,17 @@ public final class RailNetwork {
             }
         }
         return list;
+    }
+
+    /** The destroy tracks in a world. */
+    public List<Rail> destroyRails(String world) {
+        List<Rail> out = new ArrayList<>();
+        for (Rail r : rails.values()) {
+            if (r.type == RailType.DESTROY && r.world().equals(world)) {
+                out.add(r);
+            }
+        }
+        return out;
     }
 
     public Siding siding(long railId) {
