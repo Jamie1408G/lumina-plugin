@@ -572,6 +572,30 @@ public final class JourneyGuide implements Listener {
         }
     }
 
+    /**
+     * Called by Lumina Railway when someone steps off a train (its seats aren't vehicles, so there is
+     * no VehicleExitEvent): counts as getting off when it's at the station of this ride.
+     */
+    public void gotOffTrain(Player player, Location at) {
+        Guide guide = guides.get(player.getUniqueId());
+        if (guide == null || guide.phase().kind() != Kind.RIDE) {
+            return;
+        }
+        StationLocation stop = stationSpot(guide.phase());
+        if (stop == null || at.getWorld() == null) {
+            return;
+        }
+        double away = stop.horizontalDistance(at.getWorld().getName(), at.getX(), at.getZ());
+        if (away >= 0 && away <= stationRadius) {
+            gotOff(player, guide);
+        }
+    }
+
+    /** Whether a player is being guided on a journey right now. */
+    public boolean isGuiding(Player player) {
+        return guides.containsKey(player.getUniqueId());
+    }
+
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         stop(event.getPlayer().getUniqueId());

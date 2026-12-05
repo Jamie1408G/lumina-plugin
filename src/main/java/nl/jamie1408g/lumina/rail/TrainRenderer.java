@@ -1,0 +1,445 @@
+package nl.jamie1408g.lumina.rail;
+
+import nl.jamie1408g.lumina.rail.core.Itinerary.Stop;
+import nl.jamie1408g.lumina.rail.core.Quat;
+import nl.jamie1408g.lumina.rail.core.RailNetwork.Platform;
+import nl.jamie1408g.lumina.rail.core.RailNetwork.Route;
+import nl.jamie1408g.lumina.rail.core.Train;
+import nl.jamie1408g.lumina.rail.core.Train.DoorPhase;
+import nl.jamie1408g.lumina.rail.core.TrainSpec;
+import nl.jamie1408g.lumina.rail.core.TrainSpec.Part;
+import nl.jamie1408g.lumina.rail.core.Vec3;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Draws the trains for the players near them, with displays that only exist on their screens (see
+ * {@link Fake}). Every car sits between its two bogies, so it follows curves and slopes like an MTR
+ * train. All models of a car ride on one invisible carrier: on straight track only the carrier is
+ * moved, and the client glides each move over the time until the next one.
+ */
+public final class TrainRenderer implements Listener {
+
+    private final RailService rail;
+    private final Map<Long, View> views = new HashMap<>();
+    private Set<String> screenModels = new HashSet<>();
+
+    private static final class PartView {
+        final Fake fake;
+        final Part part;
+        String model;
+
+        PartView(Fake fake, Part part) {
+            this.fake = fake;
+            this.part = part;
+            this.model = part.model;
+        }
+    }
+
+    private static final class CarView {
+        final Fake carrier = Fake.carrier();
+        final List<PartView> parts = new ArrayList<>();
+        int[] ids;
+    }
+
+    private static final class View {
+        final Train train;
+        final CarView[] cars;
+        String world;
+
+        View(Train train) {
+            this.train = train;
+            TrainSpec spec = train.spec;
+            cars = new CarView[spec.cars];
+            for (int car = 0; car < spec.cars; car++) {
+                CarView cv = new CarView();
+                cv.carrier.setViewRange(4f);
+                for (Part part : spec.parts) {
+                    if (!part.on(car, spec.cars)) {
+                        continue;
+                    }
+                    Fake f = make(part);
+                    if (f != null) {
+                        cv.parts.add(new PartView(f, part));
+                    }
+                }
+                cv.ids = new int[cv.parts.size()];
+                for (int i = 0; i < cv.ids.length; i++) {
+                    cv.ids[i] = cv.parts.get(i).fake.id;
+                }
+                cars[car] = cv;
+            }
+        }
+
+        void show(Player p) {
+            for (CarView cv : cars) {
+                if (cv.carrier.seenBy(p)) {
+                    continue;
+                }
+                cv.carrier.show(p);
+                for (PartView pv : cv.parts) {
+                    pv.fake.spawnAt(cv.carrier.pos());
+                    pv.fake.show(p);
+                }
+                Fake.mount(p, cv.carrier.id, cv.ids);
+            }
+        }
+
+        void hide(Player p) {
+            for (CarView cv : cars) {
+                cv.carrier.hide(p);
+                for (PartView pv : cv.parts) {
+                    pv.fake.hide(p);
+                }
+            }
+        }
+
+        void flush(Collection<? extends Player> online) {
+            for (CarView cv : cars) {
+                cv.carrier.flush(online);
+                for (PartView pv : cv.parts) {
+                    pv.fake.flush(online);
+                }
+            }
+        }
+
+        void destroy(Collection<? extends Player> online) {
+            for (CarView cv : cars) {
+                cv.carrier.destroy(online);
+                for (PartView pv : cv.parts) {
+                    pv.fake.destroy(online);
+                }
+            }
+        }
+
+        void forget(UUID player) {
+            for (CarView cv : cars) {
+                cv.carrier.forget(player);
+                for (PartView pv : cv.parts) {
+                    pv.fake.forget(player);
+                }
+            }
+        }
+    }
+
+    public TrainRenderer(RailService rail) {
+        this.rail = rail;
+    }
+
+    public void load(YamlConfiguration config) {
+        screenModels = new HashSet<>(config.getStringList("screen-models"));
+    }
+
+    static Fake make(Part part) {
+        Material m = Material.matchMaterial(part.value);
+        if (m == null) {
+            return null;
+        }
+        Fake f;
+        if (part.isBlock()) {
+            if (!m.isBlock()) {
+                return null;
+            }
+            f = Fake.block(Bukkit.createBlockData(m));
+        } else {
+            f = Fake.item(Fake.modelItem(m, part.model.contains("{") ? "" : part.model, part.customModelData), context(part.display));
+        }
+        f.setBrightness(part.brightness);
+        f.setViewRange(4f);
+        return f;
+    }
+
+    static byte context(String name) {
+        return switch (name.toLowerCase(Locale.ROOT)) {
+            case "thirdperson_lefthand" -> 1;
+            case "thirdperson_righthand" -> 2;
+            case "firstperson_lefthand" -> 3;
+            case "firstperson_righthand" -> 4;
+            case "head" -> 5;
+            case "gui" -> 6;
+            case "ground" -> 7;
+            case "fixed" -> 8;
+            default -> 0;
+        };
+    }
+
+    /**
+     * Places a model in a frame: {@code base} is where the frame's origin is (from the carrier) and
+     * {@code frame} its rotation; the part's own offset (plus dz along the frame), turn and size come on top.
+     */
+    static void place(Fake f, Part part, Vec3 base, Quat frame, double dz) {
+        Quat rot = frame.mul(Quat.euler(part.yaw, part.pitch, part.roll));
+        Vec3 t = base.add(frame.rotate(new Vec3(part.x, part.y, part.z + dz)));
+        if (part.isBlock()) {
+            t = t.sub(rot.rotate(new Vec3(part.sx / 2, 0, part.sz / 2)));
+        }
+        f.setTransform(t, rot, new Vec3(part.sx, part.sy, part.sz));
+    }
+
+    /** Where a car is and which way its front points (the physical front, which flips when turning round). */
+    public record CarPose(Vec3 center, Vec3 forward, float yaw, float pitch) {
+        /** A point in the car's frame: x to the left, y up from the rails, z to the front. */
+        public Vec3 at(double x, double y, double z) {
+            Vec3 flat = new Vec3(forward.x(), 0, forward.z()).normalize();
+            Vec3 left = flat.right().mul(-1);
+            return center.add(flat.mul(z)).add(left.mul(x)).add(new Vec3(0, y, 0));
+        }
+    }
+
+    /** Logical index (0 = head of the train) of a physical car. */
+    static int logical(Train t, int physicalCar) {
+        return t.flipped() ? t.spec.cars - 1 - physicalCar : physicalCar;
+    }
+
+    /** Pose of a physical car of a train. */
+    public static CarPose pose(Train t, int physicalCar) {
+        Vec3[] c = t.car(logical(t, physicalCar));
+        Vec3 fwd = t.flipped() ? c[1].mul(-1) : c[1];
+        return new CarPose(c[0], fwd, (float) fwd.yaw(), (float) fwd.pitch());
+    }
+
+    /** Which sides of a train open at a stop: {left, right} of the physical front. */
+    public static boolean[] sidesAt(Train t, Stop s) {
+        if (s == null || s.platform == null) {
+            return new boolean[]{false, false};
+        }
+        boolean railLeft = s.platform.side.has(false);
+        boolean railRight = s.platform.side.has(true);
+        boolean travelLeft = s.forward ? railLeft : railRight;
+        boolean travelRight = s.forward ? railRight : railLeft;
+        return t.flipped() ? new boolean[]{travelRight, travelLeft} : new boolean[]{travelLeft, travelRight};
+    }
+
+    /** Which sides of a stopped train have their doors open: {left, right} of the physical front. */
+    public static boolean[] openSides(Train t) {
+        if (t.state() != Train.State.STOPPED) {
+            return new boolean[]{false, false};
+        }
+        return sidesAt(t, t.stop());
+    }
+
+    public void update(int interp) {
+        Collection<? extends Player> online = Bukkit.getOnlinePlayers();
+        Set<Long> alive = new HashSet<>();
+        long now = System.currentTimeMillis();
+        for (Train t : rail.simulator().trains()) {
+            String world = t.world();
+            if (world == null) {
+                continue;
+            }
+            alive.add(t.id);
+            View v = views.computeIfAbsent(t.id, k -> new View(t));
+            if (v.world != null && !v.world.equals(world)) {
+                v.destroy(online);
+            }
+            v.world = world;
+            animate(v, interp, now);
+            double len = t.spec.totalLength();
+            Vec3 mid = t.pointBehind(len / 2);
+            for (Player p : online) {
+                if (p.getWorld().getName().equals(world) && near(p, mid, len / 2 + range(p))) {
+                    v.show(p);
+                } else {
+                    v.hide(p);
+                }
+            }
+            v.flush(online);
+        }
+        for (Long id : new ArrayList<>(views.keySet())) {
+            if (!alive.contains(id)) {
+                views.remove(id).destroy(online);
+            }
+        }
+    }
+
+    private void animate(View v, int interp, long now) {
+        Train t = v.train;
+        TrainSpec spec = t.spec;
+        int n = spec.cars;
+        boolean[] open = openSides(t);
+        DoorPhase phase = t.doorPhase();
+        double slide = spec.doorSlide * t.doors();
+        double slideLeft = open[0] ? slide : 0, slideRight = open[1] ? slide : 0;
+        boolean anyOpen = phase != DoorPhase.CLOSED && (open[0] || open[1]);
+        boolean lampsLit = phase == DoorPhase.OPENING || phase == DoorPhase.OPEN;
+        boolean flashing = phase == DoorPhase.WARNING ? (now / 500) % 2 == 0
+                : phase == DoorPhase.CLOSING && (now / 125) % 2 == 0;
+        String screen = screenModel(t);
+        for (int car = 0; car < n; car++) {
+            CarView cv = v.cars[car];
+            CarPose pose = pose(t, car);
+            cv.carrier.moveTo(pose.center(), 0, 0);
+            cv.carrier.setTeleportTicks(interp);
+            Quat frame = Quat.euler(pose.yaw(), pose.pitch(), 0);
+            boolean leading = (car == 0 && !t.flipped()) || (car == n - 1 && t.flipped());
+            boolean trailing = (car == n - 1 && !t.flipped()) || (car == 0 && t.flipped());
+            for (PartView pv : cv.parts) {
+                Part part = pv.part;
+                double dz = 0;
+                boolean visible = true;
+                switch (part.role) {
+                    case "door-left+" -> dz = slideLeft;
+                    case "door-left-" -> dz = -slideLeft;
+                    case "door-right+" -> dz = slideRight;
+                    case "door-right-" -> dz = -slideRight;
+                    case "lamp-left" -> visible = open[0] && lampsLit;
+                    case "lamp-right" -> visible = open[1] && lampsLit;
+                    case "closing-left" -> visible = open[0] && flashing;
+                    case "closing-right" -> visible = open[1] && flashing;
+                    case "indicator" -> visible = anyOpen;
+                    case "light-front" -> visible = leading;
+                    case "light-rear" -> visible = trailing;
+                    case "screen" -> {
+                        visible = screen != null;
+                        if (screen != null && !screen.equals(pv.model)) {
+                            pv.model = screen;
+                            Material m = Material.matchMaterial(part.value);
+                            pv.fake.setItem(Fake.modelItem(m == null ? Material.STRUCTURE_VOID : m, screen, -1));
+                        }
+                    }
+                    default -> {
+                    }
+                }
+                pv.fake.setVisible(visible);
+                pv.fake.setTransformTicks(interp);
+                if (part.anchor.isEmpty()) {
+                    place(pv.fake, part, Vec3.ZERO, frame, dz);
+                } else {
+                    // a bogie: at its own point of the track, turning with it
+                    boolean front = part.anchor.startsWith("front");
+                    int logical = logical(t, car);
+                    boolean logicalFront = front != t.flipped();
+                    double behind = spec.carFront(logical) + (logicalFront ? spec.bogieInset : spec.carLength - spec.bogieInset);
+                    Vec3 point = t.pointBehind(behind);
+                    Vec3 dir = t.directionBehind(behind);
+                    if (t.flipped()) {
+                        dir = dir.mul(-1);
+                    }
+                    place(pv.fake, part, point.sub(pose.center()), Quat.euler(dir.yaw(), dir.pitch(), 0), dz);
+                }
+            }
+        }
+    }
+
+    /** The screen model a train shows now, or null for none. */
+    private String screenModel(Train t) {
+        TrainSpec spec = t.spec;
+        if (spec.screenRunning.isEmpty()) {
+            return null;
+        }
+        Stop stop = t.stop();
+        Route route = rail.shownRoute(t);
+        String template;
+        String side = "";
+        String here = "", next = "";
+        int frame = 0;
+        if (t.state() == Train.State.PARKED || stop == null || route == null) {
+            template = spec.screenOff;
+        } else if (t.state() == Train.State.STOPPED) {
+            here = code(spec, stop.platform);
+            boolean[] s = openSides(t);
+            side = s[0] ? "left" : "right";
+            DoorPhase phase = t.doorPhase();
+            if (phase == DoorPhase.WARNING || phase == DoorPhase.CLOSING) {
+                template = spec.screenClosing;
+                frame = (int) Math.min(spec.screenClosingFrames - 1, Math.max(0, t.secondsSinceWarning()));
+            } else if (phase == DoorPhase.CLOSED && t.stopTimer() > 3) {
+                if (stop.terminus && stop.departsAs == null) {
+                    template = spec.screenOff;
+                } else {
+                    Stop after = t.stopAfter();
+                    next = after == null ? "" : code(spec, after.platform);
+                    template = spec.screenRunning;
+                }
+            } else {
+                template = spec.screenOpen;
+            }
+        } else {
+            next = code(spec, stop.platform);
+            boolean[] s = sidesAt(t, stop);
+            side = s[0] ? "left" : "right";
+            template = t.arriving() ? spec.screenArriving : spec.screenRunning;
+        }
+        Platform last = route == null || route.platforms.isEmpty() ? null
+                : rail.network().platform(route.platforms.get(route.platforms.size() - 1));
+        String model = template.replace("{dest}", code(spec, last)).replace("{next}", next).replace("{here}", here)
+                .replace("{side}", side).replace("{frame}", String.valueOf(frame));
+        if (!screenModels.isEmpty() && !screenModels.contains(model)) {
+            return spec.screenOff.isEmpty() ? null : spec.screenOff;
+        }
+        return model.isEmpty() ? null : model;
+    }
+
+    private static String code(TrainSpec spec, Platform p) {
+        if (p == null) {
+            return "";
+        }
+        String c = spec.screenCodes.get(p.station.toUpperCase(Locale.ROOT));
+        return c == null ? p.station.toLowerCase(Locale.ROOT) : c;
+    }
+
+    /** How far a player can see trains: the set distance, but not past their loaded chunks. */
+    private double range(Player p) {
+        int chunks = Math.min(p.getWorld().getViewDistance(), Math.max(2, p.getClientViewDistance()));
+        return Math.min(rail.viewDistance(), chunks * 16.0 - 8);
+    }
+
+    static boolean near(Player p, Vec3 point, double distance) {
+        double dx = p.getLocation().getX() - point.x();
+        double dy = p.getLocation().getY() - point.y();
+        double dz = p.getLocation().getZ() - point.z();
+        return dx * dx + dy * dy + dz * dz <= distance * distance;
+    }
+
+    public void remove(Train t) {
+        View v = views.remove(t.id);
+        if (v != null) {
+            v.destroy(Bukkit.getOnlinePlayers());
+        }
+    }
+
+    public void clear() {
+        for (View v : views.values()) {
+            v.destroy(Bukkit.getOnlinePlayers());
+        }
+        views.clear();
+    }
+
+    private void forget(UUID player) {
+        for (View v : views.values()) {
+            v.forget(player);
+        }
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        forget(e.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onWorld(PlayerChangedWorldEvent e) {
+        forget(e.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onRespawn(PlayerRespawnEvent e) {
+        forget(e.getPlayer().getUniqueId());
+    }
+}

@@ -73,7 +73,25 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
     private nl.jamie1408g.lumina.lights.LightItems lightItems;
     private nl.jamie1408g.lumina.build.BuildManager build;
     private nl.jamie1408g.lumina.events.EventManager events;
+    private nl.jamie1408g.lumina.rail.RailService rail;
+    private boolean packets;
     private BukkitTask autosave;
+
+    @Override
+    public void onLoad() {
+        // Lumina Railway draws trains with packets only (like the MTR mod draws them on the client).
+        try {
+            com.github.retrooper.packetevents.PacketEvents.setAPI(
+                    io.github.retrooper.packetevents.factory.spigot.SpigotPacketEventsBuilder.build(this));
+            com.github.retrooper.packetevents.PacketEvents.getAPI().getSettings()
+                    .checkForUpdates(false).bStats(false).reEncodeByDefault(false);
+            com.github.retrooper.packetevents.PacketEvents.getAPI().load();
+            packets = true;
+        } catch (Throwable t) {
+            packets = false;
+            getLogger().warning("Lumina Railway is off: PacketEvents could not start (" + t + ").");
+        }
+    }
 
     @Override
     public void onEnable() {
@@ -130,6 +148,17 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         build.load();
         events = new nl.jamie1408g.lumina.events.EventManager(this);
         events.load();
+        if (packets) {
+            try {
+                com.github.retrooper.packetevents.PacketEvents.getAPI().init();
+                rail = new nl.jamie1408g.lumina.rail.RailService(this);
+                rail.load();
+            } catch (Throwable t) {
+                rail = null;
+                getLogger().severe("Lumina Railway could not start: " + t);
+                t.printStackTrace();
+            }
+        }
 
         Bukkit.getPluginManager().registerEvents(this, this);
         Bukkit.getPluginManager().registerEvents(lightItems, this);
@@ -161,6 +190,9 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         register("lulaws", new LawsCommand(this));
         register("build", new nl.jamie1408g.lumina.build.BuildCommand(this));
         register("events", new nl.jamie1408g.lumina.command.EventsCommand(this));
+        if (rail != null) {
+            register("railway", new nl.jamie1408g.lumina.rail.RailCommand(rail));
+        }
 
         for (Player player : Bukkit.getOnlinePlayers()) {
             data(player);
@@ -173,6 +205,16 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
     public void onDisable() {
         if (autosave != null) {
             autosave.cancel();
+        }
+        if (rail != null) {
+            rail.stop();
+        }
+        if (packets) {
+            try {
+                com.github.retrooper.packetevents.PacketEvents.getAPI().terminate();
+            } catch (Throwable ignored) {
+                // shutting down anyway
+            }
         }
         if (build != null) {
             build.stop();
@@ -231,6 +273,9 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         build.load();
         events.save();
         events.load();
+        if (rail != null) {
+            rail.load();
+        }
         startAutosave();
     }
 
@@ -329,6 +374,11 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
 
     public nl.jamie1408g.lumina.events.EventManager events() {
         return events;
+    }
+
+    /** Lumina Railway (the trains), or null when it couldn't start. */
+    public nl.jamie1408g.lumina.rail.RailService rail() {
+        return rail;
     }
 
     public DatapackGuard datapacks() {

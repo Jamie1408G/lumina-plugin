@@ -35,6 +35,13 @@ jobs:
           java -cp /tmp/geo nl.jamie1408g.lumina.lights.LightTest
           java -cp /tmp/geo nl.jamie1408g.lumina.events.EventTimeTest
 
+      # The railway's simulation (curves, finding the way, driving, stopping, keeping distance) is plain Java too.
+      - name: Plain Java tests (railway)
+        run: |
+          mkdir -p /tmp/rail
+          javac -d /tmp/rail src/main/java/nl/jamie1408g/lumina/rail/core/*.java .github/tests/nl/jamie1408g/lumina/rail/RailTest.java
+          java -cp /tmp/rail nl.jamie1408g.lumina.rail.RailTest
+
       - name: Build
         run: mvn -B -U package -Dbuild.number=${{ github.run_number }}
 
@@ -165,7 +172,8 @@ jobs:
                      "route tanjong gateway awards center" "route the gateway skyline plaza" "lumina place list" "route stop" "lumicoins top" \
                      "lumina trips Tester" "lumicoins top" "travel" "lumina card" "route" "lumina planner" \
                      "lumina lag" "lumina lag scan" "lumina lag history" "lumina lag datapacks" \
-                     "luminajob list" "luminajob who" "luminajob requests" "lumina gate list" "lulaws" "lulaws griefing" "lumina city" "lumina district list" "lumina shop" "lumina fares" "lumina walkthrough" "lumina version" "property list" "lquests" "lumina reload" "lumina help"; do
+                     "luminajob list" "luminajob who" "luminajob requests" "lumina gate list" "lulaws" "lulaws griefing" "lumina city" "lumina district list" "lumina shop" "lumina fares" "lumina walkthrough" "lumina version" "property list" "lquests" "lumina reload" "lumina help" \
+                     "railway status" "railway" "railway reload" "railway deploy all" "railway pids list"; do
             echo "$cmd" >&3
             sleep 1
           done
@@ -307,6 +315,10 @@ jobs:
           grep -qE 'Test passed\. Count: 8$' lumina.log || { echo "::error::Lights: after removing the strips only the 8 napier parts should be left"; exit 1; }
           grep -q 'type: napier' plugins/Lumina/lights.yml && grep -q 'level: 12' plugins/Lumina/lights.yml || { echo "::error::Lights were not saved"; exit 1; }
           grep -q 'sign: psd-towards-lm1' plugins/Lumina/signs.yml || { echo "::error::The placed sign was not saved to signs.yml"; exit 1; }
+          # Lumina Railway: started (PacketEvents inside the jar) and answers from the console.
+          grep -q 'Railway: 0 nodes' lumina.log || { echo "::error::Lumina Railway did not start or /railway status did not answer"; exit 1; }
+          grep -q 'railway.yml reloaded' lumina.log || { echo "::error::/railway reload did not answer"; exit 1; }
+          test -f plugins/Lumina/railway.yml || { echo "::error::railway.yml was not written"; exit 1; }
           # Lumina no longer touches TrainCarts' realtime physics.
           grep -qiE '\[Lumina\].*realtime' lumina.log && { echo "::error::Lumina still mentions realtime trains"; exit 1; }
           # Datapack timing: hooked into the server, measured the test datapack, and the guard slowed it down.

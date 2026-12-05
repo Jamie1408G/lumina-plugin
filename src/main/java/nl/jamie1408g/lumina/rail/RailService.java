@@ -1,0 +1,705 @@
+package nl.jamie1408g.lumina.rail;
+
+import nl.jamie1408g.lumina.LuminaPlugin;
+import nl.jamie1408g.lumina.rail.core.Itinerary.Stop;
+import nl.jamie1408g.lumina.rail.core.RailNetwork;
+import nl.jamie1408g.lumina.rail.core.RailNetwork.Depot;
+import nl.jamie1408g.lumina.rail.core.RailNetwork.Node;
+import nl.jamie1408g.lumina.rail.core.RailNetwork.Platform;
+import nl.jamie1408g.lumina.rail.core.RailNetwork.Rail;
+import nl.jamie1408g.lumina.rail.core.RailNetwork.RailType;
+import nl.jamie1408g.lumina.rail.core.RailNetwork.Route;
+import nl.jamie1408g.lumina.rail.core.RailNetwork.Side;
+import nl.jamie1408g.lumina.rail.core.RailNetwork.Siding;
+import nl.jamie1408g.lumina.rail.core.Simulator;
+import nl.jamie1408g.lumina.rail.core.Train;
+import nl.jamie1408g.lumina.rail.core.TrainSpec;
+import nl.jamie1408g.lumina.rail.core.Vec3;
+import org.bukkit.Bukkit;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Lumina Railway: Lumina's own trains, built like the MTR mod (rails between nodes, platforms,
+ * sidings, depots and routes, trains that drive themselves) with extras like the Joban Client Mod
+ * (PIDS, announcements, platform screen doors). Replaces TrainCarts for Lumina's lines.
+ *
+ * Files: railway.yml (settings and train types) and railway-data.yml (everything that is built).
+ */
+public final class RailService {
+
+    private final LuminaPlugin plugin;
+    private final File configFile;
+    private final File dataFile;
+    private YamlConfiguration config = new YamlConfiguration();
+    private RailNetwork net = new RailNetwork();
+    private Simulator sim;
+    private final Map<String, TrainSpec> specs = new LinkedHashMap<>();
+    private String defaultSpec = "placeholder";
+
+    private TrainRenderer renderer;
+    private RideManager rides;
+    private PsdManager psds;
+    private PidsManager pids;
+    private Announcer announcer;
+    private RailTool tool;
+    private Dashboard dashboard;
+
+    private BukkitTask task;
+    private long lastNanos;
+    private double tickSeconds = 0.05;
+    private int ticks;
+    private boolean dirty;
+    private long savedVersion = -1;
+    private boolean enabled = true;
+    private int defaultSpeed = 80;
+    private double nodeSnap = 22.5;
+    private double viewDistance = 160;
+
+    public RailService(LuminaPlugin plugin) {
+        this.plugin = plugin;
+        this.configFile = new File(plugin.getDataFolder(), "railway.yml");
+        this.dataFile = new File(plugin.getDataFolder(), "railway-data.yml");
+    }
+
+    public LuminaPlugin plugin() {
+        return plugin;
+    }
+
+    // ------------------------------------------------------------ loading and saving
+
+    public void load() {
+        if (!configFile.exists()) {
+            plugin.saveResource("railway.yml", false);
+        }
+        config = YamlConfiguration.loadConfiguration(configFile);
+        enabled = config.getBoolean("enabled", true);
+        defaultSpeed = config.getInt("rails.default-speed", 80);
+        nodeSnap = config.getDouble("rails.node-angle-step", 22.5);
+        viewDistance = config.getDouble("view-distance", 160);
+        loadSpecs();
+
+        if (sim == null) {
+            loadData();
+            sim = new Simulator(net, this::spec);
+            renderer = new TrainRenderer(this);
+            rides = new RideManager(this);
+            psds = new PsdManager(this);
+            pids = new PidsManager(this);
+            announcer = new Announcer(this);
+            tool = new RailTool(this);
+            dashboard = new Dashboard(this);
+            sim.setListener(new Events());
+            Bukkit.getPluginManager().registerEvents(rides, plugin);
+            Bukkit.getPluginManager().registerEvents(tool, plugin);
+            Bukkit.getPluginManager().registerEvents(dashboard, plugin);
+            Bukkit.getPluginManager().registerEvents(renderer, plugin);
+            Bukkit.getPluginManager().registerEvents(psds, plugin);
+            Bukkit.getPluginManager().registerEvents(pids, plugin);
+            pids.load();
+            psds.load();
+            long now = System.currentTimeMillis();
+            for (Depot depot : net.depots()) {
+                if (depot.enabled) {
+                    sim.deploy(depot, now);
+                }
+            }
+        }
+        rides.load(config);
+        announcer.load(config);
+        pids.loadSettings(config);
+        psds.loadSettings(config);
+        renderer.load(config);
+        startTask();
+    }
+
+    private void loadSpecs() {
+        specs.clear();
+        TrainSpec placeholder = TrainSpec.placeholder();
+        specs.put(placeholder.id, placeholder);
+        ConfigurationSection trains = config.getConfigurationSection("trains");
+        if (trains != null) {
+            for (String id : trains.getKeys(false)) {
+                ConfigurationSection c = trains.getConfigurationSection(id);
+                if (c == null) {
+                    continue;
+                }
+                TrainSpec s = new TrainSpec(id.toLowerCase(Locale.ROOT));
+                s.name = c.getString("name", id);
+                s.cars = Math.max(1, c.getInt("cars", 4));
+                s.carLength = c.getDouble("car-length", 18);
+                s.gap = c.getDouble("gap", 0.4);
+                s.width = c.getDouble("width", 3);
+                s.height = c.getDouble("height", 3.6);
+                s.floorHeight = c.getDouble("floor-height", 1.0);
+                s.bogieInset = c.getDouble("bogie-inset", 3);
+                s.maxSpeedKmh = c.getDouble("max-speed", 90);
+                s.acceleration = Math.max(0.1, c.getDouble("acceleration", 1.0));
+                s.deceleration = Math.max(0.1, c.getDouble("deceleration", 1.0));
+                s.doorWidth = c.getDouble("door-width", 1.6);
+                s.doorSlide = c.getDouble("door-slide", s.doorWidth / 2);
+                s.doorMoveSeconds = Math.max(0.5, c.getDouble("door-move-seconds", 3));
+                s.doorWarnSeconds = Math.max(0, c.getDouble("door-warn-seconds", 3));
+                s.gangways = c.getBoolean("gangways", true);
+                for (Object o : c.getList("doors", List.of())) {
+                    if (o instanceof Number n) {
+                        s.doors.add(n.doubleValue());
+                    }
+                }
+                for (Map<?, ?> m : c.getMapList("parts")) {
+                    TrainSpec.Part p = part(m);
+                    if (p != null) {
+                        s.parts.add(p);
+                    }
+                }
+                ConfigurationSection screens = c.getConfigurationSection("screens");
+                if (screens != null) {
+                    s.screenRunning = screens.getString("running", "");
+                    s.screenArriving = screens.getString("arriving", s.screenRunning);
+                    s.screenOpen = screens.getString("open", s.screenRunning);
+                    s.screenClosing = screens.getString("closing", s.screenOpen);
+                    s.screenOff = screens.getString("idle", "");
+                    s.screenClosingFrames = Math.max(1, screens.getInt("closing-frames", 6));
+                    ConfigurationSection codes = screens.getConfigurationSection("codes");
+                    if (codes != null) {
+                        for (String k : codes.getKeys(false)) {
+                            s.screenCodes.put(k.toUpperCase(Locale.ROOT), codes.getString(k, ""));
+                        }
+                    }
+                }
+                specs.put(s.id, s);
+            }
+        }
+        defaultSpec = config.getString("default-train", "placeholder").toLowerCase(Locale.ROOT);
+        if (!specs.containsKey(defaultSpec)) {
+            defaultSpec = "placeholder";
+        }
+    }
+
+    private static TrainSpec.Part part(Map<?, ?> m) {
+        TrainSpec.Part p = new TrainSpec.Part();
+        if (m.get("block") != null) {
+            p.kind = "block";
+            p.value = String.valueOf(m.get("block"));
+        } else if (m.get("item") != null) {
+            p.kind = "item";
+            p.value = String.valueOf(m.get("item"));
+        } else {
+            return null;
+        }
+        Object scale = m.get("scale");
+        if (scale instanceof List<?> l && l.size() == 3) {
+            p.sx = num(l.get(0), 1);
+            p.sy = num(l.get(1), 1);
+            p.sz = num(l.get(2), 1);
+        } else if (scale instanceof Number n) {
+            p.sx = p.sy = p.sz = n.doubleValue();
+        }
+        p.model = m.get("model") == null ? "" : String.valueOf(m.get("model"));
+        p.customModelData = (int) num(m.get("cmd"), -1);
+        p.display = m.get("display") == null ? "head" : String.valueOf(m.get("display"));
+        p.x = num(m.get("x"), 0);
+        p.y = num(m.get("y"), 0);
+        p.z = num(m.get("z"), 0);
+        p.yaw = num(m.get("yaw"), 0);
+        p.pitch = num(m.get("pitch"), 0);
+        p.roll = num(m.get("roll"), 0);
+        p.cars = m.get("cars") == null ? "all" : String.valueOf(m.get("cars")).toLowerCase(Locale.ROOT);
+        p.role = m.get("role") == null ? "" : String.valueOf(m.get("role")).toLowerCase(Locale.ROOT);
+        p.brightness = (int) num(m.get("brightness"), -1);
+        p.anchor = m.get("anchor") == null ? "" : String.valueOf(m.get("anchor")).toLowerCase(Locale.ROOT);
+        return p;
+    }
+
+    private static double num(Object o, double def) {
+        if (o instanceof Number n) {
+            return n.doubleValue();
+        }
+        try {
+            return o == null ? def : Double.parseDouble(String.valueOf(o));
+        } catch (NumberFormatException e) {
+            return def;
+        }
+    }
+
+    public TrainSpec spec(String id) {
+        TrainSpec s = id == null || id.isEmpty() ? null : specs.get(id.toLowerCase(Locale.ROOT));
+        return s != null ? s : specs.get(defaultSpec);
+    }
+
+    public Map<String, TrainSpec> specs() {
+        return specs;
+    }
+
+    public String defaultSpecId() {
+        return defaultSpec;
+    }
+
+    private void loadData() {
+        net = new RailNetwork();
+        if (!dataFile.exists()) {
+            return;
+        }
+        YamlConfiguration y = YamlConfiguration.loadConfiguration(dataFile);
+        ConfigurationSection nodes = y.getConfigurationSection("nodes");
+        if (nodes != null) {
+            for (String k : nodes.getKeys(false)) {
+                ConfigurationSection c = nodes.getConfigurationSection(k);
+                if (c != null) {
+                    net.putNode(Long.parseLong(k), c.getString("world", "world"),
+                            new Vec3(c.getDouble("x"), c.getDouble("y"), c.getDouble("z")), c.getDouble("yaw"));
+                }
+            }
+        }
+        ConfigurationSection rails = y.getConfigurationSection("rails");
+        if (rails != null) {
+            for (String k : rails.getKeys(false)) {
+                ConfigurationSection c = rails.getConfigurationSection(k);
+                if (c == null) {
+                    continue;
+                }
+                Node a = net.node(c.getLong("a")), b = net.node(c.getLong("b"));
+                if (a == null || b == null) {
+                    continue;
+                }
+                RailType type;
+                try {
+                    type = RailType.valueOf(c.getString("type", "NORMAL"));
+                } catch (IllegalArgumentException e) {
+                    type = RailType.NORMAL;
+                }
+                net.putRail(Long.parseLong(k), a, b, type, c.getInt("speed", defaultSpeed));
+            }
+        }
+        ConfigurationSection platforms = y.getConfigurationSection("platforms");
+        if (platforms != null) {
+            for (String k : platforms.getKeys(false)) {
+                ConfigurationSection c = platforms.getConfigurationSection(k);
+                Platform p = net.platform(Long.parseLong(k));
+                if (c == null || p == null) {
+                    continue;
+                }
+                p.station = c.getString("station", "");
+                p.name = c.getString("name", "");
+                p.dwellSeconds = c.getInt("dwell", 25);
+                try {
+                    p.side = Side.valueOf(c.getString("side", "BOTH"));
+                } catch (IllegalArgumentException e) {
+                    p.side = Side.BOTH;
+                }
+                p.psd = c.getBoolean("psd", false);
+                p.psdType = c.getString("psd-type", "psd");
+                p.psdOffset = c.getDouble("psd-offset", 2.0);
+            }
+        }
+        ConfigurationSection sidings = y.getConfigurationSection("sidings");
+        if (sidings != null) {
+            for (String k : sidings.getKeys(false)) {
+                Siding s = net.siding(Long.parseLong(k));
+                if (s != null) {
+                    s.depotId = sidings.getLong(k + ".depot");
+                }
+            }
+        }
+        ConfigurationSection routes = y.getConfigurationSection("routes");
+        if (routes != null) {
+            for (String k : routes.getKeys(false)) {
+                ConfigurationSection c = routes.getConfigurationSection(k);
+                if (c == null) {
+                    continue;
+                }
+                Route r = new Route(Long.parseLong(k));
+                r.name = c.getString("name", "");
+                r.line = c.getString("line", "");
+                r.destination = c.getString("destination", "");
+                for (long id : c.getLongList("platforms")) {
+                    if (net.platform(id) != null) {
+                        r.platforms.add(id);
+                    }
+                }
+                net.putRoute(r);
+            }
+        }
+        ConfigurationSection depots = y.getConfigurationSection("depots");
+        if (depots != null) {
+            for (String k : depots.getKeys(false)) {
+                ConfigurationSection c = depots.getConfigurationSection(k);
+                if (c == null) {
+                    continue;
+                }
+                Depot d = new Depot(Long.parseLong(k));
+                d.name = c.getString("name", "Depot");
+                d.headwaySeconds = Math.max(10, c.getInt("headway", 180));
+                d.trainType = c.getString("train", "");
+                d.enabled = c.getBoolean("enabled", true);
+                d.repeat = c.getBoolean("repeat", true);
+                for (long id : c.getLongList("routes")) {
+                    if (net.route(id) != null) {
+                        d.routes.add(id);
+                    }
+                }
+                net.putDepot(d);
+            }
+        }
+        net.setNextId(y.getLong("next-id", 1));
+        net.changed();
+        savedVersion = net.version();
+    }
+
+    /** Writes railway-data.yml now. */
+    public void save() {
+        YamlConfiguration y = new YamlConfiguration();
+        y.options().setHeader(List.of("Lumina Railway: everything that is built. Use the dashboard (/railway) instead of editing this."));
+        y.set("next-id", net.nextId());
+        for (Node n : net.nodes()) {
+            String k = "nodes." + n.id + ".";
+            y.set(k + "world", n.world);
+            y.set(k + "x", round(n.pos.x()));
+            y.set(k + "y", round(n.pos.y()));
+            y.set(k + "z", round(n.pos.z()));
+            y.set(k + "yaw", round(n.yaw));
+        }
+        for (Rail r : net.rails()) {
+            String k = "rails." + r.id + ".";
+            y.set(k + "a", r.a.id);
+            y.set(k + "b", r.b.id);
+            y.set(k + "type", r.type.name());
+            y.set(k + "speed", r.speed);
+        }
+        for (Platform p : net.platforms()) {
+            String k = "platforms." + p.railId + ".";
+            y.set(k + "station", p.station);
+            y.set(k + "name", p.name);
+            y.set(k + "dwell", p.dwellSeconds);
+            y.set(k + "side", p.side.name());
+            y.set(k + "psd", p.psd);
+            y.set(k + "psd-type", p.psdType);
+            y.set(k + "psd-offset", p.psdOffset);
+        }
+        for (Siding s : net.sidings()) {
+            y.set("sidings." + s.railId + ".depot", s.depotId);
+        }
+        for (Route r : net.routes()) {
+            String k = "routes." + r.id + ".";
+            y.set(k + "name", r.name);
+            y.set(k + "line", r.line);
+            y.set(k + "destination", r.destination);
+            y.set(k + "platforms", new ArrayList<>(r.platforms));
+        }
+        for (Depot d : net.depots()) {
+            String k = "depots." + d.id + ".";
+            y.set(k + "name", d.name);
+            y.set(k + "headway", d.headwaySeconds);
+            y.set(k + "train", d.trainType);
+            y.set(k + "enabled", d.enabled);
+            y.set(k + "repeat", d.repeat);
+            y.set(k + "routes", new ArrayList<>(d.routes));
+        }
+        try {
+            y.save(dataFile);
+            savedVersion = net.version();
+        } catch (IOException e) {
+            plugin.getLogger().warning("Could not save railway-data.yml: " + e.getMessage());
+        }
+        pids.save();
+        psds.save();
+    }
+
+    private static double round(double v) {
+        return Math.round(v * 1000) / 1000.0;
+    }
+
+    /** Marks the network as changed: saved within a few seconds, PSDs and caches are rebuilt. */
+    public void changed() {
+        net.changed();
+        dirty = true;
+    }
+
+    // ------------------------------------------------------------ running
+
+    private void startTask() {
+        if (task != null) {
+            task.cancel();
+        }
+        lastNanos = System.nanoTime();
+        task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1, 1);
+    }
+
+    private void tick() {
+        long nanos = System.nanoTime();
+        double dt = (nanos - lastNanos) / 1e9;
+        lastNanos = nanos;
+        tickSeconds = tickSeconds * 0.9 + Math.min(1, dt) * 0.1;
+        if (enabled) {
+            sim.tick(dt, System.currentTimeMillis());
+        }
+        int interp = interpolationTicks();
+        renderer.update(interp);
+        rides.update(dt, interp);
+        psds.update(interp);
+        announcer.update();
+        if (++ticks % 20 == 0) {
+            pids.update();
+            tool.preview();
+        } else if (ticks % 5 == 0) {
+            tool.preview();
+        }
+        if ((dirty || net.version() != savedVersion) && ticks % 100 == 0) {
+            dirty = false;
+            save();
+        }
+    }
+
+    /**
+     * How many client ticks a move takes to play out. Matches the time between our updates, so
+     * trains glide smoothly even when the server runs slow.
+     */
+    public int interpolationTicks() {
+        return (int) Math.max(2, Math.min(8, Math.round(tickSeconds / 0.05) + 1));
+    }
+
+    public void stop() {
+        if (task != null) {
+            task.cancel();
+            task = null;
+        }
+        if (rides != null) {
+            rides.stopAll();
+        }
+        if (renderer != null) {
+            renderer.clear();
+        }
+        if (psds != null) {
+            psds.clear();
+        }
+        if (pids != null) {
+            pids.clear();
+        }
+        if (announcer != null) {
+            announcer.clear();
+        }
+        if (net != null && sim != null) {
+            save();
+        }
+    }
+
+    // ------------------------------------------------------------ access
+
+    public RailNetwork network() {
+        return net;
+    }
+
+    public Simulator simulator() {
+        return sim;
+    }
+
+    public TrainRenderer renderer() {
+        return renderer;
+    }
+
+    public RideManager rides() {
+        return rides;
+    }
+
+    public PsdManager psds() {
+        return psds;
+    }
+
+    public PidsManager pids() {
+        return pids;
+    }
+
+    public Announcer announcer() {
+        return announcer;
+    }
+
+    public RailTool tool() {
+        return tool;
+    }
+
+    public Dashboard dashboard() {
+        return dashboard;
+    }
+
+    public YamlConfiguration config() {
+        return config;
+    }
+
+    public boolean enabled() {
+        return enabled;
+    }
+
+    public int defaultSpeed() {
+        return defaultSpeed;
+    }
+
+    public double nodeSnap() {
+        return nodeSnap;
+    }
+
+    public double viewDistance() {
+        return viewDistance;
+    }
+
+    /** Text from messages.yml under rail. */
+    public String t(String key, Object... placeholders) {
+        return plugin.msg().get("rail." + key, placeholders);
+    }
+
+    // ------------------------------------------------------------ names for people
+
+    /** Station name for a station code from network.yml ("LM2" to "Civic Skyline"), or the code. */
+    public String stationName(String code) {
+        if (code == null || code.isEmpty()) {
+            return "";
+        }
+        for (nl.jamie1408g.lumina.network.Station s : plugin.network().network().stations()) {
+            for (String c : s.codes()) {
+                if (c.equalsIgnoreCase(code)) {
+                    return s.name();
+                }
+            }
+        }
+        return code;
+    }
+
+    /** "LM2 Civic Skyline" or "#12" for a platform without a station. */
+    public String platformLabel(Platform p) {
+        if (p == null) {
+            return "?";
+        }
+        if (p.station.isEmpty()) {
+            return "#" + p.railId;
+        }
+        String name = stationName(p.station);
+        return p.station.toUpperCase(Locale.ROOT) + (name.equalsIgnoreCase(p.station) ? "" : " " + name)
+                + (p.name.isEmpty() ? "" : " (" + p.name + ")");
+    }
+
+    /** The line of a route from network.yml, or null. */
+    public nl.jamie1408g.lumina.network.Line line(Route route) {
+        return route == null || route.line.isEmpty() ? null : plugin.network().network().line(route.line);
+    }
+
+    /** Chat colour of a route's line ("&b"), or white. */
+    public String lineColor(Route route) {
+        nl.jamie1408g.lumina.network.Line l = line(route);
+        return l == null || l.color().isEmpty() ? "&f" : l.color();
+    }
+
+    /** Where a route goes: its destination text, or the station of its last platform. */
+    public String destination(Route route) {
+        if (route == null) {
+            return "";
+        }
+        if (!route.destination.isEmpty()) {
+            return route.destination;
+        }
+        if (route.platforms.isEmpty()) {
+            return route.name;
+        }
+        Platform last = net.platform(route.platforms.get(route.platforms.size() - 1));
+        return last == null ? route.name : stationName(last.station);
+    }
+
+    /** A name for a route made from its line and destination ("LML to Bukit Simei"). */
+    public String autoName(Route route) {
+        String dest = destination(route);
+        return (route.line.isEmpty() ? "" : route.line.toUpperCase(Locale.ROOT) + " ") + "to " + (dest.isEmpty() ? "?" : dest);
+    }
+
+    /** The route a train shows: the one of the stop it drives to (or the one it carries on as). */
+    public Route shownRoute(Train t) {
+        Stop s = t.stop();
+        if (s == null) {
+            return null;
+        }
+        if (t.state() == Train.State.STOPPED && s.departsAs != null && s.terminus) {
+            return s.departsAs;
+        }
+        return s.route;
+    }
+
+    // ------------------------------------------------------------ live times for the journey planner
+
+    /**
+     * Seconds until the next train of a line leaves a station towards another station, or -1 when
+     * none is running. Uses the routes of that line that stop at both, in that order.
+     */
+    public double nextTrain(String lineCode, String fromCode, String towardsCode) {
+        if (sim == null) {
+            return -1;
+        }
+        double best = -1;
+        for (Route route : net.routes()) {
+            if (!route.line.equalsIgnoreCase(lineCode)) {
+                continue;
+            }
+            int from = -1, to = -1;
+            for (int i = 0; i < route.platforms.size(); i++) {
+                Platform p = net.platform(route.platforms.get(i));
+                if (p == null) {
+                    continue;
+                }
+                if (from < 0 && p.station.equalsIgnoreCase(fromCode)) {
+                    from = i;
+                } else if (from >= 0 && p.station.equalsIgnoreCase(towardsCode)) {
+                    to = i;
+                    break;
+                }
+            }
+            if (from < 0 || to < 0) {
+                continue;
+            }
+            double s = sim.nextDepartureSeconds(route.platforms.get(from), route.id, 3600);
+            if (s >= 0 && (best < 0 || s < best)) {
+                best = s;
+            }
+        }
+        return best;
+    }
+
+    // ------------------------------------------------------------ events from the simulator
+
+    private final class Events implements Simulator.Listener {
+        @Override
+        public void departed(Train train, Stop from) {
+            announcer.departed(train, from);
+        }
+
+        @Override
+        public void approaching(Train train, Stop stop) {
+            announcer.approaching(train, stop);
+        }
+
+        @Override
+        public void arrived(Train train, Stop stop) {
+            announcer.arrived(train, stop);
+        }
+
+        @Override
+        public void doorsOpening(Train train, Stop stop) {
+            announcer.doorsOpening(train, stop);
+        }
+
+        @Override
+        public void doorsClosing(Train train, Stop stop) {
+            announcer.doorsClosing(train, stop);
+        }
+
+        @Override
+        public void removed(Train train) {
+            rides.trainRemoved(train);
+            renderer.remove(train);
+        }
+    }
+}

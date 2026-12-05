@@ -146,6 +146,13 @@ public final class RouteCommand implements TabExecutor {
                     "from", (fromCode == null ? "" : fromCode + " ") + leg.from().name(),
                     "to", (toCode == null ? "" : toCode + " ") + leg.to().name(),
                     "stops", leg.stops(), "stops-word", leg.stops() == 1 ? "stop" : "stops");
+            if (plugin.rail() != null && fromCode != null && toCode != null) {
+                double seconds = plugin.rail().nextTrain(leg.line().code(), fromCode, toCode);
+                if (seconds >= 0) {
+                    plugin.msg().line(sender, "route.leg-next-train", "when", seconds < 30
+                            ? plugin.msg().get("route.leg-now") : plugin.msg().get("route.leg-minutes", "minutes", Math.max(1, Math.round(seconds / 60.0))));
+                }
+            }
         }
         if (to.place() != null) {
             plugin.msg().line(sender, "route.alight-for", "station", route.to().name(), "place", to.place().name());
