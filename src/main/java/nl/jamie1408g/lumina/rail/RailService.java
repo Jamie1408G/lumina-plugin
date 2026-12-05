@@ -47,6 +47,7 @@ public final class RailService {
     private String defaultSpec = "placeholder";
 
     private TrainRenderer renderer;
+    private RailRenderer track;
     private RideManager rides;
     private PsdManager psds;
     private PidsManager pids;
@@ -92,6 +93,7 @@ public final class RailService {
             loadData();
             sim = new Simulator(net, this::spec);
             renderer = new TrainRenderer(this);
+            track = new RailRenderer(this);
             rides = new RideManager(this);
             psds = new PsdManager(this);
             pids = new PidsManager(this);
@@ -103,6 +105,7 @@ public final class RailService {
             Bukkit.getPluginManager().registerEvents(tool, plugin);
             Bukkit.getPluginManager().registerEvents(dashboard, plugin);
             Bukkit.getPluginManager().registerEvents(renderer, plugin);
+            Bukkit.getPluginManager().registerEvents(track, plugin);
             Bukkit.getPluginManager().registerEvents(psds, plugin);
             Bukkit.getPluginManager().registerEvents(pids, plugin);
             pids.load();
@@ -119,6 +122,7 @@ public final class RailService {
         pids.loadSettings(config);
         psds.loadSettings(config);
         renderer.load(config);
+        track.load(config);
         startTask();
     }
 
@@ -449,9 +453,12 @@ public final class RailService {
         announcer.update();
         if (++ticks % 20 == 0) {
             pids.update();
+        }
+        if (ticks % 5 == 0) {
             tool.preview();
-        } else if (ticks % 5 == 0) {
-            tool.preview();
+        }
+        if (ticks % 10 == 0) {
+            track.update();
         }
         if ((dirty || net.version() != savedVersion) && ticks % 100 == 0) {
             dirty = false;
@@ -477,6 +484,9 @@ public final class RailService {
         }
         if (renderer != null) {
             renderer.clear();
+        }
+        if (track != null) {
+            track.clear();
         }
         if (psds != null) {
             psds.clear();

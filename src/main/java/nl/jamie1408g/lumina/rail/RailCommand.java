@@ -63,14 +63,6 @@ public final class RailCommand implements TabExecutor {
                 rail.load();
                 rail.plugin().msg().send(sender, "rail.reloaded");
             }
-            case "barriers" -> {
-                if (args.length > 1 && args[1].equalsIgnoreCase("remove")) {
-                    int n = rail.psds().removeAllBarriers();
-                    rail.plugin().msg().send(sender, "rail.barriers-removed", "count", n);
-                } else {
-                    rail.plugin().msg().send(sender, "rail.barriers-usage");
-                }
-            }
             default -> rail.plugin().msg().line(sender, "rail.help");
         }
         return true;
@@ -306,7 +298,7 @@ public final class RailCommand implements TabExecutor {
             return List.of();
         }
         List<String> options = switch (args.length) {
-            case 1 -> List.of("tool", "status", "trains", "pids", "rename", "destination", "deploy", "clear", "save", "reload", "barriers");
+            case 1 -> List.of("tool", "status", "trains", "pids", "rename", "destination", "deploy", "clear", "save", "reload");
             case 2 -> switch (args[0].toLowerCase(Locale.ROOT)) {
                 case "pids" -> List.of("add", "remove", "list");
                 case "rename" -> List.of("depot", "route");
@@ -317,7 +309,6 @@ public final class RailCommand implements TabExecutor {
                     }
                     yield l;
                 }
-                case "barriers" -> List.of("remove");
                 default -> List.of();
             };
             default -> List.of();

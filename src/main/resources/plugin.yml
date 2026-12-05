@@ -59,7 +59,7 @@ commands:
     permission: lumina.build
   railway:
     description: Lumina Railway dashboard (rails, platforms, routes, depots, trains, PIDS)
-    usage: /railway [tool|status|pids|rename|destination|deploy|clear|save|reload|barriers]
+    usage: /railway [tool|status|trains|pids|rename|destination|deploy|clear|save|reload]
     aliases: [rw, raildashboard, dashboard]
     permission: lumina.admin.rail
   property:

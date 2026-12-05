@@ -14,25 +14,21 @@ import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.entity.Entity;
-import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
-import org.bukkit.util.BoundingBox;
 
-import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,20 +38,20 @@ import java.util.UUID;
  * Platform screen doors (and half-height platform gates), part of the railway instead of separate
  * TrainCarts carts: a platform with PSDs gets a row of the Audia PSD models from the pack, one door
  * set at every train door, so they always line up. The doors open and close together with the
- * train's doors; the light strips go green when open and flash red while closing. Barrier blocks
- * (invisible) keep people off the track: in the glass panels always, in the doorways while shut.
+ * train's doors; the light strips go green when open and flash red while closing. Invisible barrier
+ * blocks keep people off the track (in the glass panels always, in the doorways while shut); like the
+ * models they only exist for the players nearby, so nothing is placed in the world.
  */
 public final class PsdManager implements Listener {
 
     private final RailService rail;
-    private final File file;
     private final Map<String, Row> rows = new HashMap<>();
     private long builtVersion = -1;
-    private final Set<String> placed = new LinkedHashSet<>();
     private final Map<String, Map<String, Integer>> models = new HashMap<>();
     private double slide = 0.95;
     private boolean barriers = true;
     private double viewDistance = 96;
+    private double barrierDistance = 48;
 
     private static final class Module {
         final Vec3 pos;
@@ -79,9 +75,10 @@ public final class PsdManager implements Listener {
         final List<Fake> parts = new ArrayList<>();
         final List<Module> modules = new ArrayList<>();
         Vec3 center = Vec3.ZERO;
-        boolean doorsOpen;
-        long checked;
         String type = "psd";
+        /** Players who were sent this row's barriers, and whether the doorways were open then. */
+        final Map<UUID, Boolean> sent = new HashMap<>();
+        final Map<UUID, Long> sentAt = new HashMap<>();
 
         Row(long platform, String world) {
             this.platform = platform;
@@ -145,13 +142,13 @@ public final class PsdManager implements Listener {
 
     public PsdManager(RailService rail) {
         this.rail = rail;
-        this.file = new File(rail.plugin().getDataFolder(), "railway-psd.yml");
     }
 
     public void loadSettings(YamlConfiguration c) {
         slide = c.getDouble("psd.door-slide", 0.95);
         barriers = c.getBoolean("psd.barriers", true);
         viewDistance = c.getDouble("psd.view-distance", 96);
+        barrierDistance = c.getDouble("psd.barrier-distance", 48);
         models.clear();
         ConfigurationSection m = c.getConfigurationSection("psd.models");
         if (m != null) {
@@ -169,22 +166,11 @@ public final class PsdManager implements Listener {
         builtVersion = -1;
     }
 
+    /** Nothing is stored: the rows follow from the platforms, the barriers only exist on screens. */
     public void load() {
-        if (!file.exists()) {
-            return;
-        }
-        placed.addAll(YamlConfiguration.loadConfiguration(file).getStringList("barriers"));
     }
 
     public void save() {
-        YamlConfiguration y = new YamlConfiguration();
-        y.options().setHeader(List.of("Barrier blocks placed by Lumina's platform screen doors (so they can be taken away again)."));
-        y.set("barriers", new ArrayList<>(placed));
-        try {
-            y.save(file);
-        } catch (IOException e) {
-            rail.plugin().getLogger().warning("Could not save railway-psd.yml: " + e.getMessage());
-        }
     }
 
     // ------------------------------------------------------------ building the rows
@@ -206,10 +192,10 @@ public final class PsdManager implements Listener {
     private void rebuild() {
         Collection<? extends Player> online = Bukkit.getOnlinePlayers();
         for (Row r : rows.values()) {
+            restore(r, online);
             r.destroy(online);
         }
         rows.clear();
-        Set<String> wanted = new HashSet<>();
         for (Platform p : rail.network().platforms()) {
             Rail railObj = rail.network().rail(p.railId);
             if (!p.psd || railObj == null) {
@@ -222,33 +208,6 @@ public final class PsdManager implements Listener {
                 }
                 Row row = build(p, railObj, right);
                 rows.put(p.railId + (right ? ":r" : ":l"), row);
-                for (Module m : row.modules) {
-                    wanted.addAll(m.doorBlocks);
-                    wanted.addAll(m.wallBlocks);
-                }
-            }
-        }
-        // barriers that are no longer needed go
-        for (String key : new ArrayList<>(placed)) {
-            if (!wanted.contains(key)) {
-                Block b = block(key);
-                if (b != null && b.getType() == Material.BARRIER) {
-                    b.setType(Material.AIR, false);
-                }
-                placed.remove(key);
-            }
-        }
-        // glass panels: always a barrier
-        if (barriers) {
-            for (Row r : rows.values()) {
-                for (Module m : r.modules) {
-                    for (String key : m.wallBlocks) {
-                        putBarrier(key);
-                    }
-                    for (String key : m.doorBlocks) {
-                        putBarrier(key);
-                    }
-                }
             }
         }
         builtVersion = rail.network().version();
@@ -360,27 +319,70 @@ public final class PsdManager implements Listener {
         return w.getBlockAt(x, y, z);
     }
 
-    private void putBarrier(String key) {
-        Block b = block(key);
-        if (b == null) {
-            return;
-        }
-        if (b.getType() == Material.AIR || b.getType() == Material.CAVE_AIR) {
-            for (Entity e : b.getWorld().getNearbyEntities(BoundingBox.of(b), en -> en instanceof LivingEntity)) {
-                return; // someone is standing in the doorway
+    private static final BlockData BARRIER = Bukkit.createBlockData(Material.BARRIER);
+
+    /**
+     * Sends a player invisible barriers on these spots (only where there is air), or the real blocks
+     * back. The barriers are only on their screen: their client can't walk through, the world has air.
+     */
+    private static void send(Player p, Collection<String> keys, boolean barrier) {
+        List<BlockState> states = new ArrayList<>(keys.size());
+        for (String key : keys) {
+            Block b = block(key);
+            if (b == null || !b.getType().isAir()) {
+                continue;
             }
-            b.setType(Material.BARRIER, false);
-            placed.add(key);
+            BlockState st = b.getState();
+            if (barrier) {
+                st.setBlockData(BARRIER);
+            }
+            states.add(st);
+        }
+        if (!states.isEmpty()) {
+            p.sendBlockChanges(states);
         }
     }
 
-    private void takeBarrier(String key) {
-        if (!placed.contains(key)) {
-            return;
+    /** Gives everyone who got this row's barriers the real blocks back. */
+    private void restore(Row r, Collection<? extends Player> online) {
+        for (Player p : online) {
+            if (r.sent.remove(p.getUniqueId()) != null) {
+                for (Module m : r.modules) {
+                    send(p, m.wallBlocks, false);
+                    send(p, m.doorBlocks, false);
+                }
+            }
         }
-        Block b = block(key);
-        if (b != null && b.getType() == Material.BARRIER) {
-            b.setType(Material.AIR, false);
+        r.sent.clear();
+        r.sentAt.clear();
+    }
+
+    /** Keeps the barriers of a row up to date for the players near it. */
+    private void barriers(Row row, boolean passable, Collection<? extends Player> online, long now) {
+        for (Player p : online) {
+            UUID id = p.getUniqueId();
+            boolean near = p.getWorld().getName().equals(row.world) && TrainRenderer.near(p, row.center, barrierDistance);
+            if (!near) {
+                row.sent.remove(id);
+                row.sentAt.remove(id);
+                continue;
+            }
+            Boolean was = row.sent.get(id);
+            long at = row.sentAt.getOrDefault(id, 0L);
+            boolean refresh = was == null || now - at > 5000; // after a chunk resend the client forgets them
+            if (refresh) {
+                for (Module m : row.modules) {
+                    send(p, m.wallBlocks, true);
+                    send(p, m.doorBlocks, !passable);
+                }
+                row.sentAt.put(id, now);
+                row.sent.put(id, passable);
+            } else if (was != passable) {
+                for (Module m : row.modules) {
+                    send(p, m.doorBlocks, !passable);
+                }
+                row.sent.put(id, passable);
+            }
         }
     }
 
@@ -434,31 +436,8 @@ public final class PsdManager implements Listener {
                 show(m.lightOff, !(open || phase == DoorPhase.WARNING || phase == DoorPhase.CLOSING));
             }
             // doorways: open with the doors, shut again when they are nearly closed
-            boolean passable = doors > 0.3;
-            if (barriers && passable != row.doorsOpen) {
-                row.doorsOpen = passable;
-                for (Module m : row.modules) {
-                    for (String key : m.doorBlocks) {
-                        if (passable) {
-                            takeBarrier(key);
-                        } else {
-                            putBarrier(key);
-                        }
-                    }
-                }
-            } else if (barriers && now - row.checked > 5000) {
-                // someone stood in a doorway when it shut, or the chunk wasn't loaded: try again now and then
-                row.checked = now;
-                for (Module m : row.modules) {
-                    for (String key : m.wallBlocks) {
-                        putBarrier(key);
-                    }
-                    if (!passable) {
-                        for (String key : m.doorBlocks) {
-                            putBarrier(key);
-                        }
-                    }
-                }
+            if (barriers) {
+                barriers(row, doors > 0.3, online, now);
             }
             for (Player p : online) {
                 if (p.getWorld().getName().equals(row.world) && TrainRenderer.near(p, row.center, viewDistance)) {
@@ -471,45 +450,33 @@ public final class PsdManager implements Listener {
         }
     }
 
-    /** Puts all doorway barriers back (on shutdown the doors count as shut). */
+    /** Takes everything (models and barriers) off everyone's screen. */
     public void clear() {
         Collection<? extends Player> online = Bukkit.getOnlinePlayers();
         for (Row r : rows.values()) {
-            if (barriers) {
-                for (Module m : r.modules) {
-                    for (String key : m.doorBlocks) {
-                        putBarrier(key);
-                    }
-                }
-            }
+            restore(r, online);
             r.destroy(online);
         }
         rows.clear();
         builtVersion = -1;
     }
 
+    /** How many barrier spots the PSDs have (sent to players nearby, never placed). */
     public int barrierCount() {
-        return placed.size();
-    }
-
-    /** Takes every barrier this plugin placed away (when PSDs are switched off everywhere). */
-    public int removeAllBarriers() {
         int n = 0;
-        for (String key : new ArrayList<>(placed)) {
-            Block b = block(key);
-            if (b != null && b.getType() == Material.BARRIER) {
-                b.setType(Material.AIR, false);
-                n++;
+        for (Row r : rows.values()) {
+            for (Module m : r.modules) {
+                n += m.wallBlocks.size() + m.doorBlocks.size();
             }
-            placed.remove(key);
         }
-        save();
         return n;
     }
 
     private void forget(UUID player) {
         for (Row r : rows.values()) {
             r.forget(player);
+            r.sent.remove(player);
+            r.sentAt.remove(player);
         }
     }
 

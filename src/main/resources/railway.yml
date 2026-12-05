@@ -23,6 +23,22 @@ rails:
   trace-curve-length: 12
   # Say so when a new rail has a curve tighter than this radius.
   warn-radius: 20
+  # The railway draws its own rails (like the MTR mod), only on the screens of players nearby, so no
+  # vanilla rails are needed. Pieces of about one block, turned with every curve and slope.
+  draw:
+    enabled: true
+    # What a piece looks like: a block (here the vanilla rail, any angle), or an item model from the
+    # pack instead (item + model or cmd), drawn at the size the model has.
+    block: "minecraft:rail[shape=north_south]"
+    item: ""
+    model: ""
+    cmd: -1
+    # Width of the track (1 = a vanilla rail; MTR's standard track looks about 1.5 wide).
+    width: 1.0
+    piece-length: 1.0
+    # Height above the rail line (the floor the trains' wheels run on).
+    lift: 0.0
+    view-distance: 96
 
 riding:
   # Walk onto a train through its open doors; walk out through open doors to get off.
@@ -73,9 +89,11 @@ pids:
 psd:
   # How far each PSD door leaf slides open (blocks).
   door-slide: 0.95
-  # Invisible barrier blocks (2 high) along the PSDs: always in the glass panels, in the doorways
-  # while they are shut. Only placed in air; /railway barriers remove takes them all away again.
+  # Invisible barriers (2 high) along the PSDs: always in the glass panels, in the doorways while
+  # they are shut. Like the PSDs themselves they only exist on the screens of players nearby (only
+  # where there is air): nothing is placed in the world.
   barriers: true
+  barrier-distance: 48
   view-distance: 96
   # The Audia PSD / APG models in Lumina_MLRT_aero (custom model data on structure_void).
   models:
