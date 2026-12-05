@@ -962,6 +962,7 @@ rail:
   drmd-change-here: "Change here for"
   drmd-change-for: "Change for"
   drmd-doors-closing: "Doors Closing"
+  drmd-closing-soon: "Doors closing soon"
   drmd-stand-clear: "Please stand clear of the doors"
   drmd-not-in-service: "Not in service"
   drmd-do-not-board: "Please do not board this train"

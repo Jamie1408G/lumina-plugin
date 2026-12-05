@@ -124,6 +124,14 @@ public final class TrainSpec {
     public int closingRepeat = 1;
     /** Seconds the bars wait at the start of each run before they move. */
     public double closingPause;
+    /** Live screens: the first runs show a flashing warning instead of the bars. */
+    public int closingWarningRuns;
+
+    /** Whether the live screens show the warning now, this many seconds after the door warning started. */
+    public boolean closingWarning(double elapsed) {
+        double window = Math.max(0.5, doorWarnSeconds + doorMoveSeconds);
+        return liveScreens && closingWarningRuns > 0 && elapsed < closingWarningRuns * window / Math.max(1, closingRepeat);
+    }
 
     /** One display over the screens: slid along the screen (move), or stretched from an edge (pivot). */
     public static final class Overlay {

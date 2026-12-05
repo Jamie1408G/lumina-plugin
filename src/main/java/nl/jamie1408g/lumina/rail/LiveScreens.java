@@ -77,6 +77,7 @@ final class LiveScreens {
         Platform next, prev, prev2, after;
         /** Doors that open at the stop: {left, right} of the physical front. */
         boolean[] doors = {false, false};
+        boolean flash;
         double progress;
         String key = "";
     }
@@ -92,7 +93,7 @@ final class LiveScreens {
         Map<String, String> m = new HashMap<>();
         for (String k : new String[]{"next-station", "this-station", "arriving-at", "alight-for", "doors-will-open", "this-side",
                 "other-side", "doors-open-here", "doors-open-other", "change-here", "change-for", "doors-closing", "stand-clear",
-                "not-in-service", "do-not-board", "to", "to-dest"}) {
+                "not-in-service", "do-not-board", "to", "to-dest", "closing-soon"}) {
             m.put(k, nl.jamie1408g.lumina.util.Msg.strip(rail.t("drmd-" + k)));
         }
         labels = m;
@@ -113,6 +114,11 @@ final class LiveScreens {
             s.doors = TrainRenderer.openSides(t);
             if (phase == DoorPhase.WARNING || phase == DoorPhase.CLOSING) {
                 s.state = "closing";
+                if (t.spec.closingWarning(Math.max(0, t.secondsSinceWarning()))) {
+                    // first a flashing warning, then the bars close with the doors
+                    s.state = "warning";
+                    s.flash = (System.currentTimeMillis() / 500) % 2 == 0;
+                }
             } else if (phase == DoorPhase.CLOSED && t.stopTimer() > 3) {
                 Stop after = t.stopAfter();
                 if ((stop.terminus && stop.departsAs == null) || after == null || after.platform == null) {
@@ -139,7 +145,7 @@ final class LiveScreens {
             }
         }
         s.key = s.state + "|" + (s.route == null ? "" : s.route.id) + "|" + id(s.next) + "|" + id(s.prev) + "|" + id(s.prev2)
-                + "|" + id(s.after) + "|" + s.doors[0] + s.doors[1];
+                + "|" + id(s.after) + "|" + s.doors[0] + s.doors[1] + "|" + s.flash;
         return s;
     }
 
@@ -223,6 +229,7 @@ final class LiveScreens {
         DrmdLayout.Data d = new DrmdLayout.Data();
         d.state = s.state;
         d.labels = labels;
+        d.flash = s.flash;
         Route r = s.route;
         String line = r == null ? "" : r.line.toUpperCase(Locale.ROOT);
         d.lineCode = line;

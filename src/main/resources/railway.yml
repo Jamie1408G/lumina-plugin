@@ -141,7 +141,7 @@ trains:
     gangways: true
     # The DRMD screens: {dest} and {next}/{here} are station short names (below), {side} left or
     # right (the doors), {progress} where the train arrow is on the route map between two stations
-    # (0 just left, 9 nearly there). Needs pack v24.12m.
+    # (0 just left, 9 nearly there). Needs pack v24.12n.
     screens:
       running: "smrt_t251:t251/drmd_map_{dest}_{next}_p{progress}"
       arriving: "smrt_t251:t251/drmd_arr_{dest}_{next}_{side}"
@@ -150,7 +150,7 @@ trains:
       idle: "smrt_t251:t251/drmd_idle"
       # Live screens: the stations, codes, lines you can change to and "alight here for" come
       # from network.yml, drawn with text displays in the pack's DRMD font (Noto Sans, with rounded
-      # pills and boxes, door icons and arrows; pack v24.12m) on the screens, so they are always
+      # pills and boxes, door icons and arrows; pack v24.12n) on the screens, so they are always
       # right. Off (enabled: false) = the pictures in the pack, which only know the three Lumina
       # Line stations. distance = how close (blocks) a player must be to a car to see its
       # screen texts. screens = the 4 screens of a car (from the pack's DRMD model): middle, right
@@ -175,6 +175,8 @@ trains:
       closing-animation:
         repeat: 2
         pause: 1
+        # live screens: the first run(s) show a flashing "Doors closing soon" warning instead
+        warning-runs: 1
         travel: 0.60247
         curve: [0.0, 0.0353, 0.0693, 0.1042, 0.1419, 0.1846, 0.2348, 0.2912, 0.3509, 0.4111, 0.4697, 0.5304, 0.5922, 0.6524, 0.7085, 0.76, 0.8125, 0.8623, 0.9047, 0.9352, 0.9534, 0.9671, 0.9782, 0.9885, 1.0]
         parts:

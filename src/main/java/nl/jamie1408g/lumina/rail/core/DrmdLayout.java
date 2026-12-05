@@ -91,6 +91,8 @@ public final class DrmdLayout {
         public boolean doorsHere = true;
         /** Labels from messages.yml (next-station, this-station...). */
         public Map<String, String> labels = Map.of();
+        /** The warning box's flash: on or off. */
+        public boolean flash;
 
         String label(String key, String def) {
             String s = labels.get(key);
@@ -295,6 +297,7 @@ public final class DrmdLayout {
             case "arriving" -> l.arriving(d);
             case "open" -> l.open(d);
             case "closing" -> l.closing(d);
+            case "warning" -> l.warning(d);
             default -> l.idle(d);
         }
         return l.out;
@@ -473,6 +476,16 @@ public final class DrmdLayout {
         header(d);
         text(d.label("doors-closing", "Doors Closing"), 384, 44, 21, DARK, true, 0, 560);
         text(d.label("stand-clear", "Please stand clear of the doors"), 384, 76, 8, GREY, false, 0, 560);
+    }
+
+    /** Before the doors move: a flashing warning to stand clear. */
+    private void warning(Data d) {
+        background();
+        header(d);
+        box(20, 40, 728, 56, d.flash ? 0xFFB300 : 0xFFD54F);
+        icon(DrmdFont.WARNING, 44, 46, 43, DrmdFont.WARNING_H, DrmdFont.WARNING_A, WHITE);
+        text(d.label("closing-soon", "Doors closing soon"), 112, 50, 19, DARK, true, -1, 620);
+        text(d.label("stand-clear", "Please stand clear of the doors"), 113, 79, 8, 0x3A3A3A, false, -1, 620);
     }
 
     private void idle(Data d) {

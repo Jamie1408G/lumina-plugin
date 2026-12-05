@@ -271,7 +271,7 @@ public class RailTest {
         DrmdLayout.Stn c = new DrmdLayout.Stn("LM3", "A Station With A Really Very Long Name Indeed");
         int most = 0;
         boolean fits = true;
-        for (String state : new String[]{"map", "arriving", "open", "closing", "idle"}) {
+        for (String state : new String[]{"map", "arriving", "open", "closing", "warning", "idle"}) {
             for (boolean left : new boolean[]{true, false}) {
                 for (int v = 0; v < 3; v++) {
                     DrmdLayout.Data d = new DrmdLayout.Data();

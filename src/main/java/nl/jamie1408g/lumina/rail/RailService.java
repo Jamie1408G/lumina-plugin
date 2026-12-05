@@ -253,6 +253,7 @@ public final class RailService {
                         s.closingTravel = anim.getDouble("travel", 0);
                         s.closingRepeat = Math.max(1, Math.min(10, anim.getInt("repeat", 1)));
                         s.closingPause = Math.max(0, anim.getDouble("pause", 0));
+                        s.closingWarningRuns = Math.max(0, anim.getInt("warning-runs", 0));
                         List<Double> curve = anim.getDoubleList("curve");
                         if (curve.size() >= 2) {
                             s.closingCurve = curve.stream().mapToDouble(Double::doubleValue).toArray();

@@ -555,6 +555,15 @@ public final class TrainRenderer implements Listener {
         // the bars can close more than once in that time (repeat), each run as long
         double cycle = window / spec.closingRepeat;
         int run = (int) Math.min(spec.closingRepeat - 1, Math.floor(elapsed / cycle));
+        if (spec.closingWarning(elapsed)) {
+            // the live screens show a warning first: the bars wait, hidden, at the start
+            pv.run = -1;
+            pv.segment = Integer.MIN_VALUE;
+            pv.fake.setVisible(false);
+            pv.fake.setTransformTicks(0);
+            placeOverlay(pv, frame, spec, 0);
+            return;
+        }
         double local = elapsed - run * cycle;
         if (pv.run >= 0 && run != pv.run) {
             // the next run starts: jump back to the start now, slide on from there next tick
