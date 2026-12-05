@@ -47,8 +47,9 @@ public final class TrainRenderer implements Listener {
         /** For a display drawn over a screen while the doors close; null for a normal part. */
         final TrainSpec.Overlay overlay;
         String model;
-        /** The quarter second of the closing animation it was last sent for. */
+        /** The quarter second of the closing animation it was last sent for, and which run. */
         int segment = Integer.MIN_VALUE;
+        int run = -1;
 
         PartView(Fake fake, Part part) {
             this(fake, part, null);
@@ -412,20 +413,34 @@ public final class TrainRenderer implements Listener {
     private static void overlay(PartView pv, Quat frame, TrainSpec spec, boolean shown, double elapsed, double window) {
         if (!shown) {
             // waits, hidden, where the animation starts
+            pv.run = -1;
             pv.segment = Integer.MIN_VALUE;
             pv.fake.setVisible(false);
             pv.fake.setTransformTicks(0);
             placeOverlay(pv, frame, spec, 0);
             return;
         }
-        int segment = (int) Math.floor(elapsed * 20 / SEGMENT_TICKS);
+        // the bars can close more than once in that time (repeat), each run as long
+        double cycle = window / spec.closingRepeat;
+        int run = (int) Math.min(spec.closingRepeat - 1, Math.floor(elapsed / cycle));
+        double local = elapsed - run * cycle;
+        if (pv.run >= 0 && run != pv.run) {
+            // the next run starts: jump back to the start now, slide on from there next tick
+            pv.run = run;
+            pv.segment = Integer.MIN_VALUE;
+            pv.fake.setTransformTicks(0);
+            placeOverlay(pv, frame, spec, 0);
+            return;
+        }
+        pv.run = run;
+        int segment = (int) Math.floor(local * 20 / SEGMENT_TICKS);
         if (segment == pv.segment) {
             return;
         }
         pv.segment = segment;
-        double target = Math.min(window, (segment + 1) * SEGMENT_TICKS / 20.0);
-        int ticks = (int) Math.max(1, Math.round((target - elapsed) * 20));
-        placeOverlay(pv, frame, spec, spec.closingAt(target / window));
+        double target = Math.min(cycle, (segment + 1) * SEGMENT_TICKS / 20.0);
+        int ticks = (int) Math.max(1, Math.round((target - local) * 20));
+        placeOverlay(pv, frame, spec, spec.closingAt(target / cycle));
         pv.fake.setTransformTicks(ticks);
         pv.fake.setVisible(true);
     }

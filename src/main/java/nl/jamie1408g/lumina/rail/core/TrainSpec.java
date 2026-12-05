@@ -118,8 +118,10 @@ public final class TrainSpec {
     public final List<Overlay> closingOverlays = new ArrayList<>();
     /** How far (blocks) the bars move from the warning until the doors are shut. */
     public double closingTravel;
-    /** How far along that travel (0-1) they are, at equal steps over that time. */
+    /** How far along that travel (0-1) they are, at equal steps over one run. */
     public double[] closingCurve = {0, 1};
+    /** How many times the bars close in that time (each run as long as the others). */
+    public int closingRepeat = 1;
 
     /** One display over the screens: slid along the screen (move), or stretched from an edge (pivot). */
     public static final class Overlay {

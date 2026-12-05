@@ -150,10 +150,12 @@ trains:
       idle: "smrt_t251:t251/drmd_idle"
       # "Doors Closing": the door bars slide in from the warning until the doors are shut. They
       # are separate displays over the screens that your client slides smoothly (at your frame
-      # rate); travel = how far each bar moves (blocks), curve = how far along it is (0-1) at
-      # equal steps over that time. move: slides along the screen; pivot/width: a white cover
-      # that stretches from that screen edge up to the bar.
+      # rate). repeat = how many times they close in that time (2: twice, 3 s each with the
+      # default 3 s warning + 3 s closing), travel = how far each bar moves (blocks), curve = how
+      # far along it is (0-1) at equal steps over one run. move: slides along the screen;
+      # pivot/width: a white cover that stretches from that screen edge up to the bar.
       closing-animation:
+        repeat: 2
         travel: 0.60247
         curve: [0.0, 0.0353, 0.0693, 0.1042, 0.1419, 0.1846, 0.2348, 0.2912, 0.3509, 0.4111, 0.4697, 0.5304, 0.5922, 0.6524, 0.7085, 0.76, 0.8125, 0.8623, 0.9047, 0.9352, 0.9534, 0.9671, 0.9782, 0.9885, 1.0]
         parts:

@@ -196,6 +196,7 @@ public final class RailService {
                     ConfigurationSection anim = screens.getConfigurationSection("closing-animation");
                     if (anim != null) {
                         s.closingTravel = anim.getDouble("travel", 0);
+                        s.closingRepeat = Math.max(1, Math.min(10, anim.getInt("repeat", 1)));
                         List<Double> curve = anim.getDoubleList("curve");
                         if (curve.size() >= 2) {
                             s.closingCurve = curve.stream().mapToDouble(Double::doubleValue).toArray();
