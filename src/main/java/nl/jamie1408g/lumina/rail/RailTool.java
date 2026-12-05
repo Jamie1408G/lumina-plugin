@@ -349,14 +349,42 @@ public final class RailTool implements Listener {
         }
     }
 
-    /** Which side the platform is on: where there are blocks next to the middle of the rail. */
-    private static Side detectSide(World w, Rail r) {
-        Vec3 mid = r.curve.pointAt(r.length() / 2);
-        Vec3 t = r.curve.tangentAt(r.length() / 2);
-        Vec3 left = new Vec3(t.x(), 0, t.z()).normalize().right().mul(-1);
-        boolean l = solid(w, mid.add(left.mul(2.0)).add(new Vec3(0, 0.5, 0)));
-        boolean rt = solid(w, mid.add(left.mul(-2.0)).add(new Vec3(0, 0.5, 0)));
+    /**
+     * Which side the platform is on. At five spots along the rail it looks out to both sides (1 to 4
+     * blocks from the middle of the track) for the first solid block at platform height (one block
+     * above the rail line), and counts it as platform when there's room to stand on it; a wall,
+     * pillar or tunnel side (solid above as well) doesn't count. The side found at most spots wins.
+     */
+    static Side detectSide(World w, Rail r) {
+        int left = 0, right = 0;
+        for (int i = 1; i <= 5; i++) {
+            double d = r.length() * i / 6;
+            Vec3 at = r.curve.pointAt(d);
+            Vec3 t = r.curve.tangentAt(d);
+            Vec3 toLeft = new Vec3(t.x(), 0, t.z()).normalize().right().mul(-1);
+            if (platformThatWay(w, at, toLeft)) {
+                left++;
+            }
+            if (platformThatWay(w, at, toLeft.mul(-1))) {
+                right++;
+            }
+        }
+        boolean l = left >= 3, rt = right >= 3; // at most of the spots
+        if (!l && !rt && left != right) {
+            l = left > right;
+            rt = right > left;
+        }
         return l && !rt ? Side.LEFT : rt && !l ? Side.RIGHT : Side.BOTH;
+    }
+
+    private static boolean platformThatWay(World w, Vec3 at, Vec3 dir) {
+        for (double s = 1.0; s <= 4.01; s += 0.5) {
+            Vec3 p = at.add(dir.mul(s));
+            if (solid(w, p.add(new Vec3(0, 0.5, 0)))) {
+                return !solid(w, p.add(new Vec3(0, 1.5, 0)));
+            }
+        }
+        return false;
     }
 
     private static boolean solid(World w, Vec3 p) {

@@ -446,6 +446,15 @@ public final class JobManager implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onMove(PlayerMoveEvent event) {
+        long started = nl.jamie1408g.lumina.lag.LuminaTimings.start();
+        try {
+            onMoveTimed(event);
+        } finally {
+            nl.jamie1408g.lumina.lag.LuminaTimings.stop("jobs: walking", started);
+        }
+    }
+
+    private void onMoveTimed(PlayerMoveEvent event) {
         lastActivity.put(event.getPlayer().getUniqueId(), System.currentTimeMillis());
     }
 

@@ -187,6 +187,7 @@ lag:
   usage: "Use &f/lumina lag&7 (status), &fscan&7 (full scan now), &fhistory&7, &ftp <n>&7, &fguard&7 (what the datapack guard did) or &fdatapacks"
   # /lumina lag datapacks: what each datapack's tick functions cost
   dp-status: " &7Datapacks: &f{ms} ms&7 per tick{slowed} &8(&f/lumina lag datapacks&8)"
+  lumina-status: " &7Lumina itself: &f{ms} ms&7 per tick &8({parts})"
   dp-status-slowed: "&7, &6{count} slowed down"
   dp-header: "&b&lDatapacks&7 (tick functions, last 5 s): &f{ms} ms&7 per tick{share} &8| &7guard {guard}"
   dp-share: " &7(&f{percent}%&7 of &f{mspt} ms&7)"

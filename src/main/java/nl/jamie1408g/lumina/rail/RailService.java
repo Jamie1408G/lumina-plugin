@@ -1,5 +1,7 @@
 package nl.jamie1408g.lumina.rail;
 
+import nl.jamie1408g.lumina.lag.LuminaTimings;
+
 import nl.jamie1408g.lumina.LuminaPlugin;
 import nl.jamie1408g.lumina.rail.core.Itinerary.Stop;
 import nl.jamie1408g.lumina.rail.core.RailNetwork;
@@ -461,6 +463,11 @@ public final class RailService {
 
     /** Writes railway-data.yml now. */
     public void save() {
+        save(false);
+    }
+
+    /** Saves what's built; in the background (writing the file off the main thread) while running. */
+    public void save(boolean inBackground) {
         YamlConfiguration y = new YamlConfiguration();
         y.options().setHeader(List.of("Lumina Railway: everything that is built. Use the dashboard (/railway) instead of editing this."));
         y.set("next-id", net.nextId());
@@ -512,14 +519,34 @@ public final class RailService {
         for (Map.Entry<String, Double> e : overrides.entrySet()) {
             y.set("settings." + e.getKey(), e.getValue());
         }
-        try {
-            y.save(dataFile);
-            savedVersion = net.version();
-        } catch (IOException e) {
-            plugin.getLogger().warning("Could not save railway-data.yml: " + e.getMessage());
+        long version = net.version();
+        if (inBackground && plugin.isEnabled()) {
+            // the list is made here; turning it into text and writing it happens off the main thread
+            savedVersion = version;
+            Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> write(y));
+        } else {
+            write(y);
+            savedVersion = version;
         }
         pids.save();
         psds.save();
+    }
+
+    /** Writes railway-data.yml (one write at a time, in the order they were made). */
+    private synchronized void write(YamlConfiguration y) {
+        try {
+            String text = y.saveToString();
+            java.nio.file.Path tmp = dataFile.toPath().resolveSibling(dataFile.getName() + ".tmp");
+            java.nio.file.Files.writeString(tmp, text, java.nio.charset.StandardCharsets.UTF_8);
+            try {
+                java.nio.file.Files.move(tmp, dataFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                java.nio.file.Files.move(tmp, dataFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException e) {
+            plugin.getLogger().warning("Could not save railway-data.yml: " + e.getMessage());
+        }
     }
 
     private static double round(double v) {
@@ -547,27 +574,43 @@ public final class RailService {
         double dt = (nanos - lastNanos) / 1e9;
         lastNanos = nanos;
         tickSeconds = tickSeconds * 0.9 + Math.min(1, dt) * 0.1;
+        // each part is timed, for /lumina lag (Lumina's own share of every tick)
+        long t = LuminaTimings.start();
         if (enabled) {
             sim.tick(dt, System.currentTimeMillis());
         }
+        t = lap("railway: trains running", t);
         int interp = interpolationTicks();
         renderer.update(interp);
+        t = lap("railway: trains drawn", t);
         rides.update(dt, interp);
+        t = lap("railway: riding", t);
         psds.update(interp);
+        t = lap("railway: platform doors", t);
         announcer.update();
+        t = lap("railway: announcements", t);
         if (++ticks % 20 == 0) {
             pids.update();
+            t = lap("railway: PIDS", t);
         }
         if (ticks % 5 == 0) {
             tool.preview();
+            t = lap("railway: rail tool", t);
         }
         if (ticks % 10 == 0) {
             track.update();
+            t = lap("railway: track drawn", t);
         }
         if ((dirty || net.version() != savedVersion) && ticks % 100 == 0) {
             dirty = false;
-            save();
+            save(true);
+            lap("railway: saving", t);
         }
+    }
+
+    private static long lap(String name, long started) {
+        LuminaTimings.stop(name, started);
+        return LuminaTimings.start();
     }
 
     /**
