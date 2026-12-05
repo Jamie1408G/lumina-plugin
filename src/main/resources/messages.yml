@@ -371,7 +371,7 @@ events:
 
 # /build: Advanced Building (like the Effortless Structure mod, without a mod)
 build:
-  help: "&b&lAdvanced Building\n &7Open the menu: &f/build\n &7Hold blocks (or a Lumina light) and &fright-click&7 each point of the shape; you see a preview first.\n &7Out of reach is fine (creative up to 1000 blocks, survival 300): whatever is outlined can be placed against and broken; past 64 blocks the outline glows.\n &fLeft-click&7 the points to break the same shape (survival: the blocks go back into your inventory; the tool wears like mining). Left-click in the air: start over, or stop a build.\n &7Speed: placing &f{place} blocks every {every} s&7, breaking &f{break} s per block&7, whatever tool you hold.\n &f/build <mode>&7: disable, single, line, wall, floor, diagonal-line, diagonal-wall, slope-floor, cube, circle, cylinder, sphere, pyramid, cone\n &f/build fill filled|hollow|skeleton &8| &fcenter&7/&fcorner &8| &freplace off|all|blocks|offhand &8| &frandom on|off\n &f/build mirror x|y|z|here|even|odd|off &8| &fradial <slices>|here|alternate|off &8| &farray <dx> <dy> <dz> <count>|off\n &f/build undo &8| &fredo &8| &fcopy &8| &fpaste &8| &frotate &8| &fcancel &8| &freach <blocks> &8| &fpreview on|off"
+  help: "&b&lAdvanced Building\n &7Open the menu: &f/build\n &7Hold blocks (or a Lumina light) and &fright-click&7 each point of the shape; you see a preview first.\n &7Out of reach is fine (creative up to 1000 blocks, survival 300): whatever is outlined can be placed against and broken; past 64 blocks the outline glows.\n &fLeft-click&7 the points to break the same shape (survival: the blocks go back into your inventory; the tool wears like mining). Left-click in the air: start over, or stop a build.\n &7Speed: placing &f{place} blocks every {every} s&7, breaking &f{break} s per block&7, whatever tool you hold.\n &f/build <mode>&7: disable, single, line, wall, floor, diagonal-line, diagonal-wall, slope-floor, cube, circle, cylinder, sphere, pyramid, cone\n &f/build fill filled|hollow|skeleton &8| &fcenter&7/&fcorner &8| &freplace off|all|blocks|offhand &8| &frandom on|off\n &f/build mirror x|y|z|here|even|odd|off &8| &fradial <slices>|here|alternate|off &8| &farray <dx> <dy> <dz> <count>|off\n &f/build undo &8| &fredo &8| &fcopy &8| &fpaste &8| &frotate &8| &fflip &8| &fcancel &8| &freach <blocks> &8| &fpreview on|off\n &bTexture mode&7 (wall textures): &f/build texture&7 picks the blocks to combine and the pattern (random mix, horizontal or vertical stripes, checkerboard, gradient); &f/build texture on|off\n &bPasting&7: look where it goes and &fright-click&7 to pin it, &fright-click&7 again to build it. While pinned: &fleft-click&7 pushes it 1 block away, &fsneak + left-click&7 pulls it 1 block closer, &fsneak + right-click&7 lets go.\n &f/build paste left|right&7: a mirrored copy right against the left or right side of what you copied (also in the menu)."
   usage: "&7Use &f/build help&7 to see everything, or &f/build&7 for the menu."
   unknown-mode: "&cThere's no such mode. Modes: &f{modes}"
   saved: "&aBuild: &f{settings}"
@@ -404,9 +404,20 @@ build:
   copy-second: "&7Copy: now the &fopposite corner"
   copied: "&aCopied {count} blocks and {entities} decorations. &7Use &f/build paste&7 (or Paste in the menu)."
   clipboard-empty: "&cNothing copied yet: use &f/build copy&c first."
-  paste-start: "&7Paste: right-click where it goes (you see it first). &f/build rotate&7 turns it, &f/build paste&7 again stops."
+  paste-start: "&7Paste: look where it goes and &fright-click&7 to pin it there, then &fright-click&7 again to build it. &f/build rotate&7 turns it, &f/build flip&7 mirrors it, &f/build paste&7 again stops."
   paste-stop: "&7Stopped pasting."
-  rotated: "&7Clipboard turned to {deg}°."
+  paste-pinned: "&aPinned. &fRight-click&7 to build it. &fLeft-click&7: push it 1 block away (the way you look), &fsneak + left-click&7: pull it 1 block closer, &fsneak + right-click&7: let go."
+  paste-unpinned: "&7Let go: it follows where you look again. Right-click to pin it."
+  paste-moved: "&7Moved 1 block {dir}. &fRight-click&7 to build it."
+  rotated: "&7Clipboard turned {deg}° clockwise."
+  flipped: "&7Clipboard flipped left-right. Look where it goes and right-click to pin it."
+  mirror-left: "&aMirrored copy on the left, right against it. &fRight-click&7 to build it. Should the middle row be shared? &fLeft-click&7 to push it 1 block over (sneak + left-click pulls it back)."
+  mirror-right: "&aMirrored copy on the right, right against it. &fRight-click&7 to build it. Should the middle row be shared? &fLeft-click&7 to push it 1 block over (sneak + left-click pulls it back)."
+  mirror-other-world: "&cMirror left/right puts the copy next to where you copied it, so copy something in this world first."
+  texture-add-hint: "&7Click a block in your own inventory to add it (you keep it)."
+  texture-not-block: "&cThat's not a block you can build with."
+  texture-full: "&cA texture has at most {max} blocks. Shift-click one to take it out."
+  texture-set: "&7Texture mode {state}, pattern: &f{pattern}"
   pasted: "&aPasted {count} blocks and {entities} decorations."
   pasted-missing: "&ePasted {count} blocks; {missing} left out (you didn't have those blocks)."
 

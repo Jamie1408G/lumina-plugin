@@ -83,7 +83,9 @@ import java.util.function.Function;
  * Advanced Building: the building modes of the Effortless Structure mod, done on the server, so nobody
  * needs a mod. Pick a mode in the build menu (/build), then right-click to place a
  * shape point by point, with a preview only you can see. Undo, redo, copy and paste, replace
- * modes, a randomizer, and array / mirror / radial copies, like the mod.
+ * modes, a randomizer, and array / mirror / radial copies, like the mod. Texture mode builds with a
+ * mix of blocks in a pattern (TextureMenu). Pasting pins the copy first so it can be moved block by
+ * block, and Mirror left / right puts a mirrored copy right against what was copied.
  *
  * <p>Long reach (up to 1000 blocks in creative, 300 in survival): while a mode is on, the game's own block reach is raised to your build reach,
  * so the normal block outline shows on blocks up to 64 away (the game's limit); further than that Advanced Building
@@ -384,14 +386,42 @@ public final class BuildManager implements Listener {
     // ------------------------------------------------------------------ what you build with
 
     /** What a build places: one kind of block, a random pick from the hotbar, or a Lumina light. */
-    record Source(Material block, List<Material> random, List<Integer> weights, LightModel.Type light, ItemStack item) {
+    /** Texture mode's blocks, shares and pattern, with the seed of this build's random mix. */
+    record Texture(List<Material> blocks, int[] shares, TexturePattern.Kind kind, long seed) {
+        Material at(Pos q, int minY, int maxY) {
+            return blocks.get(TexturePattern.pick(kind, shares, q.x(), q.y(), q.z(), minY, maxY, seed));
+        }
+
+        @Override
+        public String toString() {
+            return blocks + java.util.Arrays.toString(shares) + kind + seed;
+        }
+    }
+
+    /** The lowest and highest y of a plan (the gradient needs them). */
+    private static int[] yRange(List<Placement> plan) {
+        int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+        for (Placement pl : plan) {
+            lo = Math.min(lo, pl.pos().y());
+            hi = Math.max(hi, pl.pos().y());
+        }
+        return new int[]{lo, hi};
+    }
+
+    record Source(Material block, List<Material> random, List<Integer> weights, LightModel.Type light, ItemStack item,
+                  Texture texture) {
     }
 
     Source source(Player p, BuildSession s) {
         ItemStack hand = p.getInventory().getItemInMainHand();
         LightModel.Type light = plugin.lightItems() == null ? null : plugin.lightItems().typeOf(hand);
         if (light != null) {
-            return new Source(null, null, null, light, hand);
+            return new Source(null, null, null, light, hand, null);
+        }
+        if (s.textureOn && !s.textureBlocks.isEmpty()) { // texture mode: the chosen mix, whatever is in your hand
+            int[] shares = s.textureShares.stream().mapToInt(Integer::intValue).toArray();
+            return new Source(null, null, null, null, hand,
+                    new Texture(List.copyOf(s.textureBlocks), shares, s.texturePattern, s.textureSeed));
         }
         if (s.randomizer) {
             List<Material> mats = new ArrayList<>();
@@ -409,11 +439,11 @@ public final class BuildManager implements Listener {
                 }
             }
             if (!mats.isEmpty()) {
-                return new Source(null, mats, weights, null, hand);
+                return new Source(null, mats, weights, null, hand, null);
             }
         }
         if (buildable(hand.getType())) {
-            return new Source(hand.getType(), null, null, null, hand);
+            return new Source(hand.getType(), null, null, null, hand, null);
         }
         return null;
     }
@@ -545,6 +575,23 @@ public final class BuildManager implements Listener {
             event.setCancelled(true);
             return;
         }
+        if (s.task == Task.PASTE && s.pasteAt != null && !busy.contains(p.getUniqueId())
+                && (leftClick || (p.isSneaking() && (a == Action.RIGHT_CLICK_AIR || a == Action.RIGHT_CLICK_BLOCK)))) {
+            event.setCancelled(true);
+            long now = System.currentTimeMillis();
+            if (now - s.lastClick < 180) {
+                return; // the same click, reported twice
+            }
+            s.lastClick = now;
+            if (leftClick) {
+                nudge(p, s, p.isSneaking()); // left-click: push it 1 block away; sneak: pull it 1 block closer
+            } else {
+                s.pasteAt = null; // sneak + right-click: let go, it follows where you look again
+                s.previewKey = "";
+                plugin.msg().actionBar(p, "build.paste-unpinned");
+            }
+            return;
+        }
         if (a == Action.LEFT_CLICK_AIR) {
             if (busy.contains(p.getUniqueId())) {
                 stop.add(p.getUniqueId()); // left-click in the air stops placing or breaking a shape
@@ -590,12 +637,20 @@ public final class BuildManager implements Listener {
             if (!place) {
                 return;
             }
-            Pos at = firstTarget(p, s, false, null);
-            if (at == null) {
-                plugin.msg().actionBar(p, "build.look-at-block", "reach", reach(p, s));
+            if (s.pasteAt == null) { // first right-click: pin the copy where it is now
+                Pos at = firstTarget(p, s, false, null);
+                if (at == null) {
+                    plugin.msg().actionBar(p, "build.look-at-block", "reach", reach(p, s));
+                    return;
+                }
+                s.pasteAt = pasteOrigin(s.clipboard, at);
+                s.previewKey = "";
+                plugin.msg().send(p, "build.paste-pinned");
                 return;
             }
-            paste(p, s, at);
+            Pos origin = s.pasteAt; // second right-click: build it there
+            s.pasteAt = null;
+            paste(p, s, origin);
             return;
         }
         if (s.task == Task.COPY) {
@@ -825,6 +880,7 @@ public final class BuildManager implements Listener {
         BlockFace clicked = s.firstFace == null ? BlockFace.UP : s.firstFace;
         Map<Material, BlockData> placed = new HashMap<>();
         BlockFace facing = BlockTurn.horizontal(p.getLocation().getYaw());
+        int[] ys = src.texture() != null ? yRange(plan) : null;
         placing(p, plan, stats, pl -> {
             if (!inWorld(w, pl.pos().y())) {
                 return true;
@@ -836,7 +892,8 @@ public final class BuildManager implements Listener {
             if (!replaceable(b, s.replace, survival, offhand)) {
                 return true;
             }
-            Material m = src.random() != null ? pick(src, p, survival) : src.block();
+            Material m = src.texture() != null ? src.texture().at(pl.pos(), ys[0], ys[1])
+                    : src.random() != null ? pick(src, p, survival) : src.block();
             if (m == null || (survival && !has(p, m))) {
                 stats[2]++;
                 return false;
@@ -857,6 +914,10 @@ public final class BuildManager implements Listener {
             stats[0]++;
             return true;
         }, stopped -> {
+            if (src.texture() != null && stats[0] > 0) {
+                s.textureSeed = random.nextLong(); // the next build gets a new random mix
+                s.previewKey = "";
+            }
             List<Change> done = connect(w, changes);
             if (!done.isEmpty() || !lights.isEmpty()) {
                 remember(p, s, new Operation(w.getName(), done, lights, List.of(), survival));
@@ -1292,6 +1353,7 @@ public final class BuildManager implements Listener {
             return;
         }
         s.points.clear();
+        s.pasteAt = null;
         s.task = s.task == Task.PASTE ? Task.BUILD : Task.PASTE;
         s.previewKey = "";
         plugin.msg().send(p, s.task == Task.PASTE ? "build.paste-start" : "build.paste-stop");
@@ -1303,9 +1365,85 @@ public final class BuildManager implements Listener {
             plugin.msg().send(p, "build.clipboard-empty");
             return;
         }
-        s.clipboard = new Clipboard(s.clipboard.blocks(), s.clipboard.entities(), (s.clipboard.turns() + 1) % 4);
+        Clipboard old = s.clipboard;
+        // a mirrored copy turns the other way round inside, so on screen it still turns clockwise
+        s.clipboard = old.with(old.turns() + (old.mirrored() ? 3 : 1), old.flipX(), old.flipZ());
+        keepPlace(s, old);
         s.previewKey = "";
-        plugin.msg().actionBar(p, "build.rotated", "deg", s.clipboard.turns() * 90);
+        plugin.msg().actionBar(p, "build.rotated", "deg", 90);
+    }
+
+    /** Flips the clipboard left-right, as you look at it now. A pinned copy stays where it is. */
+    public void flipClipboard(Player p) {
+        BuildSession s = session(p);
+        if (s.clipboard == null) {
+            plugin.msg().send(p, "build.clipboard-empty");
+            return;
+        }
+        Clipboard old = s.clipboard;
+        BlockFace facing = BlockTurn.horizontal(p.getLocation().getYaw());
+        boolean eastWest = facing == BlockFace.NORTH || facing == BlockFace.SOUTH; // left-right is east-west then
+        s.clipboard = old.with(old.turns(), old.flipX() ^ eastWest, old.flipZ() ^ !eastWest);
+        keepPlace(s, old);
+        if (s.task != Task.PASTE) {
+            s.task = Task.PASTE;
+            s.points.clear();
+        }
+        s.previewKey = "";
+        plugin.msg().actionBar(p, "build.flipped");
+    }
+
+    /**
+     * Mirror left / right: a mirrored copy of what was copied, right against its left or right side (as
+     * you look now), pinned there so you see it first. Right-click to build it; left-click pushes it 1
+     * block (for a shared middle row), sneak + right-click lets go.
+     */
+    public void mirrorPaste(Player p, boolean left) {
+        BuildSession s = session(p);
+        Clipboard c = s.clipboard;
+        if (c == null) {
+            plugin.msg().send(p, "build.clipboard-empty");
+            return;
+        }
+        if (c.from() == null || !p.getWorld().getName().equals(c.world())) {
+            plugin.msg().send(p, "build.mirror-other-world");
+            return;
+        }
+        char facing = BlockTurn.horizontal(p.getLocation().getYaw()).name().charAt(0);
+        char side = PasteMath.side(facing, left);
+        boolean fx = PasteMath.flipsX(side);
+        s.clipboard = c.with(0, fx, !fx);
+        s.pasteAt = PasteMath.mirrorOrigin(side, c.from(), c.min(), c.max());
+        s.points.clear();
+        s.task = Task.PASTE;
+        s.previewKey = "";
+        plugin.msg().send(p, left ? "build.mirror-left" : "build.mirror-right");
+    }
+
+    /** Moves a pinned copy 1 block the way you look (up or down when you look steeply), or back towards you. */
+    private void nudge(Player p, BuildSession s, boolean towards) {
+        float pitch = p.getLocation().getPitch();
+        BlockFace dir = pitch > 60 ? BlockFace.DOWN : pitch < -60 ? BlockFace.UP : BlockTurn.horizontal(p.getLocation().getYaw());
+        if (towards) {
+            dir = dir.getOppositeFace();
+        }
+        s.pasteAt = new Pos(s.pasteAt.x() + dir.getModX(), s.pasteAt.y() + dir.getModY(), s.pasteAt.z() + dir.getModZ());
+        s.previewKey = "";
+        plugin.msg().actionBar(p, "build.paste-moved", "dir", dir.name().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    /** Where a copy goes when you look at {@code target}: its bottom centre on that block. */
+    private static Pos pasteOrigin(Clipboard c, Pos target) {
+        return PasteMath.originFor(target, c.blocks().keySet(), c.turns(), c.flipX(), c.flipZ());
+    }
+
+    /** After turning or flipping a pinned copy: keep its bottom centre where it was. */
+    private static void keepPlace(BuildSession s, Clipboard old) {
+        if (s.pasteAt == null) {
+            return;
+        }
+        Pos c = PasteMath.bottomCentre(old.blocks().keySet(), old.turns(), old.flipX(), old.flipZ());
+        s.pasteAt = pasteOrigin(s.clipboard, new Pos(s.pasteAt.x() + c.x(), s.pasteAt.y() + c.y(), s.pasteAt.z() + c.z()));
     }
 
     private static boolean decorative(Entity e) {
@@ -1350,7 +1488,10 @@ public final class BuildManager implements Listener {
                 }
             }
         }
-        s.clipboard = new Clipboard(blocks, entities, 0);
+        Pos min = new Pos(Math.min(a.x(), b.x()), Math.min(a.y(), b.y()), Math.min(a.z(), b.z()));
+        Pos max = new Pos(Math.max(a.x(), b.x()), Math.max(a.y(), b.y()), Math.max(a.z(), b.z()));
+        s.clipboard = new Clipboard(blocks, entities, 0, false, false, w.getName(), a, min, max);
+        s.pasteAt = null;
         plugin.msg().send(p, "build.copied", "count", blocks.size(), "entities", entities.size());
     }
 
@@ -1363,26 +1504,18 @@ public final class BuildManager implements Listener {
         List<Pos> shape = new ArrayList<>();
         List<BlockData> data = new ArrayList<>();
         for (Map.Entry<Pos, BlockData> e : c.blocks().entrySet()) {
-            Pos r = turn(e.getKey(), c.turns());
+            Pos r = PasteMath.place(e.getKey(), c.turns(), c.flipX(), c.flipZ());
             shape.add(new Pos(at.x() + r.x(), at.y() + r.y(), at.z() + r.z()));
-            data.add(BlockTurn.transform(e.getValue(), false, false, false, c.turns()));
+            // turned first, then flipped (the same order as the positions)
+            BlockData d = BlockTurn.transform(e.getValue(), false, false, false, c.turns());
+            data.add(BlockTurn.transform(d, c.flipX(), false, c.flipZ(), 0));
         }
         List<Placement> pl = Shapes.transform(shape, s.array(), s.mirror(), s.radial(), max);
         return pl == null ? null : new PastePlan(data, pl);
     }
 
-    /** Turns a position clockwise (seen from above) around 0,0. */
-    private static Pos turn(Pos p, int turns) {
-        int x = p.x(), z = p.z();
-        for (int i = 0; i < turns; i++) {
-            int t = x;
-            x = -z;
-            z = t;
-        }
-        return new Pos(x, p.y(), z);
-    }
-
     private void paste(Player p, BuildSession s, Pos at) {
+        Clipboard clip = s.clipboard; // as it is now (it can be turned while this is being built)
         PastePlan plan = pastePlan(s, at, maxBlocks(p));
         clearPreview(p, s);
         if (plan == null) {
@@ -1424,19 +1557,29 @@ public final class BuildManager implements Listener {
         }, stopped -> {
             List<UUID> spawned = new ArrayList<>();
             if (!survival && !stopped) { // decorations only with a whole paste
-                int turns = s.clipboard.turns();
-                for (EntityCopy e : s.clipboard.entities()) {
+                int turns = clip.turns();
+                for (EntityCopy e : clip.entities()) {
                     double dx = e.dx() - 0.5, dz = e.dz() - 0.5;
                     for (int i = 0; i < turns; i++) {
                         double t = dx;
                         dx = -dz;
                         dz = t;
                     }
-                    Location l = new Location(w, at.x() + dx + 0.5, at.y() + e.dy(), at.z() + dz + 0.5, e.yaw() + 90f * turns, 0f);
+                    float yaw = e.yaw() + 90f * turns;
+                    if (clip.flipX()) {
+                        dx = -dx;
+                        yaw = -yaw;
+                    }
+                    if (clip.flipZ()) {
+                        dz = -dz;
+                        yaw = 180f - yaw;
+                    }
+                    Location l = new Location(w, at.x() + dx + 0.5, at.y() + e.dy(), at.z() + dz + 0.5, yaw, 0f);
                     try {
                         Entity spawnedEntity = e.snapshot().createEntity(l);
                         if (spawnedEntity instanceof Hanging h && e.facing() != null) {
-                            h.setFacingDirection(BlockTurn.face(e.facing(), false, false, false, turns), true);
+                            BlockFace f = BlockTurn.face(e.facing(), false, false, false, turns);
+                            h.setFacingDirection(BlockTurn.face(f, clip.flipX(), false, clip.flipZ(), 0), true);
                         }
                         spawned.add(spawnedEntity.getUniqueId());
                     } catch (RuntimeException ignored) {
@@ -1487,8 +1630,11 @@ public final class BuildManager implements Listener {
         Map<Pos, BlockData> want = new HashMap<>();
         String key;
         if (s.task == Task.PASTE && s.clipboard != null) {
-            Pos at = firstTarget(p, s, false, null);
-            key = "paste" + at + s.clipboard.turns() + s.save();
+            Clipboard c = s.clipboard;
+            // pinned: where it was pinned; otherwise it sits on the block you look at, centred
+            Pos target = s.pasteAt != null ? null : firstTarget(p, s, false, null);
+            Pos at = s.pasteAt != null ? s.pasteAt : target == null ? null : pasteOrigin(c, target);
+            key = "paste" + at + c.turns() + c.flipX() + c.flipZ() + (s.pasteAt != null) + s.save();
             if (key.equals(s.previewKey)) {
                 return;
             }
@@ -1541,6 +1687,7 @@ public final class BuildManager implements Listener {
                 BlockData single = src != null && src.block() != null ? BlockTurn.placed(src.block().createBlockData(), p, clicked) : null;
                 BlockData red = Material.RED_STAINED_GLASS.createBlockData();
                 BlockData lightGhost = Material.LIGHT_BLUE_STAINED_GLASS.createBlockData();
+                int[] ys = src != null && src.texture() != null ? yRange(plan) : null;
                 for (Placement pl : plan) {
                     Pos q = pl.pos();
                     if (!inWorld(w, q.y()) || !w.isChunkLoaded(q.x() >> 4, q.z() >> 4)) {
@@ -1563,7 +1710,9 @@ public final class BuildManager implements Listener {
                         continue;
                     }
                     BlockData d;
-                    if (src.random() != null) {
+                    if (src.texture() != null) {
+                        d = BlockTurn.placed(src.texture().at(q, ys[0], ys[1]).createBlockData(), p, clicked);
+                    } else if (src.random() != null) {
                         Material m = src.random().get(Math.floorMod(q.hashCode(), src.random().size()));
                         d = BlockTurn.placed(m.createBlockData(), p, clicked);
                     } else {
@@ -1684,6 +1833,17 @@ public final class BuildManager implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onMenuClick(org.bukkit.event.inventory.InventoryClickEvent event) {
+        if (event.getView().getTopInventory().getHolder() instanceof TextureMenu) {
+            event.setCancelled(true); // nothing moves: blocks clicked in your inventory are only copied into the texture
+            if (event.getWhoClicked() instanceof Player p && p.hasPermission(PERMISSION) && event.getClickedInventory() != null) {
+                if (event.getClickedInventory() == event.getView().getTopInventory()) {
+                    TextureMenu.click(plugin, this, p, event.getSlot(), event.getClick(), event.getView().getTopInventory());
+                } else {
+                    TextureMenu.add(plugin, this, p, event.getCurrentItem(), event.getView().getTopInventory());
+                }
+            }
+            return;
+        }
         if (!(event.getView().getTopInventory().getHolder() instanceof BuildMenu)) {
             return;
         }
@@ -1696,7 +1856,8 @@ public final class BuildManager implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onMenuDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
-        if (event.getView().getTopInventory().getHolder() instanceof BuildMenu) {
+        if (event.getView().getTopInventory().getHolder() instanceof BuildMenu
+                || event.getView().getTopInventory().getHolder() instanceof TextureMenu) {
             event.setCancelled(true);
         }
     }
@@ -1755,6 +1916,18 @@ public final class BuildManager implements Listener {
         clearPreview(p, s);
         save(p, s);
         plugin.msg().actionBar(p, "build.mode", "mode", mode.title, "what", mode.description);
+        if (s.textureOn && mode != BuildMode.DISABLE) {
+            // texture mode: after picking a mode, choose the blocks and the pattern (next tick, after the click)
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (p.isOnline()) {
+                    TextureMenu.open(plugin, p, s);
+                }
+            });
+        }
+    }
+
+    public void openTextures(Player p) {
+        TextureMenu.open(plugin, p, session(p));
     }
 
     public void cancel(Player p) {

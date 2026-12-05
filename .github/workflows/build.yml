@@ -24,14 +24,18 @@ jobs:
         run: echo "::add-matcher::.github/maven-problem-matcher.json"
 
       # The shapes of Advanced Building and the light fixtures are plain Java: test them before building.
-      - name: Plain Java tests (build shapes, lights, event times)
+      - name: Plain Java tests (build shapes, textures, pasting, lights, event times)
         run: |
           mkdir -p /tmp/geo
           javac -d /tmp/geo src/main/java/nl/jamie1408g/lumina/build/BuildMode.java src/main/java/nl/jamie1408g/lumina/build/Shapes.java \
+            src/main/java/nl/jamie1408g/lumina/build/TexturePattern.java src/main/java/nl/jamie1408g/lumina/build/PasteMath.java \
             src/main/java/nl/jamie1408g/lumina/lights/LightModel.java src/main/java/nl/jamie1408g/lumina/events/EventTime.java \
             .github/tests/nl/jamie1408g/lumina/build/ShapeTest.java .github/tests/nl/jamie1408g/lumina/lights/LightTest.java \
+            .github/tests/nl/jamie1408g/lumina/build/TextureTest.java .github/tests/nl/jamie1408g/lumina/build/PasteTest.java \
             .github/tests/nl/jamie1408g/lumina/events/EventTimeTest.java
           java -cp /tmp/geo nl.jamie1408g.lumina.build.ShapeTest
+          java -cp /tmp/geo nl.jamie1408g.lumina.build.TextureTest
+          java -cp /tmp/geo nl.jamie1408g.lumina.build.PasteTest
           java -cp /tmp/geo nl.jamie1408g.lumina.lights.LightTest
           java -cp /tmp/geo nl.jamie1408g.lumina.events.EventTimeTest
 
