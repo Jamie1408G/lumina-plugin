@@ -1,0 +1,162 @@
+package nl.jamie1408g.lumina.rail.core;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * A kind of train (like a vehicle in the MTR mod): how many cars, how long, how fast, where the doors
+ * are and which models to draw. Read from railway.yml by the plugin.
+ */
+public final class TrainSpec {
+
+    /**
+     * One model on a car. Positions are in the car's frame, from the middle of the car at rail level:
+     * x to the left, y up, z to the front (the front of a car is the end towards car 1's cab).
+     *
+     * A role makes a part move or show with what the train does:
+     * door-left+ / door-left- / door-right+ / door-right- (door leaves that slide to +z or -z),
+     * lamp-left / lamp-right (lit while those doors are open), closing-left / closing-right
+     * (flash while those doors close), indicator (lit while any doors are open), light-front /
+     * light-rear (only on the cab at the front or the back of the train), screen (its model is
+     * filled in with the next station and destination).
+     */
+    public static final class Part {
+        public String kind = "item";
+        public String value = "structure_void";
+        public String model = "";
+        public int customModelData = -1;
+        public String display = "head";
+        public double x, y, z;
+        public double sx = 1, sy = 1, sz = 1;
+        public double yaw, pitch, roll;
+        /** all, front, back, ends, middle, not-front, not-back. */
+        public String cars = "all";
+        public String role = "";
+        public int brightness = -1;
+        /** front-bogie or back-bogie: drawn at that bogie, turning with the track under it. */
+        public String anchor = "";
+
+        public static Part block(String material, double x, double y, double z, double sx, double sy, double sz, String cars) {
+            Part p = new Part();
+            p.kind = "block";
+            p.value = material;
+            p.x = x;
+            p.y = y;
+            p.z = z;
+            p.sx = sx;
+            p.sy = sy;
+            p.sz = sz;
+            p.cars = cars;
+            return p;
+        }
+
+        public Part role(String role) {
+            this.role = role;
+            return this;
+        }
+
+        /** Whether this part is drawn on car index i of n (0 = front). */
+        public boolean on(int i, int n) {
+            return switch (cars) {
+                case "front" -> i == 0;
+                case "back" -> i == n - 1 && n > 1;
+                case "ends" -> i == 0 || i == n - 1;
+                case "middle" -> i > 0 && i < n - 1;
+                case "not-front" -> i > 0;
+                case "not-back" -> i < n - 1;
+                default -> true;
+            };
+        }
+
+        public boolean isBlock() {
+            return kind.equals("block");
+        }
+    }
+
+    public final String id;
+    public String name;
+    public int cars = 4;
+    public double carLength = 18;
+    /** Gap between two cars (the gangway), in blocks. */
+    public double gap = 0.4;
+    public double width = 3;
+    public double height = 3.6;
+    /** Height of the floor above the rails (platforms are usually one block above the rails). */
+    public double floorHeight = 1.0;
+    /** Distance from each car end to its bogie. */
+    public double bogieInset = 3;
+    public double maxSpeedKmh = 90;
+    /** Acceleration and braking in blocks (metres) per second squared. */
+    public double acceleration = 1.0;
+    public double deceleration = 1.0;
+    /** Door centres measured from the middle of each car, and the width of a door opening. */
+    public final List<Double> doors = new ArrayList<>();
+    public double doorWidth = 1.6;
+    /** Open gangways: riders can walk from car to car. */
+    public boolean gangways = true;
+    public final List<Part> parts = new ArrayList<>();
+    /** How far each door leaf slides when open. */
+    public double doorSlide = 0.75;
+    /** Seconds the doors take to open or close. */
+    public double doorMoveSeconds = 3;
+    /** Seconds between the "doors closing" warning and the doors starting to close. */
+    public double doorWarnSeconds = 3;
+    /** Screen models by what the train does ({dest}, {next}, {here}, {side}, {frame} filled in). */
+    public String screenRunning = "";
+    public String screenArriving = "";
+    public String screenOpen = "";
+    public String screenClosing = "";
+    public String screenOff = "";
+    public int screenClosingFrames = 6;
+    /** Short names of stations for screen models, by station code (LM1: tg). */
+    public final Map<String, String> screenCodes = new HashMap<>();
+
+    public TrainSpec(String id) {
+        this.id = id;
+        this.name = id;
+    }
+
+    public double totalLength() {
+        return cars * carLength + (cars - 1) * gap;
+    }
+
+    public double maxSpeedBps() {
+        return maxSpeedKmh / 3.6;
+    }
+
+    /** Distance from the head of the train back to the front of car i. */
+    public double carFront(int i) {
+        return i * (carLength + gap);
+    }
+
+    /** A plain metro train drawn with blocks, used until models are set up. */
+    public static TrainSpec placeholder() {
+        TrainSpec s = new TrainSpec("placeholder");
+        s.name = "Placeholder train";
+        s.cars = 4;
+        s.carLength = 18;
+        s.doors.addAll(List.of(-6.0, -2.0, 2.0, 6.0));
+        double len = s.carLength - 0.1;
+        s.parts.add(Part.block("white_concrete", 0, 0.15, 0, 2.9, 2.55, len, "all"));
+        s.parts.add(Part.block("light_blue_stained_glass", 0, 1.45, 0, 2.94, 0.8, len - 0.9, "all"));
+        s.parts.add(Part.block("light_gray_concrete", 0, 2.7, 0, 2.6, 0.2, len - 0.3, "all"));
+        s.parts.add(Part.block("black_concrete", 0, 1.2, len / 2, 2.4, 1.1, 0.3, "front"));
+        s.parts.add(Part.block("black_concrete", 0, 1.2, -len / 2, 2.4, 1.1, 0.3, "back"));
+        s.parts.add(Part.block("white_concrete", 0, 1.0, len / 2 + 0.1, 0.5, 0.3, 0.1, "front").role("light-front"));
+        s.parts.add(Part.block("red_concrete", 0, 1.0, len / 2 + 0.1, 0.5, 0.3, 0.1, "front").role("light-rear"));
+        s.parts.add(Part.block("white_concrete", 0, 1.0, -len / 2 - 0.1, 0.5, 0.3, 0.1, "back").role("light-front"));
+        s.parts.add(Part.block("red_concrete", 0, 1.0, -len / 2 - 0.1, 0.5, 0.3, 0.1, "back").role("light-rear"));
+        for (double d : s.doors) {
+            for (int side = 0; side < 2; side++) {
+                String name = side == 0 ? "left" : "right";
+                double x = (side == 0 ? 1 : -1) * 1.5;
+                s.parts.add(Part.block("gray_concrete", x, 0.3, d + 0.4, 0.06, 2.1, 0.8, "all").role("door-" + name + "+"));
+                s.parts.add(Part.block("gray_concrete", x, 0.3, d - 0.4, 0.06, 2.1, 0.8, "all").role("door-" + name + "-"));
+            }
+        }
+        s.doorSlide = 0.8;
+        return s;
+    }
+}

@@ -3,7 +3,7 @@ version: '${project.version}.${build.number}'
 main: nl.jamie1408g.lumina.LuminaPlugin
 api-version: '1.21'
 author: Jamie1408G
-# Loads after TrainCarts (Lumina doesn't change TrainCarts trains).
+# Loads after TrainCarts (Lumina doesn't change TrainCarts trains; Lumina Railway runs its own trains).
 softdepend: [Train_Carts]
 description: 'Minecraft Lumina: journey planner, LumiCoins, faregates that open as you walk up, city jobs, quests, property, laws and districts.'
 
@@ -57,6 +57,11 @@ commands:
     usage: /build [menu|mode|undo|redo|copy|paste|help]
     aliases: [advancedbuilding, abuild, lbuild]
     permission: lumina.build
+  railway:
+    description: Lumina Railway dashboard (rails, platforms, routes, depots, trains, PIDS)
+    usage: /railway [tool|status|trains|pids|rename|destination|deploy|clear|save|reload]
+    aliases: [rw, raildashboard, dashboard]
+    permission: lumina.admin.rail
   property:
     description: Apartments and property in Lumina
     usage: /property <list|info|buy|sell|mine|trust|untrust>
@@ -78,6 +83,7 @@ permissions:
       lumina.admin.lights: true
       lumina.build: true
       lumina.admin.events: true
+      lumina.admin.rail: true
       lumina.admin.eco: true
       lumina.admin.card: true
       lumina.admin.jobs: true
@@ -101,6 +107,9 @@ permissions:
     default: op
   lumina.admin.lights:
     description: Place modern light fixtures with real light (/lumina light)
+    default: op
+  lumina.admin.rail:
+    description: Build and run Lumina Railway (/railway, the Rail Connector, PIDS)
     default: op
   lumina.lights.place:
     description: Put up and take down light items made in a stonecutter
