@@ -20,7 +20,69 @@ public class RailTest {
         loop();
         newTrains();
         screens();
+        marking();
         System.out.println("all railway tests passed");
+    }
+
+    /** Marking a platform across pieces of track: one line of track is joined into one rail first. */
+    static void marking() {
+        RailNetwork net = new RailNetwork();
+        Node n0 = net.addNode("w", new Vec3(0, 64, 0), 90);
+        Node n1 = net.addNode("w", new Vec3(30, 64, 0), 90);
+        Node n2 = net.addNode("w", new Vec3(60, 64, 0), 90);
+        Rail r1 = net.connect(n0, n1, RailType.NORMAL, 80);
+        Rail r2 = net.connect(n2, n1, RailType.NORMAL, 60); // laid the other way round
+        Stretch s = net.stretch(r1, r2, 64);
+        check(s != null && s.rails().size() == 2 && s.start() == n0 && s.end() == n2, "two pieces of a straight track are one stretch");
+        check(Math.abs(s.length() - 60) < 1e-6, "the stretch is 60 long");
+        check(Math.abs(s.position(r2, 10) - 50) < 1e-6 && Math.abs(s.position(r1, 10) - 10) < 1e-6, "positions along the stretch");
+        Rail one = net.join(s, 0.2);
+        check(one != null && Math.abs(one.length() - 60) < 1e-6 && net.rails().size() == 1 && net.nodes().size() == 2,
+                "a straight track in pieces becomes one rail");
+        check(one.speed == 60, "the joined rail keeps the lowest speed limit");
+        Hit h = net.nearestOn(one, new Vec3(42.3, 64.2, 0.4));
+        check(Math.abs(h.along() - 42.3) < 0.11, "nearest point on a rail (" + h.along() + ")");
+
+        // a curve laid in two pieces joins up again
+        RailNetwork net2 = new RailNetwork();
+        Node c0 = net2.addNode("w", new Vec3(100, 64, 0), 0);
+        Node c1 = net2.addNode("w", new Vec3(0, 64, 100), 90);
+        Rail quarter = net2.connect(c0, c1, RailType.NORMAL, 80);
+        double before = quarter.length();
+        net2.split(quarter, before / 2);
+        Rail any = net2.rails().iterator().next();
+        Rail other = null;
+        for (Rail r : net2.rails()) {
+            if (r != any) other = r;
+        }
+        Stretch cs = net2.stretch(any, other, 64);
+        check(cs != null && cs.rails().size() == 2, "a curve in two pieces is one stretch");
+        Rail curve = net2.join(cs, 0.2);
+        check(curve != null && Math.abs(curve.length() - before) < 0.05, "a curve in two pieces becomes one rail again");
+
+        // a straight part and then a bend can't become one rail: nothing changes
+        RailNetwork net3 = new RailNetwork();
+        Node b0 = net3.addNode("w", new Vec3(0, 64, 0), 90);
+        Node b1 = net3.addNode("w", new Vec3(40, 64, 0), 90);
+        Node b2 = net3.addNode("w", new Vec3(70, 64, 30), 0);
+        Rail st = net3.connect(b0, b1, RailType.NORMAL, 80);
+        Rail bend = net3.connect(b1, b2, RailType.NORMAL, 80);
+        Stretch bs = net3.stretch(st, bend, 64);
+        check(bs != null && net3.join(bs, 0.2) == null && net3.rails().size() == 2 && net3.nodes().size() == 3,
+                "straight then bend stays two rails");
+        // with a switch in between it isn't one stretch
+        Node sw = net3.addNode("w", new Vec3(70, 64, -30), 0);
+        net3.connect(b1, sw, RailType.NORMAL, 80);
+        check(net3.stretch(st, bend, 64) == null, "no stretch through a switch");
+
+        // two rails leaving a node the same way (a V) aren't one line
+        RailNetwork net4 = new RailNetwork();
+        Node v = net4.addNode("w", new Vec3(0, 64, 0), 90);
+        Node va = net4.addNode("w", new Vec3(-40, 64, 10), 90);
+        Node vb = net4.addNode("w", new Vec3(-40, 64, -10), 90);
+        Rail ra = net4.connect(v, va, RailType.NORMAL, 80);
+        Rail rb = net4.connect(v, vb, RailType.NORMAL, 80);
+        check(net4.stretch(ra, rb, 64) == null, "a V is not one line of track");
     }
 
     static boolean near(Vec3 a, Vec3 b) {

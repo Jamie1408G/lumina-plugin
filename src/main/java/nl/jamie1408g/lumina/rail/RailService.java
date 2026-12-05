@@ -220,7 +220,7 @@ public final class RailService {
                     if (live != null) {
                         s.liveScreens = live.getBoolean("enabled", true);
                         s.liveScreenWidth = live.getDouble("width", 1.4);
-                        s.liveScreenDistance = live.getDouble("distance", 24);
+                        s.liveScreenDistance = live.getDouble("distance", 8);
                         for (Map<?, ?> m : live.getMapList("screens")) {
                             double[] v = new double[9];
                             String[] keys = {"center", "right", "up"};

@@ -52,7 +52,11 @@ public final class RailTool implements Listener {
     private final NamespacedKey modeKey;
     private final NamespacedKey speedKey;
     private final Map<UUID, Node> selected = new HashMap<>();
-    private final Map<UUID, Hit> marked = new HashMap<>();
+    private final Map<UUID, Mark> marked = new HashMap<>();
+
+    /** The first end clicked for a platform, siding or destroy track: where on which rail, and the spot. */
+    private record Mark(Hit hit, Vec3 spot, String world, RailType type) {
+    }
 
     public RailTool(RailService rail) {
         this.rail = rail;
@@ -267,24 +271,46 @@ public final class RailTool implements Listener {
         afterMade(p, r, type);
     }
 
-    /** Platform/siding from a stretch of an existing rail: click its two ends. */
+    /**
+     * Platform/siding/destroy track from a stretch of existing track: click its two ends. The ends may
+     * be on different pieces of one line of track (laid in parts, or with nodes in between); those
+     * pieces are joined into one rail first.
+     */
     private void mark(Player p, String world, Vec3 spot, RailType type) {
         RailNetwork net = rail.network();
-        Hit first = marked.get(p.getUniqueId());
+        Mark mark = marked.get(p.getUniqueId());
         Hit hit = net.railNear(world, spot, 1.5);
         if (hit == null) {
             rail.plugin().msg().send(p, "rail.no-rail-here");
             return;
         }
-        if (first == null || net.rail(first.rail().id) == null) {
-            marked.put(p.getUniqueId(), hit);
+        if (mark == null || net.rail(mark.hit().rail().id) == null || !mark.world().equals(world)) {
+            marked.put(p.getUniqueId(), new Mark(hit, spot, world, type));
             bar(p, rail.t("mark-first"));
             return;
         }
         marked.remove(p.getUniqueId());
+        Hit first = mark.hit();
         if (first.rail() != hit.rail()) {
-            rail.plugin().msg().send(p, "rail.mark-same-rail");
-            return;
+            RailNetwork.Stretch stretch = net.stretch(first.rail(), hit.rail(), 64);
+            if (stretch == null) {
+                rail.plugin().msg().send(p, "rail.mark-same-rail");
+                return;
+            }
+            for (Rail piece : stretch.rails()) {
+                if (piece.type != RailType.NORMAL) {
+                    rail.plugin().msg().send(p, "rail.mark-in-between");
+                    return;
+                }
+            }
+            Rail joined = net.join(stretch, 0.2);
+            if (joined == null) {
+                rail.plugin().msg().send(p, "rail.mark-bends");
+                return;
+            }
+            rail.changed();
+            first = net.nearestOn(joined, mark.spot());
+            hit = net.nearestOn(joined, spot);
         }
         Rail r = hit.rail();
         double lo = Math.min(first.along(), hit.along()), hi = Math.max(first.along(), hit.along());
@@ -367,6 +393,35 @@ public final class RailTool implements Listener {
                 "speed", r.speed, "radius", r.curve.isStraight() ? "-" : String.valueOf(Math.round(r.curve.minimumRadius())));
     }
 
+    /** The spot on the block the player looks at (within 64 blocks), or null. */
+    private static Vec3 looking(Player p) {
+        Block b = p.getTargetBlockExact(64);
+        return b == null ? null : spot(b);
+    }
+
+    /**
+     * While marking a platform, siding or destroy track: how long it is from the first end to the spot
+     * looked at (along the track), against the length of a train.
+     */
+    private void measure(Player p, Mark mark) {
+        RailNetwork net = rail.network();
+        if (net.rail(mark.hit().rail().id) == null) {
+            return;
+        }
+        String what = rail.t("type-" + mark.type().name().toLowerCase(Locale.ROOT));
+        double train = rail.spec("").totalLength();
+        Vec3 at = looking(p);
+        Hit hit = at == null ? null : net.railNear(mark.world(), at, 1.5);
+        RailNetwork.Stretch s = hit == null ? null : net.stretch(mark.hit().rail(), hit.rail(), 64);
+        if (s == null) {
+            bar(p, rail.t("mark-measure-none", "what", what, "train", Math.round(train)));
+            return;
+        }
+        double length = Math.abs(s.position(hit.rail(), hit.along()) - s.position(mark.hit().rail(), mark.hit().along()));
+        bar(p, rail.t(length + 0.01 >= train ? "mark-measure-fits" : "mark-measure-short", "what", what,
+                "length", Math.round(length * 10) / 10.0, "train", Math.round(train)));
+    }
+
     private static void bar(Player p, String text) {
         p.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(Msg.color(text)));
     }
@@ -417,7 +472,15 @@ public final class RailTool implements Listener {
                     p.spawnParticle(Particle.DUST, pt.x(), pt.y() + 0.3, pt.z(), 1, 0, 0, 0, 0, dust);
                 }
             }
-            if (!selected.containsKey(p.getUniqueId()) && !marked.containsKey(p.getUniqueId())) {
+            Mark mark = marked.get(p.getUniqueId());
+            if (mark != null) {
+                measure(p, mark);
+            } else if (sel != null && rail.network().node(sel.id) != null && mode(hand) == Mode.RAIL) {
+                Vec3 at = looking(p);
+                if (at != null) {
+                    bar(p, rail.t("rail-measure", "length", Math.round(sel.pos.sub(at).horizontalLength())));
+                }
+            } else if (sel == null) {
                 Mode mode = mode(hand);
                 bar(p, rail.t("tool-bar", "mode", rail.t("mode-" + mode.name().toLowerCase(Locale.ROOT)), "speed", speed(hand)));
             }

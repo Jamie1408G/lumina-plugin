@@ -8,7 +8,7 @@
 
 # Goes up when this file changes in a new version: an older railway.yml is then put aside as
 # railway-old.yml and replaced by the new one. Leave it as it is.
-config-version: 2
+config-version: 3
 
 enabled: true
 
@@ -34,12 +34,16 @@ rails:
     # What a piece looks like: an item model from the pack (item + model or cmd), made for pieces
     # piece-length long (each is stretched a little to fit its rail exactly); or, with item: "",
     # a block (block:, e.g. the vanilla rail "minecraft:rail[shape=north_south]"), any angle.
-    # lumina:track/concrete = steel rails on concrete sleepers (pack v24.12q), its rail heads
+    # lumina:track/concrete = steel rails on concrete sleepers (pack v24.12r), its rail heads
     # 0.125 above its rail line (rail-top). Trains always stand with their wheels on the rail heads.
     block: "minecraft:rail[shape=north_south]"
     item: "structure_void"
     model: "lumina:track/concrete"
     cmd: -1
+    # On straight track: longer pieces (fewer things for the game to draw), with short ones at the
+    # ends. lumina:track/concrete_long is 4.8 blocks (pack v24.12r). "" = short pieces only.
+    straight-model: "lumina:track/concrete_long"
+    straight-piece-length: 4.8
     # Width of the track (1 = as made; for the vanilla rail block: 1 block wide).
     width: 1.0
     piece-length: 1.2
@@ -150,7 +154,7 @@ trains:
     gangways: true
     # The DRMD screens: {dest} and {next}/{here} are station short names (below), {side} left or
     # right (the doors), {progress} where the train arrow is on the route map between two stations
-    # (0 just left, 9 nearly there). Needs pack v24.12q.
+    # (0 just left, 9 nearly there). Needs pack v24.12r.
     screens:
       running: "smrt_t251:t251/drmd_map_{dest}_{next}_p{progress}"
       arriving: "smrt_t251:t251/drmd_arr_{dest}_{next}_{side}"
@@ -159,14 +163,15 @@ trains:
       idle: "smrt_t251:t251/drmd_idle"
       # Live screens: the stations, codes, lines you can change to and "alight here for" come
       # from network.yml, drawn with text displays in the pack's DRMD font (Noto Sans, with rounded
-      # pills and boxes, door icons and arrows; pack v24.12q) on the screens, so they are always
+      # pills and boxes, door icons and arrows; pack v24.12r) on the screens, so they are always
       # right. Off (enabled: false) = the pictures in the pack, which only know the three Lumina
-      # Line stations. distance = how close (blocks) a player must be to a car to see its
-      # screen texts. screens = the 4 screens of a car (from the pack's DRMD model): middle, right
+      # Line stations. distance = how close (blocks) a player must be to the middle of a car to
+      # see its screen texts (8: the car you're in and the next one; a car's 4 screens are about 60
+      # text displays, a lot for the game to draw, so keep it small). screens = the 4 screens of a car (from the pack's DRMD model): middle, right
       # and up direction, in blocks. line-colors = screen colour per line (else from network.yml).
       live:
         enabled: true
-        distance: 24
+        distance: 8
         width: 1.4
         screens:
           - {center: [0.7362, 3.0584, -2.5], right: [0, 0, 1], up: [-0.70711, 0.70711, 0]}
@@ -202,21 +207,14 @@ trains:
       progress-steps: 10
       codes: {LM1: tg, LM2: cs, LM3: bs}
     parts:
+      # The parts that never move are merged into one model per car and light level (pack
+      # v24.12r, smrt_t251:t251/merged/...): far fewer things for the game to draw. The doors,
+      # lamps, lights, screens and bogies stay separate, as they move or light up.
       # ---- front car
-      - {item: structure_void, cmd: 25101, cars: front, z: 4}  # end_front_ceiling
-      - {item: structure_void, cmd: 25132, cars: front, z: 4}  # end_front_exterior
-      - {item: structure_void, cmd: 25133, cars: front, z: 4}  # end_front_front_display
+      - {item: structure_void, model: "smrt_t251:t251/merged/front_body", cars: front}  # 49 parts merged
+      - {item: structure_void, model: "smrt_t251:t251/merged/front_lit", cars: front, brightness: 15}  # 11 parts merged
       - {item: structure_void, cmd: 25134, cars: front, z: 4, role: light-front, brightness: 15}  # end_front_headlights
-      - {item: structure_void, cmd: 25135, cars: front, z: 4}  # end_front_interior
       - {item: structure_void, cmd: 25136, cars: front, z: 4, role: light-rear, brightness: 15}  # end_front_tail_lights
-      - {item: structure_void, cmd: 25107, cars: front, z: 2.5}  # doors_front_ceiling_left
-      - {item: structure_void, cmd: 25107, cars: front, z: 2.5, yaw: 180}  # doors_front_ceiling_right
-      - {item: structure_void, cmd: 25108, cars: front, z: 2.5, brightness: 15}  # doors_front_ceiling_lights_left
-      - {item: structure_void, cmd: 25108, cars: front, z: 2.5, yaw: 180, brightness: 15}  # doors_front_ceiling_lights_right
-      - {item: structure_void, cmd: 25109, cars: front, z: 2.5}  # doors_front_door_frame_decals_left
-      - {item: structure_void, cmd: 25109, cars: front, z: 2.5, yaw: 180}  # doors_front_door_frame_decals_right
-      - {item: structure_void, cmd: 25110, cars: front, z: 2.5, brightness: 15}  # doors_front_door_lamps_left
-      - {item: structure_void, cmd: 25110, cars: front, z: 2.5, yaw: 180, brightness: 15}  # doors_front_door_lamps_right
       - {item: structure_void, cmd: 25111, cars: front, z: 2.5, role: closing-left, brightness: 15}  # doors_front_door_lamps_closing_left
       - {item: structure_void, cmd: 25111, cars: front, z: 2.5, yaw: 180, role: closing-right, brightness: 15}  # doors_front_door_lamps_closing_right
       - {item: structure_void, cmd: 25112, cars: front, z: 2.5, role: lamp-left, brightness: 15}  # doors_front_door_lamps_lit_left
@@ -225,41 +223,8 @@ trains:
       - {item: structure_void, cmd: 25114, cars: front, z: 2.5, role: door-left-}  # doors_front_door_leaf_b_left
       - {item: structure_void, cmd: 25115, cars: front, z: 2.5, role: door-right+}  # doors_front_door_leaf_a_right
       - {item: structure_void, cmd: 25116, cars: front, z: 2.5, role: door-right-}  # doors_front_door_leaf_b_right
-      - {item: structure_void, cmd: 25117, cars: front, z: 2.5}  # doors_front_drmd_left
-      - {item: structure_void, cmd: 25117, cars: front, z: 2.5, yaw: 180}  # doors_front_drmd_right
-      - {item: structure_void, cmd: 25118, cars: front, z: 2.5}  # doors_front_exterior_left
-      - {item: structure_void, cmd: 25119, cars: front, z: 2.5}  # doors_front_exterior_right
-      - {item: structure_void, cmd: 25120, cars: front, z: 2.5}  # doors_front_handrails
-      - {item: structure_void, cmd: 25121, cars: front, z: 2.5}  # doors_front_interior_left
-      - {item: structure_void, cmd: 25121, cars: front, z: 2.5, yaw: 180}  # doors_front_interior_right
-      - {item: structure_void, cmd: 25122, cars: front, z: 2.5}  # doors_front_roof_left
-      - {item: structure_void, cmd: 25122, cars: front, z: 2.5, yaw: 180}  # doors_front_roof_right
-      - {item: structure_void, cmd: 25123, cars: front}  # middle_ceiling_left
-      - {item: structure_void, cmd: 25123, cars: front, yaw: 180}  # middle_ceiling_right
-      - {item: structure_void, cmd: 25124, cars: front, brightness: 15}  # middle_ceiling_lights_left
-      - {item: structure_void, cmd: 25124, cars: front, yaw: 180, brightness: 15}  # middle_ceiling_lights_right
-      - {item: structure_void, cmd: 25125, cars: front}  # middle_door_indicator_left
-      - {item: structure_void, cmd: 25125, cars: front, yaw: 180}  # middle_door_indicator_right
       - {item: structure_void, cmd: 25126, cars: front, role: indicator, brightness: 15}  # middle_door_indicator_lit_left
       - {item: structure_void, cmd: 25126, cars: front, yaw: 180, role: indicator, brightness: 15}  # middle_door_indicator_lit_right
-      - {item: structure_void, cmd: 25127, cars: front}  # middle_exterior_left
-      - {item: structure_void, cmd: 25128, cars: front}  # middle_exterior_right
-      - {item: structure_void, cmd: 25129, cars: front}  # middle_glass_screens_left
-      - {item: structure_void, cmd: 25129, cars: front, yaw: 180}  # middle_glass_screens_right
-      - {item: structure_void, cmd: 25130, cars: front}  # middle_interior_left
-      - {item: structure_void, cmd: 25130, cars: front, yaw: 180}  # middle_interior_right
-      - {item: structure_void, cmd: 25122, cars: front}  # middle_roof_left
-      - {item: structure_void, cmd: 25122, cars: front, yaw: 180}  # middle_roof_right
-      - {item: structure_void, cmd: 25131, cars: front}  # middle_seats_handrails_left
-      - {item: structure_void, cmd: 25131, cars: front, yaw: 180}  # middle_seats_handrails_right
-      - {item: structure_void, cmd: 25107, cars: front, z: -2.5}  # doors_rear_ceiling_left
-      - {item: structure_void, cmd: 25107, cars: front, z: -2.5, yaw: 180}  # doors_rear_ceiling_right
-      - {item: structure_void, cmd: 25108, cars: front, z: -2.5, brightness: 15}  # doors_rear_ceiling_lights_left
-      - {item: structure_void, cmd: 25108, cars: front, z: -2.5, yaw: 180, brightness: 15}  # doors_rear_ceiling_lights_right
-      - {item: structure_void, cmd: 25109, cars: front, z: -2.5}  # doors_rear_door_frame_decals_left
-      - {item: structure_void, cmd: 25109, cars: front, z: -2.5, yaw: 180}  # doors_rear_door_frame_decals_right
-      - {item: structure_void, cmd: 25110, cars: front, z: -2.5, brightness: 15}  # doors_rear_door_lamps_left
-      - {item: structure_void, cmd: 25110, cars: front, z: -2.5, yaw: 180, brightness: 15}  # doors_rear_door_lamps_right
       - {item: structure_void, cmd: 25111, cars: front, z: -2.5, role: closing-left, brightness: 15}  # doors_rear_door_lamps_closing_left
       - {item: structure_void, cmd: 25111, cars: front, z: -2.5, yaw: 180, role: closing-right, brightness: 15}  # doors_rear_door_lamps_closing_right
       - {item: structure_void, cmd: 25112, cars: front, z: -2.5, role: lamp-left, brightness: 15}  # doors_rear_door_lamps_lit_left
@@ -268,43 +233,12 @@ trains:
       - {item: structure_void, cmd: 25114, cars: front, z: -2.5, role: door-left-}  # doors_rear_door_leaf_b_left
       - {item: structure_void, cmd: 25115, cars: front, z: -2.5, role: door-right+}  # doors_rear_door_leaf_a_right
       - {item: structure_void, cmd: 25116, cars: front, z: -2.5, role: door-right-}  # doors_rear_door_leaf_b_right
-      - {item: structure_void, cmd: 25117, cars: front, z: -2.5}  # doors_rear_drmd_left
-      - {item: structure_void, cmd: 25117, cars: front, z: -2.5, yaw: 180}  # doors_rear_drmd_right
-      - {item: structure_void, cmd: 25118, cars: front, z: -2.5}  # doors_rear_exterior_left
-      - {item: structure_void, cmd: 25119, cars: front, z: -2.5}  # doors_rear_exterior_right
-      - {item: structure_void, cmd: 25120, cars: front, z: -2.5}  # doors_rear_handrails
-      - {item: structure_void, cmd: 25121, cars: front, z: -2.5}  # doors_rear_interior_left
-      - {item: structure_void, cmd: 25121, cars: front, z: -2.5, yaw: 180}  # doors_rear_interior_right
-      - {item: structure_void, cmd: 25122, cars: front, z: -2.5}  # doors_rear_roof_left
-      - {item: structure_void, cmd: 25122, cars: front, z: -2.5, yaw: 180}  # doors_rear_roof_right
-      - {item: structure_void, cmd: 25101, cars: front, z: -4, yaw: 180}  # end_rear_ceiling
-      - {item: structure_void, cmd: 25102, cars: front, z: -4, yaw: 180, brightness: 15}  # end_rear_ceiling_lights
-      - {item: structure_void, cmd: 25103, cars: front, z: -4, yaw: 180}  # end_rear_exterior
-      - {item: structure_void, cmd: 25104, cars: front, z: -4, yaw: 180}  # end_rear_gangway
-      - {item: structure_void, cmd: 25105, cars: front, z: -4, yaw: 180}  # end_rear_interior
-      - {item: structure_void, cmd: 25106, cars: front, z: -4, yaw: 180}  # end_rear_roof
       - {item: structure_void, cmd: 25137, cars: front, anchor: front-bogie}  # bogie_front
       - {item: structure_void, cmd: 25137, cars: front, anchor: back-bogie}  # bogie_rear
-      - {item: glowstone, cmd: 25224, cars: front, y: 1.3, z: 5.9, role: light-front}  # light_head
-      - {item: redstone_torch, cmd: 25224, cars: front, y: 1.3, z: 5.9, role: light-rear}  # light_tail
-      - {item: end_rod, cmd: 25224, cars: front, y: 2.6}  # light_interior_1
-      - {item: end_rod, cmd: 25224, cars: front, y: 2.6, z: -5}  # light_gangway_1
       - {item: structure_void, model: screen, role: screen, cars: front, brightness: 15}  # drmd screens
       # ---- middle cars
-      - {item: structure_void, cmd: 25101, cars: middle, z: 4}  # end_front_ceiling
-      - {item: structure_void, cmd: 25102, cars: middle, z: 4, brightness: 15}  # end_front_ceiling_lights
-      - {item: structure_void, cmd: 25103, cars: middle, z: 4}  # end_front_exterior
-      - {item: structure_void, cmd: 25104, cars: middle, z: 4}  # end_front_gangway
-      - {item: structure_void, cmd: 25105, cars: middle, z: 4}  # end_front_interior
-      - {item: structure_void, cmd: 25106, cars: middle, z: 4}  # end_front_roof
-      - {item: structure_void, cmd: 25107, cars: middle, z: 2.5}  # doors_front_ceiling_left
-      - {item: structure_void, cmd: 25107, cars: middle, z: 2.5, yaw: 180}  # doors_front_ceiling_right
-      - {item: structure_void, cmd: 25108, cars: middle, z: 2.5, brightness: 15}  # doors_front_ceiling_lights_left
-      - {item: structure_void, cmd: 25108, cars: middle, z: 2.5, yaw: 180, brightness: 15}  # doors_front_ceiling_lights_right
-      - {item: structure_void, cmd: 25109, cars: middle, z: 2.5}  # doors_front_door_frame_decals_left
-      - {item: structure_void, cmd: 25109, cars: middle, z: 2.5, yaw: 180}  # doors_front_door_frame_decals_right
-      - {item: structure_void, cmd: 25110, cars: middle, z: 2.5, brightness: 15}  # doors_front_door_lamps_left
-      - {item: structure_void, cmd: 25110, cars: middle, z: 2.5, yaw: 180, brightness: 15}  # doors_front_door_lamps_right
+      - {item: structure_void, model: "smrt_t251:t251/merged/middle_body", cars: middle}  # 50 parts merged
+      - {item: structure_void, model: "smrt_t251:t251/merged/middle_lit", cars: middle, brightness: 15}  # 12 parts merged
       - {item: structure_void, cmd: 25111, cars: middle, z: 2.5, role: closing-left, brightness: 15}  # doors_front_door_lamps_closing_left
       - {item: structure_void, cmd: 25111, cars: middle, z: 2.5, yaw: 180, role: closing-right, brightness: 15}  # doors_front_door_lamps_closing_right
       - {item: structure_void, cmd: 25112, cars: middle, z: 2.5, role: lamp-left, brightness: 15}  # doors_front_door_lamps_lit_left
@@ -313,41 +247,8 @@ trains:
       - {item: structure_void, cmd: 25114, cars: middle, z: 2.5, role: door-left-}  # doors_front_door_leaf_b_left
       - {item: structure_void, cmd: 25115, cars: middle, z: 2.5, role: door-right+}  # doors_front_door_leaf_a_right
       - {item: structure_void, cmd: 25116, cars: middle, z: 2.5, role: door-right-}  # doors_front_door_leaf_b_right
-      - {item: structure_void, cmd: 25117, cars: middle, z: 2.5}  # doors_front_drmd_left
-      - {item: structure_void, cmd: 25117, cars: middle, z: 2.5, yaw: 180}  # doors_front_drmd_right
-      - {item: structure_void, cmd: 25118, cars: middle, z: 2.5}  # doors_front_exterior_left
-      - {item: structure_void, cmd: 25119, cars: middle, z: 2.5}  # doors_front_exterior_right
-      - {item: structure_void, cmd: 25120, cars: middle, z: 2.5}  # doors_front_handrails
-      - {item: structure_void, cmd: 25121, cars: middle, z: 2.5}  # doors_front_interior_left
-      - {item: structure_void, cmd: 25121, cars: middle, z: 2.5, yaw: 180}  # doors_front_interior_right
-      - {item: structure_void, cmd: 25122, cars: middle, z: 2.5}  # doors_front_roof_left
-      - {item: structure_void, cmd: 25122, cars: middle, z: 2.5, yaw: 180}  # doors_front_roof_right
-      - {item: structure_void, cmd: 25123, cars: middle}  # middle_ceiling_left
-      - {item: structure_void, cmd: 25123, cars: middle, yaw: 180}  # middle_ceiling_right
-      - {item: structure_void, cmd: 25124, cars: middle, brightness: 15}  # middle_ceiling_lights_left
-      - {item: structure_void, cmd: 25124, cars: middle, yaw: 180, brightness: 15}  # middle_ceiling_lights_right
-      - {item: structure_void, cmd: 25125, cars: middle}  # middle_door_indicator_left
-      - {item: structure_void, cmd: 25125, cars: middle, yaw: 180}  # middle_door_indicator_right
       - {item: structure_void, cmd: 25126, cars: middle, role: indicator, brightness: 15}  # middle_door_indicator_lit_left
       - {item: structure_void, cmd: 25126, cars: middle, yaw: 180, role: indicator, brightness: 15}  # middle_door_indicator_lit_right
-      - {item: structure_void, cmd: 25127, cars: middle}  # middle_exterior_left
-      - {item: structure_void, cmd: 25128, cars: middle}  # middle_exterior_right
-      - {item: structure_void, cmd: 25129, cars: middle}  # middle_glass_screens_left
-      - {item: structure_void, cmd: 25129, cars: middle, yaw: 180}  # middle_glass_screens_right
-      - {item: structure_void, cmd: 25130, cars: middle}  # middle_interior_left
-      - {item: structure_void, cmd: 25130, cars: middle, yaw: 180}  # middle_interior_right
-      - {item: structure_void, cmd: 25122, cars: middle}  # middle_roof_left
-      - {item: structure_void, cmd: 25122, cars: middle, yaw: 180}  # middle_roof_right
-      - {item: structure_void, cmd: 25131, cars: middle}  # middle_seats_handrails_left
-      - {item: structure_void, cmd: 25131, cars: middle, yaw: 180}  # middle_seats_handrails_right
-      - {item: structure_void, cmd: 25107, cars: middle, z: -2.5}  # doors_rear_ceiling_left
-      - {item: structure_void, cmd: 25107, cars: middle, z: -2.5, yaw: 180}  # doors_rear_ceiling_right
-      - {item: structure_void, cmd: 25108, cars: middle, z: -2.5, brightness: 15}  # doors_rear_ceiling_lights_left
-      - {item: structure_void, cmd: 25108, cars: middle, z: -2.5, yaw: 180, brightness: 15}  # doors_rear_ceiling_lights_right
-      - {item: structure_void, cmd: 25109, cars: middle, z: -2.5}  # doors_rear_door_frame_decals_left
-      - {item: structure_void, cmd: 25109, cars: middle, z: -2.5, yaw: 180}  # doors_rear_door_frame_decals_right
-      - {item: structure_void, cmd: 25110, cars: middle, z: -2.5, brightness: 15}  # doors_rear_door_lamps_left
-      - {item: structure_void, cmd: 25110, cars: middle, z: -2.5, yaw: 180, brightness: 15}  # doors_rear_door_lamps_right
       - {item: structure_void, cmd: 25111, cars: middle, z: -2.5, role: closing-left, brightness: 15}  # doors_rear_door_lamps_closing_left
       - {item: structure_void, cmd: 25111, cars: middle, z: -2.5, yaw: 180, role: closing-right, brightness: 15}  # doors_rear_door_lamps_closing_right
       - {item: structure_void, cmd: 25112, cars: middle, z: -2.5, role: lamp-left, brightness: 15}  # doors_rear_door_lamps_lit_left
@@ -356,41 +257,14 @@ trains:
       - {item: structure_void, cmd: 25114, cars: middle, z: -2.5, role: door-left-}  # doors_rear_door_leaf_b_left
       - {item: structure_void, cmd: 25115, cars: middle, z: -2.5, role: door-right+}  # doors_rear_door_leaf_a_right
       - {item: structure_void, cmd: 25116, cars: middle, z: -2.5, role: door-right-}  # doors_rear_door_leaf_b_right
-      - {item: structure_void, cmd: 25117, cars: middle, z: -2.5}  # doors_rear_drmd_left
-      - {item: structure_void, cmd: 25117, cars: middle, z: -2.5, yaw: 180}  # doors_rear_drmd_right
-      - {item: structure_void, cmd: 25118, cars: middle, z: -2.5}  # doors_rear_exterior_left
-      - {item: structure_void, cmd: 25119, cars: middle, z: -2.5}  # doors_rear_exterior_right
-      - {item: structure_void, cmd: 25120, cars: middle, z: -2.5}  # doors_rear_handrails
-      - {item: structure_void, cmd: 25121, cars: middle, z: -2.5}  # doors_rear_interior_left
-      - {item: structure_void, cmd: 25121, cars: middle, z: -2.5, yaw: 180}  # doors_rear_interior_right
-      - {item: structure_void, cmd: 25122, cars: middle, z: -2.5}  # doors_rear_roof_left
-      - {item: structure_void, cmd: 25122, cars: middle, z: -2.5, yaw: 180}  # doors_rear_roof_right
-      - {item: structure_void, cmd: 25101, cars: middle, z: -4, yaw: 180}  # end_rear_ceiling
-      - {item: structure_void, cmd: 25102, cars: middle, z: -4, yaw: 180, brightness: 15}  # end_rear_ceiling_lights
-      - {item: structure_void, cmd: 25103, cars: middle, z: -4, yaw: 180}  # end_rear_exterior
-      - {item: structure_void, cmd: 25104, cars: middle, z: -4, yaw: 180}  # end_rear_gangway
-      - {item: structure_void, cmd: 25105, cars: middle, z: -4, yaw: 180}  # end_rear_interior
-      - {item: structure_void, cmd: 25106, cars: middle, z: -4, yaw: 180}  # end_rear_roof
       - {item: structure_void, cmd: 25137, cars: middle, anchor: front-bogie}  # bogie_front
       - {item: structure_void, cmd: 25137, cars: middle, anchor: back-bogie}  # bogie_rear
-      - {item: end_rod, cmd: 25224, cars: middle, y: 2.6}  # light_interior_1
-      - {item: end_rod, cmd: 25224, cars: middle, y: 2.6, z: -5}  # light_gangway_1
       - {item: structure_void, model: screen, role: screen, cars: middle, brightness: 15}  # drmd screens
       # ---- back car
-      - {item: structure_void, cmd: 25101, cars: back, z: -4, yaw: 180}  # end_front_ceiling
-      - {item: structure_void, cmd: 25132, cars: back, z: -4, yaw: 180}  # end_front_exterior
-      - {item: structure_void, cmd: 25133, cars: back, z: -4, yaw: 180}  # end_front_front_display
+      - {item: structure_void, model: "smrt_t251:t251/merged/back_body", cars: back}  # 49 parts merged
+      - {item: structure_void, model: "smrt_t251:t251/merged/back_lit", cars: back, brightness: 15}  # 11 parts merged
       - {item: structure_void, cmd: 25134, cars: back, z: -4, yaw: 180, role: light-front, brightness: 15}  # end_front_headlights
-      - {item: structure_void, cmd: 25135, cars: back, z: -4, yaw: 180}  # end_front_interior
       - {item: structure_void, cmd: 25136, cars: back, z: -4, yaw: 180, role: light-rear, brightness: 15}  # end_front_tail_lights
-      - {item: structure_void, cmd: 25107, cars: back, z: -2.5, yaw: 180}  # doors_front_ceiling_right
-      - {item: structure_void, cmd: 25107, cars: back, z: -2.5}  # doors_front_ceiling_left
-      - {item: structure_void, cmd: 25108, cars: back, z: -2.5, yaw: 180, brightness: 15}  # doors_front_ceiling_lights_right
-      - {item: structure_void, cmd: 25108, cars: back, z: -2.5, brightness: 15}  # doors_front_ceiling_lights_left
-      - {item: structure_void, cmd: 25109, cars: back, z: -2.5, yaw: 180}  # doors_front_door_frame_decals_right
-      - {item: structure_void, cmd: 25109, cars: back, z: -2.5}  # doors_front_door_frame_decals_left
-      - {item: structure_void, cmd: 25110, cars: back, z: -2.5, yaw: 180, brightness: 15}  # doors_front_door_lamps_right
-      - {item: structure_void, cmd: 25110, cars: back, z: -2.5, brightness: 15}  # doors_front_door_lamps_left
       - {item: structure_void, cmd: 25111, cars: back, z: -2.5, yaw: 180, role: closing-left, brightness: 15}  # doors_front_door_lamps_closing_right
       - {item: structure_void, cmd: 25111, cars: back, z: -2.5, role: closing-right, brightness: 15}  # doors_front_door_lamps_closing_left
       - {item: structure_void, cmd: 25112, cars: back, z: -2.5, yaw: 180, role: lamp-left, brightness: 15}  # doors_front_door_lamps_lit_right
@@ -399,41 +273,8 @@ trains:
       - {item: structure_void, cmd: 25114, cars: back, z: -2.5, yaw: 180, role: door-left+}  # doors_front_door_leaf_b_right
       - {item: structure_void, cmd: 25115, cars: back, z: -2.5, yaw: 180, role: door-right-}  # doors_front_door_leaf_a_left
       - {item: structure_void, cmd: 25116, cars: back, z: -2.5, yaw: 180, role: door-right+}  # doors_front_door_leaf_b_left
-      - {item: structure_void, cmd: 25117, cars: back, z: -2.5, yaw: 180}  # doors_front_drmd_right
-      - {item: structure_void, cmd: 25117, cars: back, z: -2.5}  # doors_front_drmd_left
-      - {item: structure_void, cmd: 25118, cars: back, z: -2.5, yaw: 180}  # doors_front_exterior_right
-      - {item: structure_void, cmd: 25119, cars: back, z: -2.5, yaw: 180}  # doors_front_exterior_left
-      - {item: structure_void, cmd: 25120, cars: back, z: -2.5, yaw: 180}  # doors_front_handrails
-      - {item: structure_void, cmd: 25121, cars: back, z: -2.5, yaw: 180}  # doors_front_interior_right
-      - {item: structure_void, cmd: 25121, cars: back, z: -2.5}  # doors_front_interior_left
-      - {item: structure_void, cmd: 25122, cars: back, z: -2.5, yaw: 180}  # doors_front_roof_right
-      - {item: structure_void, cmd: 25122, cars: back, z: -2.5}  # doors_front_roof_left
-      - {item: structure_void, cmd: 25123, cars: back, yaw: 180}  # middle_ceiling_right
-      - {item: structure_void, cmd: 25123, cars: back}  # middle_ceiling_left
-      - {item: structure_void, cmd: 25124, cars: back, yaw: 180, brightness: 15}  # middle_ceiling_lights_right
-      - {item: structure_void, cmd: 25124, cars: back, brightness: 15}  # middle_ceiling_lights_left
-      - {item: structure_void, cmd: 25125, cars: back, yaw: 180}  # middle_door_indicator_right
-      - {item: structure_void, cmd: 25125, cars: back}  # middle_door_indicator_left
       - {item: structure_void, cmd: 25126, cars: back, yaw: 180, role: indicator, brightness: 15}  # middle_door_indicator_lit_right
       - {item: structure_void, cmd: 25126, cars: back, role: indicator, brightness: 15}  # middle_door_indicator_lit_left
-      - {item: structure_void, cmd: 25127, cars: back, yaw: 180}  # middle_exterior_right
-      - {item: structure_void, cmd: 25128, cars: back, yaw: 180}  # middle_exterior_left
-      - {item: structure_void, cmd: 25129, cars: back, yaw: 180}  # middle_glass_screens_right
-      - {item: structure_void, cmd: 25129, cars: back}  # middle_glass_screens_left
-      - {item: structure_void, cmd: 25130, cars: back, yaw: 180}  # middle_interior_right
-      - {item: structure_void, cmd: 25130, cars: back}  # middle_interior_left
-      - {item: structure_void, cmd: 25122, cars: back, yaw: 180}  # middle_roof_right
-      - {item: structure_void, cmd: 25122, cars: back}  # middle_roof_left
-      - {item: structure_void, cmd: 25131, cars: back, yaw: 180}  # middle_seats_handrails_right
-      - {item: structure_void, cmd: 25131, cars: back}  # middle_seats_handrails_left
-      - {item: structure_void, cmd: 25107, cars: back, z: 2.5, yaw: 180}  # doors_rear_ceiling_right
-      - {item: structure_void, cmd: 25107, cars: back, z: 2.5}  # doors_rear_ceiling_left
-      - {item: structure_void, cmd: 25108, cars: back, z: 2.5, yaw: 180, brightness: 15}  # doors_rear_ceiling_lights_right
-      - {item: structure_void, cmd: 25108, cars: back, z: 2.5, brightness: 15}  # doors_rear_ceiling_lights_left
-      - {item: structure_void, cmd: 25109, cars: back, z: 2.5, yaw: 180}  # doors_rear_door_frame_decals_right
-      - {item: structure_void, cmd: 25109, cars: back, z: 2.5}  # doors_rear_door_frame_decals_left
-      - {item: structure_void, cmd: 25110, cars: back, z: 2.5, yaw: 180, brightness: 15}  # doors_rear_door_lamps_right
-      - {item: structure_void, cmd: 25110, cars: back, z: 2.5, brightness: 15}  # doors_rear_door_lamps_left
       - {item: structure_void, cmd: 25111, cars: back, z: 2.5, yaw: 180, role: closing-left, brightness: 15}  # doors_rear_door_lamps_closing_right
       - {item: structure_void, cmd: 25111, cars: back, z: 2.5, role: closing-right, brightness: 15}  # doors_rear_door_lamps_closing_left
       - {item: structure_void, cmd: 25112, cars: back, z: 2.5, yaw: 180, role: lamp-left, brightness: 15}  # doors_rear_door_lamps_lit_right
@@ -442,25 +283,6 @@ trains:
       - {item: structure_void, cmd: 25114, cars: back, z: 2.5, yaw: 180, role: door-left+}  # doors_rear_door_leaf_b_right
       - {item: structure_void, cmd: 25115, cars: back, z: 2.5, yaw: 180, role: door-right-}  # doors_rear_door_leaf_a_left
       - {item: structure_void, cmd: 25116, cars: back, z: 2.5, yaw: 180, role: door-right+}  # doors_rear_door_leaf_b_left
-      - {item: structure_void, cmd: 25117, cars: back, z: 2.5, yaw: 180}  # doors_rear_drmd_right
-      - {item: structure_void, cmd: 25117, cars: back, z: 2.5}  # doors_rear_drmd_left
-      - {item: structure_void, cmd: 25118, cars: back, z: 2.5, yaw: 180}  # doors_rear_exterior_right
-      - {item: structure_void, cmd: 25119, cars: back, z: 2.5, yaw: 180}  # doors_rear_exterior_left
-      - {item: structure_void, cmd: 25120, cars: back, z: 2.5, yaw: 180}  # doors_rear_handrails
-      - {item: structure_void, cmd: 25121, cars: back, z: 2.5, yaw: 180}  # doors_rear_interior_right
-      - {item: structure_void, cmd: 25121, cars: back, z: 2.5}  # doors_rear_interior_left
-      - {item: structure_void, cmd: 25122, cars: back, z: 2.5, yaw: 180}  # doors_rear_roof_right
-      - {item: structure_void, cmd: 25122, cars: back, z: 2.5}  # doors_rear_roof_left
-      - {item: structure_void, cmd: 25101, cars: back, z: 4}  # end_rear_ceiling
-      - {item: structure_void, cmd: 25102, cars: back, z: 4, brightness: 15}  # end_rear_ceiling_lights
-      - {item: structure_void, cmd: 25103, cars: back, z: 4}  # end_rear_exterior
-      - {item: structure_void, cmd: 25104, cars: back, z: 4}  # end_rear_gangway
-      - {item: structure_void, cmd: 25105, cars: back, z: 4}  # end_rear_interior
-      - {item: structure_void, cmd: 25106, cars: back, z: 4}  # end_rear_roof
       - {item: structure_void, cmd: 25137, cars: back, yaw: 180, anchor: back-bogie}  # bogie_front
       - {item: structure_void, cmd: 25137, cars: back, yaw: 180, anchor: front-bogie}  # bogie_rear
-      - {item: glowstone, cmd: 25224, cars: back, y: 1.3, z: -5.9, yaw: 180, role: light-front}  # light_head
-      - {item: redstone_torch, cmd: 25224, cars: back, y: 1.3, z: -5.9, yaw: 180, role: light-rear}  # light_tail
-      - {item: end_rod, cmd: 25224, cars: back, y: 2.6, yaw: 180}  # light_interior_1
       - {item: structure_void, model: screen, role: screen, cars: back, brightness: 15, yaw: 180}  # drmd screens
-

@@ -357,6 +357,130 @@ public final class RailNetwork {
     public record Hit(Rail rail, double along, double distance) {
     }
 
+    /** The point of one rail closest to a point, with the distance along it. */
+    public Hit nearestOn(Rail r, Vec3 p) {
+        double len = r.length();
+        double step = Math.max(0.1, Math.min(0.5, len / 200));
+        Hit best = null;
+        for (double d = 0; d <= len + 1e-9; d += step) {
+            double dist = r.curve.pointAt(Math.min(d, len)).distance(p);
+            if (best == null || dist < best.distance) {
+                best = new Hit(r, Math.min(d, len), dist);
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Rails laid end to end, from {@code start} to {@code end}, through nodes that have only these two
+     * rails (no switches): one stretch of track, however many pieces it was laid in.
+     */
+    public record Stretch(List<Rail> rails, Node start, Node end) {
+
+        public double length() {
+            double total = 0;
+            for (Rail r : rails) {
+                total += r.length();
+            }
+            return total;
+        }
+
+        /** How far from the start a point on one of its rails is (that rail's own distance along it). */
+        public double position(Rail on, double along) {
+            double at = 0;
+            Node n = start;
+            for (Rail r : rails) {
+                if (r == on) {
+                    return at + (r.a == n ? along : r.length() - along);
+                }
+                at += r.length();
+                n = r.other(n);
+            }
+            return Double.NaN;
+        }
+    }
+
+    /**
+     * The stretch of track from one rail to another, when they lie on one line of track with no switch
+     * in between (at most maxRails pieces); null otherwise.
+     */
+    public Stretch stretch(Rail from, Rail to, int maxRails) {
+        if (from == to) {
+            return new Stretch(List.of(from), from.a, from.b);
+        }
+        for (Node out : new Node[]{from.b, from.a}) {
+            List<Rail> path = new ArrayList<>();
+            path.add(from);
+            Rail cur = from;
+            Node n = out;
+            while (path.size() < maxRails && n.rails.size() == 2) {
+                Rail next = n.rails.get(0) == cur ? n.rails.get(1) : n.rails.get(0);
+                if (next == from || next.sideAt(n) == cur.sideAt(n)) {
+                    break; // back round a loop, or both leave the node the same way (no through line)
+                }
+                path.add(next);
+                if (next == to) {
+                    return new Stretch(path, from.other(out), next.other(n));
+                }
+                cur = next;
+                n = next.other(n);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Makes a stretch one rail, when one rail between its two ends follows the same track (within
+     * tolerance blocks, checked every half block): a straight line laid in pieces, or a curve laid in
+     * pieces that one curve matches. The rail gets the lowest speed limit of the pieces. Returns the new
+     * rail, or null (nothing changed) when one rail would take another line.
+     */
+    public Rail join(Stretch s, double tolerance) {
+        if (s.rails().size() == 1) {
+            return s.rails().get(0);
+        }
+        if (s.start() == s.end() || s.start().pos.sub(s.end().pos).horizontalLength() < 0.9) {
+            return null;
+        }
+        RailCurve one = new RailCurve(s.start().pos, s.start().yaw, s.end().pos, s.end().yaw);
+        double total = s.length();
+        if (Math.abs(one.length() - total) > tolerance) {
+            return null;
+        }
+        double scale = one.length() / total;
+        double at = 0;
+        Node n = s.start();
+        int speed = Integer.MAX_VALUE;
+        for (Rail r : s.rails()) {
+            boolean fwd = r.a == n;
+            double len = r.length();
+            for (double d = 0; d <= len + 1e-9; d += 0.5) {
+                Vec3 p = r.curve.pointAt(fwd ? Math.min(d, len) : Math.max(0, len - d));
+                if (p.distance(one.pointAt((at + Math.min(d, len)) * scale)) > tolerance) {
+                    return null;
+                }
+            }
+            at += len;
+            n = r.other(n);
+            speed = Math.min(speed, r.speed);
+        }
+        List<Node> between = new ArrayList<>();
+        n = s.start();
+        for (int i = 0; i < s.rails().size() - 1; i++) {
+            n = s.rails().get(i).other(n);
+            between.add(n);
+        }
+        for (Rail r : s.rails()) {
+            removeRail(r);
+        }
+        for (Node m : between) {
+            if (m.rails.isEmpty()) {
+                nodes.remove(m.id);
+            }
+        }
+        return putRail(newId(), s.start(), s.end(), RailType.NORMAL, speed);
+    }
+
     public Hit railNear(String world, Vec3 p, double maxDistance) {
         Hit best = null;
         for (Rail r : rails.values()) {

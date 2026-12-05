@@ -46,6 +46,9 @@ public final class RailRenderer implements Listener {
     private Material item;
     private String model = "";
     private int customModelData = -1;
+    /** A longer piece for straight track (fewer things to draw), and how long it is; "" = none. */
+    private String longModel = "";
+    private double longLength = 0;
 
     /** Up to 16 pieces of track that are shown and hidden together. */
     private static final class Group {
@@ -89,12 +92,14 @@ public final class RailRenderer implements Listener {
         item = it.isEmpty() ? null : Material.matchMaterial(it);
         model = c.getString("rails.draw.model", "");
         customModelData = c.getInt("rails.draw.cmd", -1);
+        longModel = c.getString("rails.draw.straight-model", "");
+        longLength = c.getDouble("rails.draw.straight-piece-length", 0);
         builtVersion = -1; // build again with the new look
     }
 
-    private Fake piece() {
+    private Fake piece(boolean longPiece) {
         if (item != null) {
-            return Fake.item(Fake.modelItem(item, model, customModelData), (byte) 5);
+            return Fake.item(longPiece ? Fake.modelItem(item, longModel, -1) : Fake.modelItem(item, model, customModelData), (byte) 5);
         }
         BlockData data;
         try {
@@ -128,26 +133,58 @@ public final class RailRenderer implements Listener {
         builtVersion = rail.network().version();
     }
 
-    /** A rail as pieces of about one block, each one turned along the track where it lies. */
+    /** One piece of track on a rail: where it starts, how long it is, and whether it's a long one. */
+    record Piece(double start, double length, boolean longPiece) {
+    }
+
+    /**
+     * How a rail is cut into pieces: pieces of about piece-length, or on straight track as many long
+     * pieces as fit with short ones at both ends; all stretched a little so they fill the rail exactly.
+     */
+    static List<Piece> layout(double len, boolean straight, double pieceLength, double longLength) {
+        List<Piece> out = new ArrayList<>();
+        int longs = straight && longLength > pieceLength ? (int) Math.floor(len / longLength) : 0;
+        if (longs > 0) {
+            int shorts = (int) Math.round((len - longs * longLength) / pieceLength);
+            double k = len / (longs * longLength + shorts * pieceLength);
+            double d = 0;
+            int before = shorts / 2;
+            for (int i = 0; i < shorts + longs; i++) {
+                boolean isLong = i >= before && i < before + longs;
+                double l = (isLong ? longLength : pieceLength) * k;
+                out.add(new Piece(d, l, isLong));
+                d += l;
+            }
+            return out;
+        }
+        int n = Math.max(1, (int) Math.round(len / pieceLength));
+        for (int i = 0; i < n; i++) {
+            out.add(new Piece(i * len / n, len / n, false));
+        }
+        return out;
+    }
+
+    /** A rail as pieces of track, each one turned along the track where it lies. */
     private List<Group> build(Rail r) {
         List<Group> groups = new ArrayList<>();
-        double len = r.length();
-        int n = Math.max(1, (int) Math.round(len / pieceLength));
-        double seg = len / n;
-        for (int start = 0; start < n; start += PIECES_PER_GROUP) {
-            int end = Math.min(n, start + PIECES_PER_GROUP);
-            Vec3 mid = r.curve.pointAt((start + end) / 2.0 * seg);
-            Group g = new Group(r.world(), mid, (end - start) * seg / 2 + 1);
+        boolean block = item == null;
+        List<Piece> pieces = layout(r.length(), r.curve.isStraight(), pieceLength, block || longModel.isEmpty() ? 0 : longLength);
+        for (int start = 0; start < pieces.size(); start += PIECES_PER_GROUP) {
+            int end = Math.min(pieces.size(), start + PIECES_PER_GROUP);
+            Piece first = pieces.get(start), last = pieces.get(end - 1);
+            double from = first.start(), to = last.start() + last.length();
+            Group g = new Group(r.world(), r.curve.pointAt((from + to) / 2), (to - from) / 2 + 1);
             for (int i = start; i < end; i++) {
-                double d = (i + 0.5) * seg;
+                Piece p = pieces.get(i);
+                double d = p.start() + p.length() / 2;
                 Vec3 at = r.curve.pointAt(d);
                 Vec3 dir = r.curve.tangentAt(d);
                 Quat rot = Quat.euler(dir.yaw(), dir.pitch(), 0);
-                Fake f = piece();
+                Fake f = piece(p.longPiece());
                 f.setViewRange(2f);
-                boolean block = item == null;
-                // a model is made for piece-length: stretched a little to fit this rail exactly
-                Vec3 scale = new Vec3(width, 1, block ? seg * 1.02 : seg / pieceLength);
+                double seg = p.length();
+                // a model is made for its own length: stretched a little to fit this rail exactly
+                Vec3 scale = new Vec3(width, 1, block ? seg * 1.02 : seg / (p.longPiece() ? longLength : pieceLength));
                 Vec3 offset = block ? rot.rotate(new Vec3(-width / 2, lift, -seg * 1.02 / 2)) : new Vec3(0, lift, 0);
                 f.spawnAt(at);
                 f.setTransform(offset, rot, scale);
