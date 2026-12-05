@@ -484,14 +484,16 @@ public final class Simulator {
             listener.doorsClosing(t, stop);
         }
         double timer = t.stopTimer;
+        // Eased like the T251's TrainCarts animation: opening fast then slowing down, closing
+        // slowly at first and then shutting.
         if (timer < open) {
             t.doors = 0;
         } else if (timer < open + move) {
-            t.doors = (timer - open) / move;
+            t.doors = Math.sin((timer - open) / move * Math.PI / 2);
         } else if (timer < closing) {
             t.doors = 1;
         } else if (timer < closing + move) {
-            t.doors = 1 - (timer - closing) / move;
+            t.doors = Math.cos((timer - closing) / move * Math.PI / 2);
         } else {
             t.doors = 0;
         }

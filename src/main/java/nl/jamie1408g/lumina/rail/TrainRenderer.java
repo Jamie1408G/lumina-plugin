@@ -357,6 +357,7 @@ public final class TrainRenderer implements Listener {
         String side = "";
         String here = "", next = "";
         int frame = 0;
+        int progress = 0;
         if (t.state() == Train.State.PARKED || stop == null || route == null) {
             template = spec.screenOff;
         } else if (t.state() == Train.State.STOPPED) {
@@ -383,11 +384,15 @@ public final class TrainRenderer implements Listener {
             boolean[] s = sidesAt(t, stop);
             side = s[0] ? "left" : "right";
             template = t.arriving() ? spec.screenArriving : spec.screenRunning;
+            // the train arrow on the route map moves with the train between the two stations
+            int steps = Math.max(1, spec.screenProgressSteps);
+            progress = (int) Math.min(steps - 1, Math.floor(t.legProgress() * steps));
         }
         Platform last = route == null || route.platforms.isEmpty() ? null
                 : rail.network().platform(route.platforms.get(route.platforms.size() - 1));
         String model = template.replace("{dest}", code(spec, last)).replace("{next}", next).replace("{here}", here)
-                .replace("{side}", side).replace("{frame}", String.valueOf(frame));
+                .replace("{side}", side).replace("{frame}", String.valueOf(frame))
+                .replace("{progress}", String.valueOf(progress));
         if (!screenModels.isEmpty() && !screenModels.contains(model)) {
             return spec.screenOff.isEmpty() ? null : spec.screenOff;
         }

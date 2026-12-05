@@ -145,6 +145,21 @@ public final class Train {
         return state == State.RUNNING && announcedArrival;
     }
 
+    /**
+     * How far along the way to the next stop the train is: 0 just after leaving the last stop, 1 at
+     * the next one. 0 while standing at a stop.
+     */
+    public double legProgress() {
+        Run r = currentRun();
+        Stop stop = stop();
+        if (state != State.RUNNING || r == null || stop == null) {
+            return 0;
+        }
+        double from = nextStop > 0 ? r.stops.get(nextStop - 1).at : r.startAt;
+        double len = stop.at - from;
+        return len <= 0 ? 0 : Math.max(0, Math.min(1, (s - from) / len));
+    }
+
     /** How long the current stop lasts in total, in seconds. */
     public double dwellTime() {
         return dwell;

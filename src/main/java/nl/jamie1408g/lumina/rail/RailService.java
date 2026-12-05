@@ -83,6 +83,25 @@ public final class RailService {
             plugin.saveResource("railway.yml", false);
         }
         config = YamlConfiguration.loadConfiguration(configFile);
+        // A newer railway.yml in the jar (config-version went up): the old one is put aside as
+        // railway-old.yml, so new train settings and models aren't missed.
+        java.io.InputStream stream = plugin.getResource("railway.yml");
+        if (stream != null) {
+            YamlConfiguration inJar = YamlConfiguration.loadConfiguration(new java.io.InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8));
+            int newest = inJar.getInt("config-version", 1);
+            if (config.getInt("config-version", 1) < newest) {
+                File old = new File(plugin.getDataFolder(), "railway-old.yml");
+                if (old.exists()) {
+                    old.delete();
+                }
+                if (configFile.renameTo(old)) {
+                    plugin.saveResource("railway.yml", true);
+                    config = YamlConfiguration.loadConfiguration(configFile);
+                    plugin.getLogger().info("railway.yml updated to version " + newest
+                            + "; your old one is railway-old.yml if you had changed anything.");
+                }
+            }
+        }
         enabled = config.getBoolean("enabled", true);
         defaultSpeed = config.getInt("rails.default-speed", 80);
         nodeSnap = config.getDouble("rails.node-angle-step", 22.5);
@@ -173,6 +192,7 @@ public final class RailService {
                     s.screenClosing = screens.getString("closing", s.screenOpen);
                     s.screenOff = screens.getString("idle", "");
                     s.screenClosingFrames = Math.max(1, screens.getInt("closing-frames", 6));
+                    s.screenProgressSteps = Math.max(1, screens.getInt("progress-steps", 10));
                     ConfigurationSection codes = screens.getConfigurationSection("codes");
                     if (codes != null) {
                         for (String k : codes.getKeys(false)) {

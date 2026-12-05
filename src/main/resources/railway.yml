@@ -6,6 +6,10 @@
 #  After editing this file: /railway reload
 # ============================================================
 
+# Goes up when this file changes in a new version: an older railway.yml is then put aside as
+# railway-old.yml and replaced by the new one. Leave it as it is.
+config-version: 2
+
 enabled: true
 
 # How far away players see trains (blocks; never further than their own render distance).
@@ -103,6 +107,46 @@ psd:
 # Screen models in the pack. A screen that would need a model not in this list shows "not in
 # service" instead of a missing model. Empty list = don't check.
 screen-models:
+  - smrt_t251:t251/drmd_map_bs_cs_p0
+  - smrt_t251:t251/drmd_map_bs_cs_p1
+  - smrt_t251:t251/drmd_map_bs_cs_p2
+  - smrt_t251:t251/drmd_map_bs_cs_p3
+  - smrt_t251:t251/drmd_map_bs_cs_p4
+  - smrt_t251:t251/drmd_map_bs_cs_p5
+  - smrt_t251:t251/drmd_map_bs_cs_p6
+  - smrt_t251:t251/drmd_map_bs_cs_p7
+  - smrt_t251:t251/drmd_map_bs_cs_p8
+  - smrt_t251:t251/drmd_map_bs_cs_p9
+  - smrt_t251:t251/drmd_map_bs_bs_p0
+  - smrt_t251:t251/drmd_map_bs_bs_p1
+  - smrt_t251:t251/drmd_map_bs_bs_p2
+  - smrt_t251:t251/drmd_map_bs_bs_p3
+  - smrt_t251:t251/drmd_map_bs_bs_p4
+  - smrt_t251:t251/drmd_map_bs_bs_p5
+  - smrt_t251:t251/drmd_map_bs_bs_p6
+  - smrt_t251:t251/drmd_map_bs_bs_p7
+  - smrt_t251:t251/drmd_map_bs_bs_p8
+  - smrt_t251:t251/drmd_map_bs_bs_p9
+  - smrt_t251:t251/drmd_map_tg_cs_p0
+  - smrt_t251:t251/drmd_map_tg_cs_p1
+  - smrt_t251:t251/drmd_map_tg_cs_p2
+  - smrt_t251:t251/drmd_map_tg_cs_p3
+  - smrt_t251:t251/drmd_map_tg_cs_p4
+  - smrt_t251:t251/drmd_map_tg_cs_p5
+  - smrt_t251:t251/drmd_map_tg_cs_p6
+  - smrt_t251:t251/drmd_map_tg_cs_p7
+  - smrt_t251:t251/drmd_map_tg_cs_p8
+  - smrt_t251:t251/drmd_map_tg_cs_p9
+  - smrt_t251:t251/drmd_map_tg_tg_p0
+  - smrt_t251:t251/drmd_map_tg_tg_p1
+  - smrt_t251:t251/drmd_map_tg_tg_p2
+  - smrt_t251:t251/drmd_map_tg_tg_p3
+  - smrt_t251:t251/drmd_map_tg_tg_p4
+  - smrt_t251:t251/drmd_map_tg_tg_p5
+  - smrt_t251:t251/drmd_map_tg_tg_p6
+  - smrt_t251:t251/drmd_map_tg_tg_p7
+  - smrt_t251:t251/drmd_map_tg_tg_p8
+  - smrt_t251:t251/drmd_map_tg_tg_p9
   - smrt_t251:t251/drmd_arr_bs_bs_left
   - smrt_t251:t251/drmd_arr_bs_bs_right
   - smrt_t251:t251/drmd_arr_bs_cs_left
@@ -167,13 +211,15 @@ trains:
     door-warn-seconds: 3
     gangways: true
     # The DRMD screens: {dest} and {next}/{here} are station short names (below), {side} left or
-    # right (the doors), {frame} 0-5 while the doors close.
+    # right (the doors), {frame} 0-5 while the doors close, {progress} where the train arrow is on
+    # the route map between two stations (0 just left, 9 nearly there; needs pack v24.12j).
     screens:
-      running: "smrt_t251:t251/drmd_map_{dest}_{next}"
+      running: "smrt_t251:t251/drmd_map_{dest}_{next}_p{progress}"
       arriving: "smrt_t251:t251/drmd_arr_{dest}_{next}_{side}"
       open: "smrt_t251:t251/drmd_open_{dest}_{here}_{side}"
       closing: "smrt_t251:t251/drmd_close_{dest}_{frame}"
       idle: "smrt_t251:t251/drmd_idle"
+      progress-steps: 10
       codes: {LM1: tg, LM2: cs, LM3: bs}
     parts:
       # ---- front car

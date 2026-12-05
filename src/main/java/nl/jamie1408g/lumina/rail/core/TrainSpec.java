@@ -103,13 +103,15 @@ public final class TrainSpec {
     public double doorMoveSeconds = 3;
     /** Seconds between the "doors closing" warning and the doors starting to close. */
     public double doorWarnSeconds = 3;
-    /** Screen models by what the train does ({dest}, {next}, {here}, {side}, {frame} filled in). */
+    /** Screen models by what the train does ({dest}, {next}, {here}, {side}, {frame}, {progress} filled in). */
     public String screenRunning = "";
     public String screenArriving = "";
     public String screenOpen = "";
     public String screenClosing = "";
     public String screenOff = "";
     public int screenClosingFrames = 6;
+    /** How many places the train arrow has on the route map between two stations ({progress}). */
+    public int screenProgressSteps = 10;
     /** Short names of stations for screen models, by station code (LM1: tg). */
     public final Map<String, String> screenCodes = new HashMap<>();
 
