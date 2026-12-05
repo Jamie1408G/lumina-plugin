@@ -8,7 +8,7 @@
 
 # Goes up when this file changes in a new version: an older railway.yml is then put aside as
 # railway-old.yml and replaced by the new one. Leave it as it is.
-config-version: 3
+config-version: 4
 
 enabled: true
 
@@ -260,29 +260,30 @@ trains:
       - {item: structure_void, cmd: 25137, cars: middle, anchor: front-bogie}  # bogie_front
       - {item: structure_void, cmd: 25137, cars: middle, anchor: back-bogie}  # bogie_rear
       - {item: structure_void, model: screen, role: screen, cars: middle, brightness: 15}  # drmd screens
-      # ---- back car
+      # ---- back car (the front car turned round: its left side is the train's right, so the
+      # roles of its doors and lamps are for the side they end up on in the train)
       - {item: structure_void, model: "smrt_t251:t251/merged/back_body", cars: back}  # 49 parts merged
       - {item: structure_void, model: "smrt_t251:t251/merged/back_lit", cars: back, brightness: 15}  # 11 parts merged
       - {item: structure_void, cmd: 25134, cars: back, z: -4, yaw: 180, role: light-front, brightness: 15}  # end_front_headlights
       - {item: structure_void, cmd: 25136, cars: back, z: -4, yaw: 180, role: light-rear, brightness: 15}  # end_front_tail_lights
-      - {item: structure_void, cmd: 25111, cars: back, z: -2.5, yaw: 180, role: closing-left, brightness: 15}  # doors_front_door_lamps_closing_right
-      - {item: structure_void, cmd: 25111, cars: back, z: -2.5, role: closing-right, brightness: 15}  # doors_front_door_lamps_closing_left
-      - {item: structure_void, cmd: 25112, cars: back, z: -2.5, yaw: 180, role: lamp-left, brightness: 15}  # doors_front_door_lamps_lit_right
-      - {item: structure_void, cmd: 25112, cars: back, z: -2.5, role: lamp-right, brightness: 15}  # doors_front_door_lamps_lit_left
-      - {item: structure_void, cmd: 25113, cars: back, z: -2.5, yaw: 180, role: door-left-}  # doors_front_door_leaf_a_right
-      - {item: structure_void, cmd: 25114, cars: back, z: -2.5, yaw: 180, role: door-left+}  # doors_front_door_leaf_b_right
-      - {item: structure_void, cmd: 25115, cars: back, z: -2.5, yaw: 180, role: door-right-}  # doors_front_door_leaf_a_left
-      - {item: structure_void, cmd: 25116, cars: back, z: -2.5, yaw: 180, role: door-right+}  # doors_front_door_leaf_b_left
+      - {item: structure_void, cmd: 25111, cars: back, z: -2.5, yaw: 180, role: closing-right, brightness: 15}  # doors_front_door_lamps_closing_right
+      - {item: structure_void, cmd: 25111, cars: back, z: -2.5, role: closing-left, brightness: 15}  # doors_front_door_lamps_closing_left
+      - {item: structure_void, cmd: 25112, cars: back, z: -2.5, yaw: 180, role: lamp-right, brightness: 15}  # doors_front_door_lamps_lit_right
+      - {item: structure_void, cmd: 25112, cars: back, z: -2.5, role: lamp-left, brightness: 15}  # doors_front_door_lamps_lit_left
+      - {item: structure_void, cmd: 25113, cars: back, z: -2.5, yaw: 180, role: door-right-}  # doors_front_door_leaf_a_right
+      - {item: structure_void, cmd: 25114, cars: back, z: -2.5, yaw: 180, role: door-right+}  # doors_front_door_leaf_b_right
+      - {item: structure_void, cmd: 25115, cars: back, z: -2.5, yaw: 180, role: door-left-}  # doors_front_door_leaf_a_left
+      - {item: structure_void, cmd: 25116, cars: back, z: -2.5, yaw: 180, role: door-left+}  # doors_front_door_leaf_b_left
       - {item: structure_void, cmd: 25126, cars: back, yaw: 180, role: indicator, brightness: 15}  # middle_door_indicator_lit_right
       - {item: structure_void, cmd: 25126, cars: back, role: indicator, brightness: 15}  # middle_door_indicator_lit_left
-      - {item: structure_void, cmd: 25111, cars: back, z: 2.5, yaw: 180, role: closing-left, brightness: 15}  # doors_rear_door_lamps_closing_right
-      - {item: structure_void, cmd: 25111, cars: back, z: 2.5, role: closing-right, brightness: 15}  # doors_rear_door_lamps_closing_left
-      - {item: structure_void, cmd: 25112, cars: back, z: 2.5, yaw: 180, role: lamp-left, brightness: 15}  # doors_rear_door_lamps_lit_right
-      - {item: structure_void, cmd: 25112, cars: back, z: 2.5, role: lamp-right, brightness: 15}  # doors_rear_door_lamps_lit_left
-      - {item: structure_void, cmd: 25113, cars: back, z: 2.5, yaw: 180, role: door-left-}  # doors_rear_door_leaf_a_right
-      - {item: structure_void, cmd: 25114, cars: back, z: 2.5, yaw: 180, role: door-left+}  # doors_rear_door_leaf_b_right
-      - {item: structure_void, cmd: 25115, cars: back, z: 2.5, yaw: 180, role: door-right-}  # doors_rear_door_leaf_a_left
-      - {item: structure_void, cmd: 25116, cars: back, z: 2.5, yaw: 180, role: door-right+}  # doors_rear_door_leaf_b_left
+      - {item: structure_void, cmd: 25111, cars: back, z: 2.5, yaw: 180, role: closing-right, brightness: 15}  # doors_rear_door_lamps_closing_right
+      - {item: structure_void, cmd: 25111, cars: back, z: 2.5, role: closing-left, brightness: 15}  # doors_rear_door_lamps_closing_left
+      - {item: structure_void, cmd: 25112, cars: back, z: 2.5, yaw: 180, role: lamp-right, brightness: 15}  # doors_rear_door_lamps_lit_right
+      - {item: structure_void, cmd: 25112, cars: back, z: 2.5, role: lamp-left, brightness: 15}  # doors_rear_door_lamps_lit_left
+      - {item: structure_void, cmd: 25113, cars: back, z: 2.5, yaw: 180, role: door-right-}  # doors_rear_door_leaf_a_right
+      - {item: structure_void, cmd: 25114, cars: back, z: 2.5, yaw: 180, role: door-right+}  # doors_rear_door_leaf_b_right
+      - {item: structure_void, cmd: 25115, cars: back, z: 2.5, yaw: 180, role: door-left-}  # doors_rear_door_leaf_a_left
+      - {item: structure_void, cmd: 25116, cars: back, z: 2.5, yaw: 180, role: door-left+}  # doors_rear_door_leaf_b_left
       - {item: structure_void, cmd: 25137, cars: back, yaw: 180, anchor: back-bogie}  # bogie_front
       - {item: structure_void, cmd: 25137, cars: back, yaw: 180, anchor: front-bogie}  # bogie_rear
       - {item: structure_void, model: screen, role: screen, cars: back, brightness: 15, yaw: 180}  # drmd screens
