@@ -68,8 +68,14 @@ riding:
 announcements:
   enabled: true
   volume: 1.0
-  # Heard on board and by everyone this close to the train (like the TrainCarts sound signs, 16).
+  # The announcements are heard on board; these are also heard by everyone this close to the
+  # train (blocks): next, arriving, terminus, doors-closing.
+  heard-outside: [doors-closing]
   radius: 16
+  # Seconds after leaving a station before "Next station ...", and after the train starts to come
+  # in to a station (about 15 s before it stops at full speed) before "Arriving at ...".
+  next-delay: 5
+  arriving-delay: 5
   # The bar at the top of the screen with the next station.
   next-station-bar: true
   # Sounds from the resource pack. {n} = the number in the station code (LM2 -> 2), {code} = lm2.
