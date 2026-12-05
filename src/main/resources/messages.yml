@@ -5,7 +5,7 @@
 
 # Goes up when the texts change: an older messages.yml on the server is then put aside as
 # messages-old.yml and replaced by the new texts. Leave it as it is.
-version: 4
+version: 5
 
 prefix: "&8[&bLumina&8] &7"
 
@@ -847,8 +847,14 @@ rail:
   cant-connect: "&cCan't join these two (already joined, the same spot or too close)."
   rail-made: "&aRail made &7· {length} m · {speed} km/h · tightest curve {radius}"
   tight-curve: "&eThat curve is tight (radius {radius}). Long cars may cut the corner; face along the track when you click."
-  mark-first: "&aStart marked &7· click the other end on the same rail"
-  mark-same-rail: "&cBoth ends have to be on the same rail."
+  mark-first: "&aStart marked &7· click the other end on the same track"
+  mark-same-rail: "&cBoth ends have to be on one line of track, with no switch in between."
+  mark-in-between: "&cThere's already a platform, siding or destroy track in between."
+  mark-bends: "&cThe track in between doesn't follow one smooth line (a kink or a change in height), so it can't become one piece. Mark a straighter part, or lay that part again in one go."
+  mark-measure-fits: "&b{what}: &a{length} m &8· &7a train is {train} m &8· &7click the other end"
+  mark-measure-short: "&b{what}: &e{length} m &8· &7a train is {train} m &8· &7click the other end"
+  mark-measure-none: "&b{what} &8· &7look at the same track to see the length (a train is {train} m)"
+  rail-measure: "&bRail &8· &f{length} m &7to where you look &8· &7click the next spot"
   mark-too-short: "&cThat's too short."
   no-rail-here: "&cNo rail here."
   speed-set: "&aSpeed limit {speed} km/h"
