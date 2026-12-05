@@ -144,7 +144,36 @@ public final class TrainRenderer implements Listener {
     }
 
     public void load(YamlConfiguration config) {
-        screenModels = new HashSet<>(config.getStringList("screen-models"));
+        screenModels = new HashSet<>();
+        for (String entry : config.getStringList("screen-models")) {
+            expand(entry, screenModels);
+        }
+    }
+
+    /** Model names from a pattern: {a,b} is each of a and b, {0..9} each number from 0 to 9. */
+    static void expand(String pattern, Set<String> out) {
+        int open = pattern.indexOf('{');
+        int close = open < 0 ? -1 : pattern.indexOf('}', open);
+        if (close < 0) {
+            out.add(pattern);
+            return;
+        }
+        String head = pattern.substring(0, open), body = pattern.substring(open + 1, close), tail = pattern.substring(close + 1);
+        int dots = body.indexOf("..");
+        if (dots > 0 && body.indexOf(',') < 0) {
+            try {
+                int from = Integer.parseInt(body.substring(0, dots).trim()), to = Integer.parseInt(body.substring(dots + 2).trim());
+                for (int i = from; i <= to && i - from < 10000; i++) {
+                    expand(head + i + tail, out);
+                }
+                return;
+            } catch (NumberFormatException ignored) {
+                // not a range: treat it as a list
+            }
+        }
+        for (String option : body.split(",", -1)) {
+            expand(head + option.trim() + tail, out);
+        }
     }
 
     static Fake make(Part part) {
@@ -367,7 +396,10 @@ public final class TrainRenderer implements Listener {
             DoorPhase phase = t.doorPhase();
             if (phase == DoorPhase.WARNING || phase == DoorPhase.CLOSING) {
                 template = spec.screenClosing;
-                frame = (int) Math.min(spec.screenClosingFrames - 1, Math.max(0, t.secondsSinceWarning()));
+                // the closing animation runs from the warning until the doors are shut
+                double window = Math.max(0.5, spec.doorWarnSeconds + spec.doorMoveSeconds);
+                frame = (int) Math.min(spec.screenClosingFrames - 1,
+                        Math.max(0, Math.floor(t.secondsSinceWarning() / window * spec.screenClosingFrames)));
             } else if (phase == DoorPhase.CLOSED && t.stopTimer() > 3) {
                 if (stop.terminus && stop.departsAs == null) {
                     template = spec.screenOff;

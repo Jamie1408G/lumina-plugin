@@ -105,85 +105,14 @@ psd:
     apg: {module: 25183, door-right: 25184, door-left: 25185, strip-white: 25186, strip-green: 25187, strip-red: 25188, end-pos: 25189, end-neg: 25190, light-off: 25191, light-on: 25192}
 
 # Screen models in the pack. A screen that would need a model not in this list shows "not in
-# service" instead of a missing model. Empty list = don't check.
+# service" instead of a missing model. Empty list = don't check. {a,b} stands for each of a and b,
+# {0..9} for each number from 0 to 9.
 screen-models:
-  - smrt_t251:t251/drmd_map_bs_cs_p0
-  - smrt_t251:t251/drmd_map_bs_cs_p1
-  - smrt_t251:t251/drmd_map_bs_cs_p2
-  - smrt_t251:t251/drmd_map_bs_cs_p3
-  - smrt_t251:t251/drmd_map_bs_cs_p4
-  - smrt_t251:t251/drmd_map_bs_cs_p5
-  - smrt_t251:t251/drmd_map_bs_cs_p6
-  - smrt_t251:t251/drmd_map_bs_cs_p7
-  - smrt_t251:t251/drmd_map_bs_cs_p8
-  - smrt_t251:t251/drmd_map_bs_cs_p9
-  - smrt_t251:t251/drmd_map_bs_bs_p0
-  - smrt_t251:t251/drmd_map_bs_bs_p1
-  - smrt_t251:t251/drmd_map_bs_bs_p2
-  - smrt_t251:t251/drmd_map_bs_bs_p3
-  - smrt_t251:t251/drmd_map_bs_bs_p4
-  - smrt_t251:t251/drmd_map_bs_bs_p5
-  - smrt_t251:t251/drmd_map_bs_bs_p6
-  - smrt_t251:t251/drmd_map_bs_bs_p7
-  - smrt_t251:t251/drmd_map_bs_bs_p8
-  - smrt_t251:t251/drmd_map_bs_bs_p9
-  - smrt_t251:t251/drmd_map_tg_cs_p0
-  - smrt_t251:t251/drmd_map_tg_cs_p1
-  - smrt_t251:t251/drmd_map_tg_cs_p2
-  - smrt_t251:t251/drmd_map_tg_cs_p3
-  - smrt_t251:t251/drmd_map_tg_cs_p4
-  - smrt_t251:t251/drmd_map_tg_cs_p5
-  - smrt_t251:t251/drmd_map_tg_cs_p6
-  - smrt_t251:t251/drmd_map_tg_cs_p7
-  - smrt_t251:t251/drmd_map_tg_cs_p8
-  - smrt_t251:t251/drmd_map_tg_cs_p9
-  - smrt_t251:t251/drmd_map_tg_tg_p0
-  - smrt_t251:t251/drmd_map_tg_tg_p1
-  - smrt_t251:t251/drmd_map_tg_tg_p2
-  - smrt_t251:t251/drmd_map_tg_tg_p3
-  - smrt_t251:t251/drmd_map_tg_tg_p4
-  - smrt_t251:t251/drmd_map_tg_tg_p5
-  - smrt_t251:t251/drmd_map_tg_tg_p6
-  - smrt_t251:t251/drmd_map_tg_tg_p7
-  - smrt_t251:t251/drmd_map_tg_tg_p8
-  - smrt_t251:t251/drmd_map_tg_tg_p9
-  - smrt_t251:t251/drmd_arr_bs_bs_left
-  - smrt_t251:t251/drmd_arr_bs_bs_right
-  - smrt_t251:t251/drmd_arr_bs_cs_left
-  - smrt_t251:t251/drmd_arr_bs_cs_right
-  - smrt_t251:t251/drmd_arr_tg_cs_left
-  - smrt_t251:t251/drmd_arr_tg_cs_right
-  - smrt_t251:t251/drmd_arr_tg_tg_left
-  - smrt_t251:t251/drmd_arr_tg_tg_right
-  - smrt_t251:t251/drmd_close_bs_0
-  - smrt_t251:t251/drmd_close_bs_1
-  - smrt_t251:t251/drmd_close_bs_2
-  - smrt_t251:t251/drmd_close_bs_3
-  - smrt_t251:t251/drmd_close_bs_4
-  - smrt_t251:t251/drmd_close_bs_5
-  - smrt_t251:t251/drmd_close_tg_0
-  - smrt_t251:t251/drmd_close_tg_1
-  - smrt_t251:t251/drmd_close_tg_2
-  - smrt_t251:t251/drmd_close_tg_3
-  - smrt_t251:t251/drmd_close_tg_4
-  - smrt_t251:t251/drmd_close_tg_5
   - smrt_t251:t251/drmd_idle
-  - smrt_t251:t251/drmd_map_bs_bs
-  - smrt_t251:t251/drmd_map_bs_cs
-  - smrt_t251:t251/drmd_map_tg_cs
-  - smrt_t251:t251/drmd_map_tg_tg
-  - smrt_t251:t251/drmd_open_bs_bs_left
-  - smrt_t251:t251/drmd_open_bs_bs_right
-  - smrt_t251:t251/drmd_open_bs_cs_left
-  - smrt_t251:t251/drmd_open_bs_cs_right
-  - smrt_t251:t251/drmd_open_bs_tg_left
-  - smrt_t251:t251/drmd_open_bs_tg_right
-  - smrt_t251:t251/drmd_open_tg_bs_left
-  - smrt_t251:t251/drmd_open_tg_bs_right
-  - smrt_t251:t251/drmd_open_tg_cs_left
-  - smrt_t251:t251/drmd_open_tg_cs_right
-  - smrt_t251:t251/drmd_open_tg_tg_left
-  - smrt_t251:t251/drmd_open_tg_tg_right
+  - smrt_t251:t251/drmd_map_{bs_bs,bs_cs,tg_cs,tg_tg}_p{0..9}
+  - smrt_t251:t251/drmd_arr_{bs_bs,bs_cs,tg_cs,tg_tg}_{left,right}
+  - smrt_t251:t251/drmd_open_{bs,tg}_{bs,cs,tg}_{left,right}
+  - smrt_t251:t251/drmd_close_{bs,tg}_f{0..119}
 
 # Train kinds. Positions are in a car's frame: from the middle of the car at rail level, x to the
 # left, y up, z to the front. "cars": all / front / back / ends / middle. Roles make parts move or
@@ -211,14 +140,16 @@ trains:
     door-warn-seconds: 3
     gangways: true
     # The DRMD screens: {dest} and {next}/{here} are station short names (below), {side} left or
-    # right (the doors), {frame} 0-5 while the doors close, {progress} where the train arrow is on
-    # the route map between two stations (0 just left, 9 nearly there; needs pack v24.12j).
+    # right (the doors), {frame} the step of the "Doors Closing" animation (closing-frames steps
+    # from the warning until the doors are shut), {progress} where the train arrow is on the route
+    # map between two stations (0 just left, 9 nearly there). Both need pack v24.12k.
     screens:
       running: "smrt_t251:t251/drmd_map_{dest}_{next}_p{progress}"
       arriving: "smrt_t251:t251/drmd_arr_{dest}_{next}_{side}"
       open: "smrt_t251:t251/drmd_open_{dest}_{here}_{side}"
-      closing: "smrt_t251:t251/drmd_close_{dest}_{frame}"
+      closing: "smrt_t251:t251/drmd_close_{dest}_f{frame}"
       idle: "smrt_t251:t251/drmd_idle"
+      closing-frames: 120
       progress-steps: 10
       codes: {LM1: tg, LM2: cs, LM3: bs}
     parts:
