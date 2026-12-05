@@ -250,15 +250,22 @@ public final class TrainRenderer implements Listener {
                 v.destroy(online);
             }
             v.world = world;
-            animate(v, interp, now);
             double len = t.spec.totalLength();
             Vec3 mid = t.pointBehind(len / 2);
+            List<Player> near = new ArrayList<>();
             for (Player p : online) {
                 if (p.getWorld().getName().equals(world) && near(p, mid, len / 2 + range(p))) {
-                    v.show(p);
+                    near.add(p);
                 } else {
                     v.hide(p);
                 }
+            }
+            if (near.isEmpty()) {
+                continue; // nobody sees it: nothing to work out or send
+            }
+            animate(v, interp, now);
+            for (Player p : near) {
+                v.show(p);
             }
             v.flush(online);
         }
