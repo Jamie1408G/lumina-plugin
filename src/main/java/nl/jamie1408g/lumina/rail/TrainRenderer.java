@@ -435,8 +435,12 @@ public final class TrainRenderer implements Listener {
                 : phase == DoorPhase.CLOSING && (now / 125) % 2 == 0;
         String screen = screenModel(t);
         // the door bars on the screens while the doors close (from the warning until they're shut)
-        boolean closingShown = !spec.closingOverlays.isEmpty() && t.state() == Train.State.STOPPED
-                && (phase == DoorPhase.WARNING || phase == DoorPhase.CLOSING) && screen != null && !screen.equals(spec.screenOff);
+        // (live screens: whenever the screen says Doors Closing, whatever the stations; pictures:
+        // only when there is a picture for this stop)
+        boolean closingNow = t.state() == Train.State.STOPPED && (phase == DoorPhase.WARNING || phase == DoorPhase.CLOSING)
+                && t.stop() != null && t.stop().platform != null && rail.shownRoute(t) != null;
+        boolean closingShown = !spec.closingOverlays.isEmpty() && closingNow
+                && (spec.liveScreens || (screen != null && !screen.equals(spec.screenOff)));
         double window = Math.max(0.5, spec.doorWarnSeconds + spec.doorMoveSeconds);
         double elapsed = Math.max(0, t.secondsSinceWarning());
         LiveScreens.State liveState = null;
