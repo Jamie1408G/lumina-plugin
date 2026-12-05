@@ -5,7 +5,7 @@
 
 # Goes up when the texts change: an older messages.yml on the server is then put aside as
 # messages-old.yml and replaced by the new texts. Leave it as it is.
-version: 5
+version: 6
 
 prefix: "&8[&bLumina&8] &7"
 
@@ -822,6 +822,8 @@ rail:
   pids-boarding: "Boarding"
   pids-arriving: "Arr"
   pids-minutes: "{minutes} min"
+  pids-platform: "Platform {name}"
+  pids-towards: "To {dest}"
   # --- the Rail Connector
   tool-name: "&b&lRail Connector &7({mode}, {speed} km/h)"
   tool-lore: "&7Right-click two spots: a rail between them\n&7(it curves to the way you faced at each)\n&7Sneak + right-click: mode and speed\n&7Left-click: start again"
@@ -844,6 +846,8 @@ rail:
   mode-remove-lore: "Click a node or a rail to remove it."
   mode-info: "Info"
   mode-info-lore: "Click a rail to see what it is."
+  mode-pids: "PIDS board"
+  mode-pids-lore: "Click the side of a block (a wall) to put up a\ndeparture board for the nearest platform (one\ndirection). Change it in the menu that opens."
   node-selected: "&aNode selected &7· click the next spot"
   cant-connect: "&cCan't join these two (already joined, the same spot or too close)."
   rail-made: "&aRail made &7· {length} m · {speed} km/h · tightest curve {radius}"
@@ -893,6 +897,15 @@ rail:
   ui-get-tool-lore: "Lay rails, mark platforms and sidings,\ncopy the old TrainCarts track"
   ui-help: "&bHow it works"
   ui-help-lore: "The steps, in chat"
+  ui-pids: "&bPIDS boards"
+  ui-pids-lore: "{count} departure boards: what they show\n(one platform or the whole station), rows, size"
+  ui-board-name: "&fPIDS #{id} &7{station}"
+  ui-board-lore: "&7Shows: &f{what}\n&8{x}, {y}, {z}"
+  ui-board-whole: "the whole station"
+  ui-board-shows: "&bShows: &f{what}"
+  ui-board-shows-lore: "Click: the next platform of the station (one\ndirection each), then the whole station again"
+  ui-board-rows: "&bTrains shown: &f{rows}"
+  ui-board-width: "&bWidth: &f{width} blocks"
   ui-tool-title: "&8Rail Connector"
   ui-speed: "&a{speed} km/h"
   ui-platform-lore: "{length} m · platform on the {side}\nPSDs: {psd} · stops {dwell} s"
@@ -1013,11 +1026,11 @@ rail:
   reloaded: "&arailway.yml reloaded."
   pids-look-at-wall: "&cLook at the side of a block (a wall) within 8 blocks."
   pids-which-station: "&cNo platform nearby: say which station, like &f/railway pids add LM2"
-  pids-added: "&aPIDS #{id} for {station} put up."
+  pids-added: "&aPIDS #{id} for {station} put up. &7What it shows, its rows and size: in its menu (/railway → PIDS boards)."
   pids-none-near: "&cNo PIDS within 6 blocks."
   pids-removed: "&aPIDS #{id} taken down."
   pids-entry: "&f#{id} &7{station} &8({x}, {y}, {z})"
-  pids-usage: "&7/railway pids add [station] [rows] [size] &8· &7remove &8· &7list"
+  pids-usage: "&7/railway pids add [station] [rows] [width] &8· &7remove &8· &7list &8(or the Rail Connector's PIDS mode)"
   rename-usage: "&7/railway rename depot|route <id> <name>"
   not-found: "&cNot found. See the ids in the dashboard."
   renamed: "&aRenamed to {name}."

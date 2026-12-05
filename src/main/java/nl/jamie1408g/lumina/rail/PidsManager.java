@@ -1,10 +1,11 @@
 package nl.jamie1408g.lumina.rail;
 
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
-import net.kyori.adventure.text.format.TextDecoration;
+import nl.jamie1408g.lumina.rail.core.DrmdLayout;
+import nl.jamie1408g.lumina.rail.core.DrmdLayout.El;
+import nl.jamie1408g.lumina.rail.core.Quat;
 import nl.jamie1408g.lumina.rail.core.RailNetwork.Platform;
 import nl.jamie1408g.lumina.rail.core.RailNetwork.Route;
 import nl.jamie1408g.lumina.rail.core.Simulator.Arrival;
@@ -33,32 +34,43 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Passenger information displays like the Joban Client Mod's PIDS: a board on a wall that shows the
- * next trains at a station (line, destination and minutes), live from the railway. Drawn as a text
- * display only players nearby see.
+ * Passenger information displays like the Joban Client Mod's PIDS, in the style of the train
+ * screens: a board on a wall with the station, the clock and the next trains (line pill,
+ * destination, minutes), live from the railway. A board shows one platform (one direction) or the
+ * whole station. Drawn with text displays in the pack's DRMD fonts that only players nearby see.
  */
 public final class PidsManager implements Listener {
+
+    /** Text displays a board may use (8 rows need 15). */
+    private static final int POOL = 20;
+    /** Distance from the wall per depth layer (blocks). */
+    private static final double BASE = 0.004, LAYER = 0.004;
+    private static final Component SPACE = Component.text(" ");
 
     private final RailService rail;
     private final File file;
     private final List<Board> boards = new ArrayList<>();
     private int nextId = 1;
-    private int background = 0xD00A2540;
+    private int background = 0x0A2540;
     private double viewDistance = 48;
     private ZoneId zone = ZoneId.systemDefault();
     private int defaultRows = 3;
+    private double defaultWidth = 3.0;
 
     public static final class Board {
         public final int id;
         public final String world;
-        public final double x, y, z;
+        /** The middle of the board, just in front of the wall. */
+        public double x, y, z;
         public final float yaw;
         public String station;
+        /** The platforms it shows (empty: the whole station). */
         public final List<Long> platforms = new ArrayList<>();
         public int rows;
-        public double scale;
-        Fake fake;
-        String last = "";
+        /** How wide it is, in blocks. */
+        public double width;
+        final List<Fake> fakes = new ArrayList<>();
+        String signature = "";
 
         Board(int id, String world, double x, double y, double z, float yaw) {
             this.id = id;
@@ -76,9 +88,10 @@ public final class PidsManager implements Listener {
     }
 
     public void loadSettings(YamlConfiguration c) {
-        background = (int) Long.parseLong(c.getString("pids.background", "D00A2540"), 16);
+        background = (int) (Long.parseLong(c.getString("pids.background", "D00A2540"), 16) & 0xFFFFFF);
         viewDistance = c.getDouble("pids.view-distance", 48);
         defaultRows = c.getInt("pids.rows", 3);
+        defaultWidth = c.getDouble("pids.width", 3.0);
         try {
             String z = c.getString("pids.time-zone", "");
             zone = z.isEmpty() ? ZoneId.systemDefault() : ZoneId.of(z);
@@ -86,10 +99,7 @@ public final class PidsManager implements Listener {
             zone = ZoneId.systemDefault();
         }
         for (Board b : boards) {
-            b.last = "";
-            if (b.fake != null) {
-                b.fake.setTextStyle(background, 400, false, 1);
-            }
+            b.signature = "";
         }
     }
 
@@ -104,6 +114,7 @@ public final class PidsManager implements Listener {
         if (s == null) {
             return;
         }
+        boolean moved = false;
         for (String k : s.getKeys(false)) {
             ConfigurationSection c = s.getConfigurationSection(k);
             if (c == null) {
@@ -114,9 +125,19 @@ public final class PidsManager implements Listener {
             b.station = c.getString("station", "");
             b.platforms.addAll(c.getLongList("platforms"));
             b.rows = c.getInt("rows", 3);
-            b.scale = c.getDouble("scale", 0.6);
+            if (c.contains("width")) {
+                b.width = c.getDouble("width");
+            } else {
+                // a board from before: it had a text size and stood on the bottom of the block
+                b.width = Math.max(1.5, Math.min(6, c.getDouble("scale", 0.6) * 5));
+                b.y += 0.45;
+                moved = true;
+            }
             boards.add(b);
             nextId = Math.max(nextId, b.id + 1);
+        }
+        if (moved) {
+            save();
         }
     }
 
@@ -133,7 +154,7 @@ public final class PidsManager implements Listener {
             y.set(k + "station", b.station);
             y.set(k + "platforms", new ArrayList<>(b.platforms));
             y.set(k + "rows", b.rows);
-            y.set(k + "scale", b.scale);
+            y.set(k + "width", b.width);
         }
         try {
             y.save(file);
@@ -146,10 +167,13 @@ public final class PidsManager implements Listener {
         return boards;
     }
 
-    /** Puts a board on the face of a block for a station (code like LM2). */
-    public Board add(Block block, BlockFace face, String station, int rows, double scale) {
+    /**
+     * Puts a board on the face of a block for a station (code like LM2), for one platform (one
+     * direction) or, with platform null, the whole station. rows/width 0: the defaults.
+     */
+    public Board add(Block block, BlockFace face, String station, Platform platform, int rows, double width) {
         double x = block.getX() + 0.5 + face.getModX() * 0.52;
-        double y = block.getY() + 0.05;
+        double y = block.getY() + 0.5;
         double z = block.getZ() + 0.5 + face.getModZ() * 0.52;
         float yaw = switch (face) {
             case NORTH -> 180f;
@@ -159,18 +183,28 @@ public final class PidsManager implements Listener {
         };
         Board b = new Board(nextId++, block.getWorld().getName(), x, y, z, yaw);
         b.station = station.toUpperCase(Locale.ROOT);
+        if (platform != null) {
+            b.platforms.add(platform.railId);
+        }
         b.rows = rows <= 0 ? defaultRows : Math.min(8, rows);
-        b.scale = scale <= 0 ? 0.6 : scale;
+        b.width = width <= 0 ? defaultWidth : Math.max(1.5, Math.min(6, width));
         boards.add(b);
         save();
         return b;
     }
 
     public void remove(Board b) {
-        if (b.fake != null) {
-            b.fake.destroy(Bukkit.getOnlinePlayers());
+        for (Fake f : b.fakes) {
+            f.destroy(Bukkit.getOnlinePlayers());
         }
+        b.fakes.clear();
         boards.remove(b);
+        save();
+    }
+
+    /** Something about a board changed (rows, width, what it shows): draw it again and save. */
+    public void changed(Board b) {
+        b.signature = "";
         save();
     }
 
@@ -191,48 +225,10 @@ public final class PidsManager implements Listener {
         return best;
     }
 
-    // ------------------------------------------------------------ drawing
+    // ------------------------------------------------------------ what a board shows
 
-    public void update() {
-        Collection<? extends Player> online = Bukkit.getOnlinePlayers();
-        String clock = LocalTime.now(zone).format(DateTimeFormatter.ofPattern("HH:mm"));
-        for (Board b : boards) {
-            List<Player> near = new ArrayList<>();
-            for (Player p : online) {
-                if (p.getWorld().getName().equals(b.world) && TrainRenderer.near(p, new Vec3(b.x, b.y, b.z), viewDistance)) {
-                    near.add(p);
-                }
-            }
-            if (near.isEmpty() && b.fake == null) {
-                continue;
-            }
-            Component text = text(b, clock);
-            String plain = text.toString();
-            if (b.fake == null) {
-                b.fake = Fake.text(text);
-                b.fake.setTextStyle(background, 400, false, 1);
-                b.fake.setTransform(Vec3.ZERO, new Vec3(b.scale, b.scale, b.scale));
-                b.fake.spawnAt(new Vec3(b.x, b.y, b.z));
-                b.fake.moveTo(new Vec3(b.x, b.y, b.z), b.yaw, 0);
-                b.fake.setViewRange(1f);
-                b.fake.setBrightness(15);
-                b.last = plain;
-            } else if (!plain.equals(b.last)) {
-                b.last = plain;
-                b.fake.setText(text);
-            }
-            for (Player p : online) {
-                if (near.contains(p)) {
-                    b.fake.show(p);
-                } else {
-                    b.fake.hide(p);
-                }
-            }
-            b.fake.flush(online);
-        }
-    }
-
-    private List<Platform> platformsOf(Board b) {
+    /** The platforms a board shows: its own, or every platform of its station. */
+    public List<Platform> platformsOf(Board b) {
         List<Platform> list = new ArrayList<>();
         for (long id : b.platforms) {
             Platform p = rail.network().platform(id);
@@ -246,36 +242,157 @@ public final class PidsManager implements Listener {
         return list;
     }
 
-    private Component text(Board b, String clock) {
-        String name = rail.stationName(b.station);
-        TextComponent.Builder out = Component.text();
-        out.append(Component.text(" " + b.station + " ", NamedTextColor.WHITE).decorate(TextDecoration.BOLD))
-                .append(Component.text(name.equalsIgnoreCase(b.station) ? "" : name, NamedTextColor.WHITE))
-                .append(Component.text("   " + clock + " ", NamedTextColor.GRAY));
-        List<Arrival> all = new ArrayList<>();
-        for (Platform p : platformsOf(b)) {
-            all.addAll(rail.simulator().arrivals(p.railId, 3600, b.rows + 2));
+    /** Where trains from a platform go: the destinations of the routes that stop there and go on. */
+    public String towards(Platform p) {
+        java.util.LinkedHashSet<String> dests = new java.util.LinkedHashSet<>();
+        for (Route r : rail.network().routes()) {
+            int i = r.platforms.indexOf(p.railId);
+            if (i >= 0 && i < r.platforms.size() - 1) {
+                dests.add(plain(rail.destination(r)));
+            }
         }
+        return String.join(" / ", dests);
+    }
+
+    /** "Platform A · To Bukit Simei" for a board of one platform, or "" for a whole station. */
+    public String describe(Board b) {
+        List<String> parts = new ArrayList<>();
+        for (long id : b.platforms) {
+            Platform p = rail.network().platform(id);
+            if (p == null) {
+                continue;
+            }
+            String to = towards(p);
+            String label = p.name.isEmpty() ? "" : plain(rail.t("pids-platform", "name", p.name));
+            String towards = to.isEmpty() ? "" : plain(rail.t("pids-towards", "dest", to));
+            parts.add(label.isEmpty() ? towards : towards.isEmpty() ? label : label + " \u00b7 " + towards);
+        }
+        return String.join("  ", parts);
+    }
+
+    private DrmdLayout.Board data(Board b, String clock) {
+        DrmdLayout.Board d = new DrmdLayout.Board();
+        d.code = b.station;
+        d.name = plain(rail.stationName(b.station));
+        d.clock = clock;
+        d.rows = b.rows;
+        d.subtitle = describe(b);
+        d.none = plain(rail.t("pids-no-trains"));
+        List<Platform> platforms = platformsOf(b);
+        java.util.Set<String> lines = new java.util.HashSet<>();
+        List<Arrival> all = new ArrayList<>();
+        for (Platform p : platforms) {
+            all.addAll(rail.simulator().arrivals(p.railId, 3600, b.rows + 2));
+            for (Route r : rail.network().routes()) {
+                if (r.platforms.contains(p.railId) && !r.line.isEmpty()) {
+                    lines.add(r.line.toUpperCase(Locale.ROOT));
+                }
+            }
+        }
+        d.color = lines.size() == 1 ? rail.renderer().lineRgb(lines.iterator().next()) : background;
         all.sort((x, y) -> Double.compare(x.seconds(), y.seconds()));
-        int shown = 0;
         for (Arrival a : all) {
-            if (shown >= b.rows) {
+            if (d.departures.size() >= b.rows) {
                 break;
             }
-            Route route = a.terminates() && a.here() ? null : a.route();
-            out.append(Component.newline());
-            TextColor color = color(rail.lineColor(a.route()));
             String line = a.route() == null || a.route().line.isEmpty() ? "" : a.route().line.toUpperCase(Locale.ROOT);
-            out.append(Component.text(" ▌", color)).append(Component.text(line + " ", color).decorate(TextDecoration.BOLD));
-            String dest = a.terminates() ? rail.t("pids-terminates") : rail.destination(route == null ? a.route() : route);
-            out.append(Component.text(plain(dest) + "  ", NamedTextColor.WHITE));
-            out.append(Component.text(when(a) + " ", NamedTextColor.GOLD));
-            shown++;
+            String dest = a.terminates() ? plain(rail.t("pids-terminates")) : plain(rail.destination(a.route()));
+            d.departures.add(new DrmdLayout.Departure(line, line.isEmpty() ? background : rail.renderer().lineRgb(line),
+                    dest, a.terminates(), when(a), a.here()));
         }
-        if (shown == 0) {
-            out.append(Component.newline()).append(Component.text(" " + plain(rail.t("pids-no-trains")) + " ", NamedTextColor.GRAY));
+        return d;
+    }
+
+    // ------------------------------------------------------------ drawing
+
+    public void update() {
+        Collection<? extends Player> online = Bukkit.getOnlinePlayers();
+        String clock = LocalTime.now(zone).format(DateTimeFormatter.ofPattern("HH:mm"));
+        for (Board b : boards) {
+            List<Player> near = new ArrayList<>();
+            for (Player p : online) {
+                if (p.getWorld().getName().equals(b.world) && TrainRenderer.near(p, new Vec3(b.x, b.y, b.z), viewDistance)) {
+                    near.add(p);
+                }
+            }
+            if (near.isEmpty() && b.fakes.isEmpty()) {
+                continue;
+            }
+            if (!near.isEmpty()) {
+                List<El> els = DrmdLayout.board(data(b, clock));
+                String signature = b.width + "|" + signature(els);
+                if (!signature.equals(b.signature)) {
+                    b.signature = signature;
+                    draw(b, els, near);
+                }
+            }
+            for (Fake f : b.fakes) {
+                for (Player p : online) {
+                    if (near.contains(p)) {
+                        f.show(p);
+                    } else {
+                        f.hide(p);
+                    }
+                }
+                f.flush(online);
+            }
         }
-        return out.build();
+    }
+
+    /** Everything about the elements that shows: places, sizes, texts and colours. */
+    private static String signature(List<El> els) {
+        StringBuilder sb = new StringBuilder();
+        for (El e : els) {
+            sb.append(e).append(e.rect ? "/" + e.bg + "/" + e.w + "x" + e.h : "/" + e.u).append(';');
+            for (DrmdLayout.Run r : e.runs) {
+                sb.append(r.color()).append(r.bold() ? 'b' : 'r');
+            }
+        }
+        return sb.toString();
+    }
+
+    /** Puts a board's displays where its layout says (more are made when it needs them). */
+    private void draw(Board b, List<El> els, List<Player> near) {
+        int h = DrmdLayout.boardHeight(b.rows);
+        double px = b.width / DrmdLayout.W;
+        Vec3 at = new Vec3(b.x, b.y, b.z);
+        while (b.fakes.size() < Math.min(POOL, els.size())) {
+            Fake f = Fake.text(Component.empty());
+            f.setBrightness(15);
+            f.setViewRange(1f);
+            f.setTextStyle(0, 10000, false, 0);
+            f.spawnAt(at);
+            f.moveTo(at, b.yaw, 0);
+            b.fakes.add(f);
+        }
+        for (int i = 0; i < b.fakes.size(); i++) {
+            Fake f = b.fakes.get(i);
+            if (i >= els.size()) {
+                f.setVisible(false);
+                continue;
+            }
+            El e = els.get(i);
+            if (e.rect) {
+                f.setText(SPACE);
+                f.setTextStyle(0xFF000000 | e.bg, 10000, false, 0);
+                place(f, e.x + 2 * e.w / 5, e.y + e.h, e.layer, new Vec3(Math.max(1e-4, e.w * px / 0.125), e.h * px / 0.275, 1), px, h);
+            } else {
+                double s = e.u * px / 0.025;
+                f.setText(LiveScreens.component(e));
+                f.setTextStyle(0, 10000, false, 0);
+                // the display centres its line: the pen starts at (1 - k/2) units, the baseline is
+                // 7 units under the top of the 10 unit high line, whose bottom is the origin
+                place(f, e.x - (1 - e.k / 2.0) * e.u, e.base + 3 * e.u, e.layer, new Vec3(s, s, s), px, h);
+            }
+            f.setVisible(true);
+        }
+    }
+
+    /** A display's origin at a canvas point (from the top left of the board), on its layer. */
+    private static void place(Fake f, double cx, double cy, int layer, Vec3 scale, double px, int h) {
+        double a = (cx - DrmdLayout.W / 2.0) * px;
+        double b = -(cy - h / 2.0) * px;
+        f.setTransform(new Vec3(a, b, BASE + layer * LAYER), Quat.IDENTITY, scale);
     }
 
     private String when(Arrival a) {
@@ -318,17 +435,18 @@ public final class PidsManager implements Listener {
 
     public void clear() {
         for (Board b : boards) {
-            if (b.fake != null) {
-                b.fake.destroy(Bukkit.getOnlinePlayers());
-                b.fake = null;
+            for (Fake f : b.fakes) {
+                f.destroy(Bukkit.getOnlinePlayers());
             }
+            b.fakes.clear();
+            b.signature = "";
         }
     }
 
     private void forget(UUID p) {
         for (Board b : boards) {
-            if (b.fake != null) {
-                b.fake.forget(p);
+            for (Fake f : b.fakes) {
+                f.forget(p);
             }
         }
     }

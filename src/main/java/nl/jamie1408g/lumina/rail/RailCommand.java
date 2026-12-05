@@ -176,15 +176,21 @@ public final class RailCommand implements TabExecutor {
                     rail.plugin().msg().send(p, "rail.pids-look-at-wall");
                     return;
                 }
-                String station = args.length > 2 ? args[2] : nearestStation(p);
+                // without a station: for the nearest platform (one direction); with one: the whole station
+                var wall = new nl.jamie1408g.lumina.rail.core.Vec3(b.getX() + 0.5 + face.getModX() * 0.52, b.getY() + 0.5,
+                        b.getZ() + 0.5 + face.getModZ() * 0.52);
+                var platform = args.length > 2 ? null : rail.nearestPlatform(p.getWorld().getName(), wall, 12);
+                String station = args.length > 2 ? args[2]
+                        : platform != null && !platform.station.isEmpty() ? platform.station : nearestStation(p);
                 if (station == null) {
                     rail.plugin().msg().send(p, "rail.pids-which-station");
                     return;
                 }
                 int rows = args.length > 3 ? parse(args[3], 3) : 0;
-                double scale = args.length > 4 ? parseD(args[4], 0.6) : 0;
-                var board = rail.pids().add(b, face, station, rows, scale);
+                double width = args.length > 4 ? parseD(args[4], 3) : 0;
+                var board = rail.pids().add(b, face, station, platform, rows, width);
                 rail.plugin().msg().send(p, "rail.pids-added", "id", board.id, "station", board.station);
+                rail.dashboard().openBoard(p, board);
             }
             case "remove" -> {
                 var board = rail.pids().nearest(p, 6);

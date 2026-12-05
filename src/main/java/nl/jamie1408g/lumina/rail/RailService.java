@@ -790,6 +790,25 @@ public final class RailService {
         return code == null || code.isEmpty() ? null : plugin.network().network().line(code);
     }
 
+    /** The platform whose track passes nearest to a point (within max blocks, same world), or null. */
+    public Platform nearestPlatform(String world, nl.jamie1408g.lumina.rail.core.Vec3 at, double max) {
+        Platform best = null;
+        double bestD = max;
+        for (Platform p : net.platforms()) {
+            Rail r = net.rail(p.railId);
+            if (r == null || !r.world().equals(world)
+                    || r.curve.pointAt(r.length() / 2).distance(at) > r.length() / 2 + max) {
+                continue;
+            }
+            double d = net.nearestOn(r, at).distance();
+            if (d < bestD) {
+                bestD = d;
+                best = p;
+            }
+        }
+        return best;
+    }
+
     /** "LM2 Civic Skyline" or "#12" for a platform without a station. */
     public String platformLabel(Platform p) {
         if (p == null) {

@@ -93,8 +93,13 @@ announcements:
   sounds: [lumina:next1, lumina:next2, lumina:next3, lumina:arrive2, lumina:end1, lumina:end3, lumina:doors]
 
 pids:
-  # Next trains shown on a board, and its background (ARGB hex, Frutiger Aero blue).
+  # Departure boards, in the style of the train screens (pack v24.12r): the station and the clock
+  # in a bar of the line's colour, then the next trains. A board shows one platform (one direction,
+  # the default when it's put up) or the whole station: /railway -> PIDS boards. rows = trains shown
+  # on a new board, width = its width in blocks. background = the bar of a board with several lines
+  # (hex, Lumina blue).
   rows: 3
+  width: 3.0
   background: "D00A2540"
   view-distance: 48
   # Time zone of the clock on the boards (empty = the server's), e.g. Europe/Amsterdam.

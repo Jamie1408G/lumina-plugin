@@ -348,7 +348,7 @@ final class LiveScreens {
     }
 
     /** The glyph runs of an element as one text, each run in its colour and font. */
-    private static Component component(El e) {
+    static Component component(El e) {
         TextComponent.Builder b = Component.text();
         for (DrmdLayout.Run r : e.runs) {
             b.append(Component.text(r.text(), TextColor.color(r.color())).font(r.bold() ? BOLD : REGULAR));

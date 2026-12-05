@@ -245,6 +245,11 @@ public final class TrainRenderer implements Listener {
         }
     }
 
+    /** Screen colour of a line (RGB), as the train screens use it. */
+    public int lineRgb(String line) {
+        return live.color(rail.spec(""), line == null ? "" : line);
+    }
+
     public TrainRenderer(RailService rail) {
         this.rail = rail;
         this.live = new LiveScreens(rail);
