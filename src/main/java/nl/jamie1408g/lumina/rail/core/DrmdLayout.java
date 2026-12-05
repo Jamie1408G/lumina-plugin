@@ -93,8 +93,6 @@ public final class DrmdLayout {
         public Map<String, String> labels = Map.of();
         /** The warning box's flash: on or off. */
         public boolean flash;
-        /** Doors Closing: the title is shown (it blinks during the warning). */
-        public boolean titleOn = true;
 
         String label(String key, String def) {
             String s = labels.get(key);
@@ -476,9 +474,7 @@ public final class DrmdLayout {
     private void closing(Data d) {
         background();
         header(d);
-        if (d.titleOn) {
-            text(d.label("doors-closing", "Doors Closing"), 384, 44, 21, DARK, true, 0, 560);
-        }
+        text(d.label("doors-closing", "Doors Closing"), 384, 44, 21, DARK, true, 0, 560);
         text(d.label("stand-clear", "Please stand clear of the doors"), 384, 76, 8, GREY, false, 0, 560);
     }
 

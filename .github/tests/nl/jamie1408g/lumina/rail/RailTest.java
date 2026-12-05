@@ -305,32 +305,9 @@ public class RailTest {
             w += DrmdFont.advance(ch, true);
         }
         check(w == DrmdFont.width("Civic Skyline", true) && w > 200, "text widths in the DRMD font (" + w + " units)");
-        // the Doors Closing title blinks slower than the arrows, only changes when they do, and
-        // stays on once the bars move (5 s warning + 3 s closing, 2 runs, 1 run of warning, 1 s pause)
+        // the door arrows flash red / pink every 7 ticks, starting red
         TrainSpec sp = TrainSpec.placeholder();
-        sp.doorWarnSeconds = 5;
-        sp.doorMoveSeconds = 3;
-        sp.closingRepeat = 2;
-        sp.closingWarningRuns = 1;
-        sp.closingPause = 1;
-        boolean together = true, steady = true;
-        int titleChanges = 0, arrowChanges = 0;
-        for (int tick = 1; tick <= 160; tick++) {
-            boolean a0 = sp.closingArrowsRed((tick - 1) / 20.0), a1 = sp.closingArrowsRed(tick / 20.0);
-            boolean t0 = sp.closingTitleShown((tick - 1) / 20.0), t1 = sp.closingTitleShown(tick / 20.0);
-            if (a0 != a1) {
-                arrowChanges++;
-            }
-            if (t0 != t1 && tick < 100) {
-                titleChanges++;
-                together &= a0 != a1; // while blinking it changes with the arrows
-            }
-            if (tick >= 100) {
-                steady &= t1;
-            }
-        }
-        check(together && titleChanges >= 6 && steady && sp.closingTitleShown(0),
-                "title blinks with every second flash of the arrows, then stays on (" + titleChanges + " changes)");
+        check(sp.closingArrowsRed(0) && !sp.closingArrowsRed(7 / 20.0) && sp.closingArrowsRed(14 / 20.0), "door arrows flash red and pink");
     }
 
     /** A circle with two platforms and three trains going round: they must keep their distance. */

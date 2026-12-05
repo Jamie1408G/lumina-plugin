@@ -126,28 +126,14 @@ public final class TrainSpec {
     public double closingPause;
     /** The first runs are a warning: the bars stay open and only their red arrows flash. */
     public int closingWarningRuns;
-    /** Ticks per flash of the arrows (red, then pink), and of the "Doors Closing" title (on, then off). */
+    /** Ticks per flash of the arrows (red, then pink). */
     public int closingFlashTicks = 7;
-    public int closingTitleFlashTicks = 14;
 
     /** Whether the arrows are red (not pink) now, this many seconds after the door warning started. */
     public boolean closingArrowsRed(double elapsed) {
         return ((long) Math.floor(elapsed * 20 / Math.max(1, closingFlashTicks))) % 2 == 0;
     }
 
-    /**
-     * Whether the "Doors Closing" title is shown now. It blinks on and off during the warning,
-     * changing together with the arrows (every few of their flashes), and stays on once the bars
-     * start to move.
-     */
-    public boolean closingTitleShown(double elapsed) {
-        if (closingTitleFlashTicks <= 0 || closingWarningRuns <= 0) {
-            return true;
-        }
-        double window = Math.max(0.5, doorWarnSeconds + doorMoveSeconds);
-        double moving = closingWarningRuns * window / Math.max(1, closingRepeat) + closingPause;
-        return elapsed >= moving || ((long) Math.floor(elapsed * 20 / closingTitleFlashTicks)) % 2 == 0;
-    }
 
     /** Whether it is still the warning, this many seconds after the door warning started. */
     public boolean closingWarning(double elapsed) {
