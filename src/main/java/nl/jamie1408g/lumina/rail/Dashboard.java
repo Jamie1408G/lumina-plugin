@@ -175,6 +175,91 @@ public final class Dashboard implements Listener {
             p.closeInventory();
             rail.plugin().msg().line(p, "rail.help");
         });
+        button(m, 22, icon(Material.GLOW_ITEM_FRAME, rail.t("ui-pids"), rail.t("ui-pids-lore", "count", rail.pids().boards().size())),
+                e -> boards(p, 0));
+        p.openInventory(m.inventory);
+    }
+
+    // ------------------------------------------------------------ departure boards (PIDS)
+
+    public void boards(Player p, int page) {
+        Menu m = menu(rail.t("ui-pids"), 6);
+        List<PidsManager.Board> list = new ArrayList<>(rail.pids().boards());
+        list.sort((a, b) -> a.station.compareToIgnoreCase(b.station));
+        paged(m, list, page, b -> icon(Material.GLOW_ITEM_FRAME, rail.t("ui-board-name", "id", b.id, "station",
+                        b.station + " " + rail.stationName(b.station)), rail.t("ui-board-lore", "what", shows(b),
+                        "x", Math.round(b.x), "y", Math.round(b.y), "z", Math.round(b.z))),
+                (b, e) -> openBoard(p, b), pg -> boards(p, pg));
+        back(m, 49, this::open);
+        p.openInventory(m.inventory);
+    }
+
+    /** What a board shows: the whole station, or a platform and where its trains go. */
+    private String shows(PidsManager.Board b) {
+        if (b.platforms.isEmpty()) {
+            return rail.t("ui-board-whole");
+        }
+        List<String> out = new ArrayList<>();
+        for (long id : b.platforms) {
+            Platform pl = rail.network().platform(id);
+            if (pl != null) {
+                String to = rail.pids().towards(pl);
+                out.add(rail.platformLabel(pl) + (to.isEmpty() ? "" : " \u00b7 " + Msg.strip(rail.t("pids-towards", "dest", to))));
+            }
+        }
+        return out.isEmpty() ? rail.t("ui-board-whole") : String.join(", ", out);
+    }
+
+    public void openBoard(Player p, PidsManager.Board b) {
+        if (!allowed(p)) {
+            return;
+        }
+        Menu m = menu(rail.t("ui-board-name", "id", b.id, "station", b.station), 3);
+        button(m, 10, icon(Material.COMPASS, rail.t("ui-board-shows", "what", shows(b)), rail.t("ui-board-shows-lore")), e -> {
+            // whole station -> each platform of the station in turn -> whole station
+            List<Platform> options = rail.network().platformsOf(b.station);
+            int at = -1;
+            if (!b.platforms.isEmpty()) {
+                for (int i = 0; i < options.size(); i++) {
+                    if (options.get(i).railId == b.platforms.get(0)) {
+                        at = i;
+                    }
+                }
+            }
+            b.platforms.clear();
+            if (at + 1 < options.size()) {
+                b.platforms.add(options.get(at + 1).railId);
+            }
+            rail.pids().changed(b);
+            openBoard(p, b);
+        });
+        button(m, 11, icon(Material.PAPER, rail.t("ui-board-rows", "rows", b.rows), rail.t("ui-plus-minus-lore", "step", "1")), e -> {
+            b.rows = Math.max(1, Math.min(8, b.rows + (e.isRightClick() ? -1 : 1)));
+            rail.pids().changed(b);
+            openBoard(p, b);
+        });
+        button(m, 12, icon(Material.SPYGLASS, rail.t("ui-board-width", "width", b.width), rail.t("ui-plus-minus-lore", "step", "0.5")), e -> {
+            b.width = Math.max(1.5, Math.min(6, b.width + (e.isRightClick() ? -0.5 : 0.5)));
+            rail.pids().changed(b);
+            openBoard(p, b);
+        });
+        button(m, 15, icon(Material.ENDER_PEARL, rail.t("ui-teleport")), e -> {
+            World w = Bukkit.getWorld(b.world);
+            if (w != null) {
+                p.closeInventory();
+                // a couple of blocks in front of the board, looking at it
+                double rad = Math.toRadians(b.yaw);
+                double fx = -Math.sin(rad), fz = Math.cos(rad);
+                p.teleport(new Location(w, b.x + fx * 2.5, b.y - 1.2, b.z + fz * 2.5, b.yaw + 180, 0));
+            }
+        });
+        button(m, 16, icon(Material.LAVA_BUCKET, rail.t("ui-delete"), rail.t("ui-delete-lore")), e -> {
+            if (e.getClick() == ClickType.SHIFT_LEFT || e.getClick() == ClickType.SHIFT_RIGHT) {
+                rail.pids().remove(b);
+                boards(p, 0);
+            }
+        });
+        back(m, 22, pp -> boards(pp, 0));
         p.openInventory(m.inventory);
     }
 
@@ -227,7 +312,7 @@ public final class Dashboard implements Listener {
         Menu m = menu(rail.t("ui-tool-title"), 3);
         int slot = 0;
         Material[] icons = {Material.RAIL, Material.LIGHT_BLUE_CONCRETE, Material.ORANGE_CONCRETE, Material.RED_CONCRETE,
-                Material.DETECTOR_RAIL, Material.SUGAR, Material.BARRIER, Material.BOOK};
+                Material.DETECTOR_RAIL, Material.SUGAR, Material.BARRIER, Material.BOOK, Material.GLOW_ITEM_FRAME};
         for (RailTool.Mode mode : RailTool.Mode.values()) {
             String key = mode.name().toLowerCase(Locale.ROOT);
             button(m, slot, icon(icons[slot], rail.t("mode-" + key), rail.t("mode-" + key + "-lore")), e -> {

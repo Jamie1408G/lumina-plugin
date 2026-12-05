@@ -22,6 +22,7 @@ public class RailTest {
         screens();
         marking();
         doorSides();
+        boards();
         System.out.println("all railway tests passed");
     }
 
@@ -117,6 +118,38 @@ public class RailTest {
         }
         check(checked.getOrDefault("front", 0) == 16 && checked.getOrDefault("middle", 0) == 16 && checked.getOrDefault("back", 0) == 16,
                 "door leaves and lamps of every car checked " + checked);
+    }
+
+    /** Departure boards: everything on the board, few displays, long names cut short. */
+    static void boards() {
+        DrmdLayout.Board b = new DrmdLayout.Board();
+        b.code = "LM2";
+        b.name = "Civic Skyline";
+        b.color = 0x7B00B5;
+        b.clock = "23:17";
+        b.subtitle = "Platform A \u00b7 To Bukit Simei";
+        b.rows = 4;
+        b.departures.add(new DrmdLayout.Departure("LML", 0x7B00B5, "Bukit Simei", false, "Boarding", true));
+        b.departures.add(new DrmdLayout.Departure("CTL", 0xF08C00, "A very long destination name that does not fit on the board at all", false, "12 min", false));
+        b.departures.add(new DrmdLayout.Departure("LML", 0x7B00B5, "Terminates here", true, "4 min", false));
+        List<DrmdLayout.El> els = DrmdLayout.board(b);
+        int h = DrmdLayout.boardHeight(4);
+        check(els.size() <= 14, "a board of 4 rows is at most 14 displays (" + els.size() + ")");
+        boolean inside = true, cut = false;
+        for (DrmdLayout.El e : els) {
+            double right = e.rect ? e.x + e.w : e.x + e.k * e.u;
+            double bottom = e.rect ? e.y + e.h : e.base;
+            inside &= e.x >= -0.01 && right <= DrmdLayout.W + 0.01 && bottom <= h + 0.01;
+            cut |= e.text().contains("\u2026");
+        }
+        check(inside, "everything on the board is on its canvas");
+        check(cut, "a destination too long is cut short");
+        b.departures.clear();
+        boolean none = false;
+        for (DrmdLayout.El e : DrmdLayout.board(b)) {
+            none |= e.text().contains(b.none);
+        }
+        check(none, "an empty board says no trains are coming");
     }
 
     static boolean near(Vec3 a, Vec3 b) {

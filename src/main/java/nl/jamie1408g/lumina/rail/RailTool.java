@@ -17,6 +17,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -46,7 +47,7 @@ import java.util.UUID;
  */
 public final class RailTool implements Listener {
 
-    public enum Mode { RAIL, PLATFORM, SIDING, DESTROY, TRACE, SPEED, REMOVE, INFO }
+    public enum Mode { RAIL, PLATFORM, SIDING, DESTROY, TRACE, SPEED, REMOVE, INFO, PIDS }
 
     private final RailService rail;
     private final NamespacedKey modeKey;
@@ -203,6 +204,23 @@ public final class RailTool implements Listener {
                 net.removeLooseNodes();
                 rail.changed();
                 bar(p, rail.t("rail-removed"));
+            }
+            case PIDS -> {
+                // a departure board on the side of the block, for the nearest platform (one direction)
+                BlockFace face = e.getBlockFace();
+                if (face == BlockFace.UP || face == BlockFace.DOWN) {
+                    rail.plugin().msg().send(p, "rail.pids-look-at-wall");
+                    return;
+                }
+                Vec3 wall = new Vec3(b.getX() + 0.5 + face.getModX() * 0.52, b.getY() + 0.5, b.getZ() + 0.5 + face.getModZ() * 0.52);
+                Platform plat = rail.nearestPlatform(world, wall, 12);
+                if (plat == null || plat.station.isEmpty()) {
+                    rail.plugin().msg().send(p, "rail.pids-which-station");
+                    return;
+                }
+                var board = rail.pids().add(b, face, plat.station, plat, 0, 0);
+                rail.plugin().msg().send(p, "rail.pids-added", "id", board.id, "station", board.station);
+                rail.dashboard().openBoard(p, board);
             }
             case INFO -> {
                 Hit hit = net.railNear(world, spot, 1.5);

@@ -242,6 +242,22 @@ public final class DrmdLayout {
             runs.add(new Run(shape(DrmdFont.RING_LEFT) + fill(DrmdFont.RING_FILL, rw - 2 * DrmdFont.RING_R)
                     + shape(DrmdFont.RING_RIGHT) + move(-(rw - grow)), ring, false));
         }
+        pillRuns(segs, runs);
+        double width = total * u;
+        double left = align < 0 ? x : align == 0 ? x - width / 2 : x - width;
+        // the pill reaches PILL_A units above the baseline and PILL_H - PILL_A below it
+        double base = centreY + (DrmdFont.PILL_A - DrmdFont.PILL_H / 2.0) * u;
+        glyphs(runs, left - grow * u, base, u, PILL);
+        return new double[]{left, left + width};
+    }
+
+    /**
+     * The glyphs of a pill (its shapes, then its texts over them) added to runs, from the pen; the
+     * pen ends at its right end. Returns its width in units. The text sits on the baseline the pill
+     * is drawn for, which is CAP / 2 units under its middle, as for a line of text.
+     */
+    private static int pillRuns(List<Seg> segs, List<Run> runs) {
+        int total = pillWidth(segs);
         for (int i = 0; i < segs.size(); i++) {
             int middle = segs.get(i).size();
             StringBuilder sb = new StringBuilder();
@@ -265,12 +281,7 @@ public final class DrmdLayout {
             runs.addAll(s.runs);
             runs.add(new Run(move(spare - spare / 2), WHITE, false));
         }
-        double width = total * u;
-        double left = align < 0 ? x : align == 0 ? x - width / 2 : x - width;
-        // the pill reaches PILL_A units above the baseline and PILL_H - PILL_A below it
-        double base = centreY + (DrmdFont.PILL_A - DrmdFont.PILL_H / 2.0) * u;
-        glyphs(runs, left - grow * u, base, u, PILL);
-        return new double[]{left, left + width};
+        return total;
     }
 
     /** A box with rounded corners. */
@@ -516,5 +527,105 @@ public final class DrmdLayout {
         } catch (NumberFormatException e) {
             return 0x7B00B5;
         }
+    }
+
+    // ------------------------------------------------------------ departure boards (PIDS)
+
+    /** A departure board at a station, in the same style as the train screens. */
+    public static final class Board {
+        public String code = "";
+        public String name = "";
+        /** The header colour: the line's, or Lumina blue for a board with several lines. */
+        public int color = 0x0A2540;
+        /** Under the name, for a board of one platform: "Platform A · To Bukit Simei"; or "". */
+        public String subtitle = "";
+        public String clock = "";
+        public int rows = 3;
+        public final List<Departure> departures = new ArrayList<>();
+        /** Shown when no train is coming. */
+        public String none = "No trains at the moment";
+    }
+
+    /** One train on a board: its line (code and colour), where it goes, and when ("3 min"). */
+    public record Departure(String line, int color, String dest, boolean terminates, String when, boolean now) {
+    }
+
+    public static final int BOARD_HEAD = 66, BOARD_ROW = 50, BOARD_FOOT = 6;
+    private static final int STRIPE = 0xEEF2F7, SUBTITLE = 0xDCE6F2, NOW = 0x009E49;
+
+    /** How high a board with this many rows is, on its 768 wide canvas. */
+    public static int boardHeight(int rows) {
+        return BOARD_HEAD + Math.max(1, rows) * BOARD_ROW + BOARD_FOOT;
+    }
+
+    /** The things to draw for a departure board (canvas 768 x boardHeight(rows)). */
+    public static List<El> board(Board b) {
+        DrmdLayout l = new DrmdLayout();
+        int rows = Math.max(1, b.rows);
+        int h = boardHeight(rows);
+        l.rect(0, 0, W, h, WHITE, BACK);
+        l.rect(0, 0, W, BOARD_HEAD, b.color, SHAPE);
+        // the station: its code in a white pill, its name, and the clock on the right
+        double x = 18;
+        if (!b.code.isBlank()) {
+            x = l.pill(List.of(Seg.of(b.code, b.color, true, WHITE)), 18, BOARD_HEAD / 2.0, 12, -1, -1)[1] + 14;
+        }
+        double clockW = b.clock.isBlank() ? 0 : width(b.clock, true) * (18.0 / DrmdFont.CAP);
+        double room = W - 18 - clockW - 24 - x;
+        if (b.subtitle.isBlank()) {
+            l.text(b.name, x, BOARD_HEAD / 2.0 - 10, 20, WHITE, true, -1, room);
+        } else {
+            l.text(b.name, x, 12, 18, WHITE, true, -1, room);
+            l.text(b.subtitle, x, 40, 10, SUBTITLE, false, -1, room);
+        }
+        l.text(b.clock, W - 18, BOARD_HEAD / 2.0 - 9, 18, WHITE, true, 1, 0);
+        for (int i = 1; i < rows && !b.departures.isEmpty(); i += 2) {
+            l.rect(0, BOARD_HEAD + i * BOARD_ROW, W, BOARD_ROW, STRIPE, SHAPE);
+        }
+        int shown = 0;
+        for (Departure d : b.departures) {
+            if (shown >= rows) {
+                break;
+            }
+            l.departure(d, BOARD_HEAD + shown * BOARD_ROW + BOARD_ROW / 2.0);
+            shown++;
+        }
+        if (shown == 0) {
+            l.text(b.none, W / 2.0, BOARD_HEAD + rows * BOARD_ROW / 2.0 - 7, 14, GREY, false, 0, W - 40);
+        }
+        l.rect(0, h - BOARD_FOOT, W, BOARD_FOOT, b.color, SHAPE);
+        return l.out;
+    }
+
+    /** A row: the line's pill, where it goes and when, as one line of glyphs centred on cy. */
+    private void departure(Departure d, double cy) {
+        double cap = 15, u = cap / DrmdFont.CAP;
+        double left = 18;
+        List<Run> runs = new ArrayList<>();
+        int pen = d.line.isBlank() ? 0 : pillRuns(List.of(Seg.of(d.line, WHITE, true, d.color)), runs);
+        int destAt = (int) Math.round(Math.max(130 - left, pen * u + 16) / u);
+        boolean destBold = !d.terminates;
+        String when = d.when == null ? "" : d.when;
+        int whenW = width(when, true);
+        int whenAt = (int) Math.round((W - 18 - left) / u) - whenW;
+        String dest = fit(d.dest == null ? "" : d.dest, destBold, whenAt - destAt - (int) Math.round(20 / u));
+        runs.add(new Run(move(destAt - pen), WHITE, false));
+        runs.add(new Run(dest, d.terminates ? GREY : DARK, destBold));
+        pen = destAt + width(dest, destBold);
+        runs.add(new Run(move(whenAt - pen), WHITE, false));
+        runs.add(new Run(when, d.now ? NOW : DARK, true));
+        glyphs(runs, left, cy + cap / 2, u, TEXT);
+    }
+
+    /** A text cut short with "…" to fit a width in units. */
+    static String fit(String s, boolean bold, int units) {
+        if (width(s, bold) <= units) {
+            return s;
+        }
+        String cut = s;
+        while (!cut.isEmpty() && width(cut + "…", bold) > units) {
+            cut = cut.substring(0, cut.length() - 1);
+        }
+        return cut.isEmpty() ? "" : cut.stripTrailing() + "…";
     }
 }
