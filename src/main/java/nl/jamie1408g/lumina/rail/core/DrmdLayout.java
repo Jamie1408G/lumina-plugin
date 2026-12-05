@@ -20,8 +20,6 @@ public final class DrmdLayout {
 
     private static final int WHITE = 0xFFFFFF, DARK = 0x222222, MID = 0x515151, GREY = 0x8A8A8A, PASSED = 0xBDBDBD;
     private static final int GREEN = 0x009E49, BOX_GREY = 0xECECEC, OTHER_TEXT = 0x666666;
-    /** The red of the door arrows on the Doors Closing screen. */
-    private static final int ARROW_RED = 0xD7182A;
 
     /** A piece of text in one colour and weight (may hold shape and space glyphs). */
     public record Run(String text, int color, boolean bold) {
@@ -95,6 +93,8 @@ public final class DrmdLayout {
         public Map<String, String> labels = Map.of();
         /** The warning box's flash: on or off. */
         public boolean flash;
+        /** Doors Closing: the title is shown (it blinks during the warning). */
+        public boolean titleOn = true;
 
         String label(String key, String def) {
             String s = labels.get(key);
@@ -476,7 +476,9 @@ public final class DrmdLayout {
     private void closing(Data d) {
         background();
         header(d);
-        text(d.label("doors-closing", "Doors Closing"), 384, 44, 21, d.flash ? ARROW_RED : DARK, true, 0, 560);
+        if (d.titleOn) {
+            text(d.label("doors-closing", "Doors Closing"), 384, 44, 21, DARK, true, 0, 560);
+        }
         text(d.label("stand-clear", "Please stand clear of the doors"), 384, 76, 8, GREY, false, 0, 560);
     }
 

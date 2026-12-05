@@ -179,9 +179,10 @@ trains:
         # then the bars close (with warning-runs 1 and repeat 2: 4 s warning, then 1 s + 3 s
         # closing together with the doors)
         warning-runs: 1
-        # the arrows flash red / pink every flash-ticks (game ticks); the "Doors Closing" title
-        # flashes red / dark every title-flash-ticks, changing together with the arrows (14 = it
-        # changes at every second change of the arrows). 0 = the title doesn't flash.
+        # the arrows flash red / pink every flash-ticks (game ticks); during the warning the
+        # "Doors Closing" title blinks on / off every title-flash-ticks, changing together with the
+        # arrows (14 = at every second change of the arrows), and stays on once the bars move.
+        # 0 = the title doesn't blink.
         flash-ticks: 7
         title-flash-ticks: 14
         travel: 0.60247
