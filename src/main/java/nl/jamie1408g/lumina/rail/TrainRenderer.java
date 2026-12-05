@@ -556,12 +556,13 @@ public final class TrainRenderer implements Listener {
         double cycle = window / spec.closingRepeat;
         int run = (int) Math.min(spec.closingRepeat - 1, Math.floor(elapsed / cycle));
         if (spec.closingWarning(elapsed)) {
-            // the live screens show a warning first: the bars wait, hidden, at the start
+            // the warning: the bars stay open at the edges and only their red arrows flash
+            // (the arrows' texture flashes by itself)
             pv.run = -1;
             pv.segment = Integer.MIN_VALUE;
-            pv.fake.setVisible(false);
             pv.fake.setTransformTicks(0);
             placeOverlay(pv, frame, spec, 0);
+            pv.fake.setVisible(true);
             return;
         }
         double local = elapsed - run * cycle;

@@ -175,7 +175,9 @@ trains:
       closing-animation:
         repeat: 2
         pause: 1
-        # live screens: the first run(s) show a flashing "Doors closing soon" warning instead
+        # the first run(s) are a warning: the bars stay open and only their red arrows flash;
+        # then the bars close (with warning-runs 1 and repeat 2: 4 s warning, then 1 s + 3 s
+        # closing together with the doors)
         warning-runs: 1
         travel: 0.60247
         curve: [0.0, 0.0353, 0.0693, 0.1042, 0.1419, 0.1846, 0.2348, 0.2912, 0.3509, 0.4111, 0.4697, 0.5304, 0.5922, 0.6524, 0.7085, 0.76, 0.8125, 0.8623, 0.9047, 0.9352, 0.9534, 0.9671, 0.9782, 0.9885, 1.0]

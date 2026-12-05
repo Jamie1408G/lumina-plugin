@@ -114,11 +114,6 @@ final class LiveScreens {
             s.doors = TrainRenderer.openSides(t);
             if (phase == DoorPhase.WARNING || phase == DoorPhase.CLOSING) {
                 s.state = "closing";
-                if (t.spec.closingWarning(Math.max(0, t.secondsSinceWarning()))) {
-                    // first a flashing warning, then the bars close with the doors
-                    s.state = "warning";
-                    s.flash = (System.currentTimeMillis() / 500) % 2 == 0;
-                }
             } else if (phase == DoorPhase.CLOSED && t.stopTimer() > 3) {
                 Stop after = t.stopAfter();
                 if ((stop.terminus && stop.departsAs == null) || after == null || after.platform == null) {
