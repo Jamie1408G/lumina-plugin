@@ -41,8 +41,8 @@ public final class Announcer {
     private Map<String, String> defaults = new HashMap<>();
     private Set<String> known = new HashSet<>();
     private boolean bar = true;
-    private double nextDelay = 5;
-    private double arrivingDelay = 5;
+    private double nextDelay = 4;
+    private double arrivingDelay = 2;
     private Set<String> outside = Set.of("doors-closing");
 
     public Announcer(RailService rail) {
@@ -54,8 +54,8 @@ public final class Announcer {
         volume = (float) c.getDouble("announcements.volume", 1.0);
         radius = c.getDouble("announcements.radius", 16);
         bar = c.getBoolean("announcements.next-station-bar", true);
-        nextDelay = Math.max(0, c.getDouble("announcements.next-delay", 5));
-        arrivingDelay = Math.max(0, c.getDouble("announcements.arriving-delay", 5));
+        nextDelay = Math.max(0, c.getDouble("announcements.next-delay", 4));
+        arrivingDelay = Math.max(0, c.getDouble("announcements.arriving-delay", 2));
         outside = c.contains("announcements.heard-outside")
                 ? new HashSet<>(c.getStringList("announcements.heard-outside")) : Set.of("doors-closing");
         lines.clear();
