@@ -144,6 +144,20 @@ public final class TrainSpec {
         return c[i] + (c[i + 1] - c[i]) * (x - i);
     }
 
+    /**
+     * Live screens: the door screens show the stations from network.yml with text displays
+     * instead of the pictures in the pack. Each entry is one screen on the "screen" part: its middle,
+     * its right and its up direction, in the part's model (blocks, as in the pack's model file).
+     */
+    public boolean liveScreens;
+    public final List<double[]> liveScreenPlaces = new ArrayList<>();
+    /** Width of a screen in blocks (its 768 pixels). */
+    public double liveScreenWidth = 1.4;
+    /** How close a player has to be to a car to see its screen texts. */
+    public double liveScreenDistance = 24;
+    /** Screen colours of lines, by line code ("#7B00B5"); others come from network.yml. */
+    public final Map<String, String> lineColors = new HashMap<>();
+
     /** How many places the train arrow has on the route map between two stations ({progress}). */
     public int screenProgressSteps = 10;
     /** Short names of stations for screen models, by station code (LM1: tg). */

@@ -19,6 +19,7 @@ public class RailTest {
         shuttle();
         loop();
         newTrains();
+        screens();
         System.out.println("all railway tests passed");
     }
 
@@ -254,6 +255,50 @@ public class RailTest {
         check(most <= 14, "trains don't pile up (" + most + " at most)");
         check(closest > 15, "trains never touch (closest " + Math.round(closest * 10) / 10.0 + " blocks, tracks 20 apart)");
         check(predicted, "PIDS also shows trains that haven't been made yet");
+    }
+
+    /** The live door screens: turned the right way, and every layout fits the screen and the displays. */
+    static void screens() {
+        Vec3 r = new Vec3(0, 0, -1), u = new Vec3(-0.70711, 0.70711, 0).normalize(), n = r.cross(u);
+        Quat q = Quat.fromBasis(r, u, n);
+        check(near(q.rotate(new Vec3(1, 0, 0)), r) && q.rotate(new Vec3(0, 1, 0)).distance(u) < 1e-6
+                && q.rotate(new Vec3(0, 0, 1)).distance(n) < 1e-6, "text turned onto a tilted screen");
+        DrmdLayout.Stn a = new DrmdLayout.Stn("LM1", "Tanjong Gateway");
+        DrmdLayout.Stn b = new DrmdLayout.Stn("LM2", "Civic Skyline");
+        b.changes.add(new String[]{"CTL", "CrossTown Line", "#0095DA"});
+        b.changes.add(new String[]{"EWL", "East West Line", "#00953B"});
+        b.places = "Civic Square, Skyline Plaza and a very long list of places nobody can read";
+        DrmdLayout.Stn c = new DrmdLayout.Stn("LM3", "A Station With A Really Very Long Name Indeed");
+        int most = 0;
+        boolean fits = true;
+        for (String state : new String[]{"map", "arriving", "open", "closing", "idle"}) {
+            for (boolean left : new boolean[]{true, false}) {
+                for (int v = 0; v < 3; v++) {
+                    DrmdLayout.Data d = new DrmdLayout.Data();
+                    d.state = state;
+                    d.aheadLeft = left;
+                    d.doorsHere = left;
+                    d.lineCode = "LML";
+                    d.lineName = "Lumina Line";
+                    d.dest = c;
+                    d.prev = v == 0 ? null : a;
+                    d.next = b;
+                    d.after = v == 2 ? null : c;
+                    d.prev2 = v == 2 ? a : null;
+                    List<DrmdLayout.El> els = DrmdLayout.layout(d);
+                    most = Math.max(most, els.size());
+                    for (DrmdLayout.El e : els) {
+                        double w = e.rect ? e.w : DrmdLayout.width(e.text, e.bold) * e.cap / 7;
+                        if (e.x < -0.5 || e.x + w > DrmdLayout.W + 0.5 || e.y < -0.5 || e.y > DrmdLayout.H) {
+                            fits = false;
+                            System.out.println("     off the screen: " + state + " " + e);
+                        }
+                    }
+                }
+            }
+        }
+        check(fits, "every screen layout stays on the screen");
+        check(most <= 24, "a screen needs at most 24 displays (" + most + ")");
     }
 
     /** A circle with two platforms and three trains going round: they must keep their distance. */

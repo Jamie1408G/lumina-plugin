@@ -156,6 +156,11 @@ public final class Train {
      * the next one. 0 while standing at a stop.
      */
     public double legProgress() {
+        return legProgress(0);
+    }
+
+    /** Same, for a point some blocks ahead of the head (stays within 0-1). */
+    public double legProgress(double ahead) {
         Run r = currentRun();
         Stop stop = stop();
         if (state != State.RUNNING || r == null || stop == null) {
@@ -163,7 +168,7 @@ public final class Train {
         }
         double from = nextStop > 0 ? r.stops.get(nextStop - 1).at : r.startAt;
         double len = stop.at - from;
-        return len <= 0 ? 0 : Math.max(0, Math.min(1, (s - from) / len));
+        return len <= 0 ? 0 : Math.max(0, Math.min(1, (s + ahead - from) / len));
     }
 
     /** How long the current stop lasts in total, in seconds. */

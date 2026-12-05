@@ -215,6 +215,39 @@ public final class RailService {
                     s.screenOff = screens.getString("idle", "");
                     s.screenClosingFrames = Math.max(1, screens.getInt("closing-frames", 6));
                     s.screenProgressSteps = Math.max(1, screens.getInt("progress-steps", 10));
+                    ConfigurationSection live = screens.getConfigurationSection("live");
+                    if (live != null) {
+                        s.liveScreens = live.getBoolean("enabled", true);
+                        s.liveScreenWidth = live.getDouble("width", 1.4);
+                        s.liveScreenDistance = live.getDouble("distance", 24);
+                        for (Map<?, ?> m : live.getMapList("screens")) {
+                            double[] v = new double[9];
+                            String[] keys = {"center", "right", "up"};
+                            boolean ok = true;
+                            for (int i = 0; i < 3; i++) {
+                                Object o = m.get(keys[i]);
+                                if (!(o instanceof List<?> l) || l.size() != 3) {
+                                    ok = false;
+                                    break;
+                                }
+                                for (int j = 0; j < 3; j++) {
+                                    v[i * 3 + j] = num(l.get(j), 0);
+                                }
+                            }
+                            if (ok) {
+                                s.liveScreenPlaces.add(v);
+                            }
+                        }
+                        ConfigurationSection colors = live.getConfigurationSection("line-colors");
+                        if (colors != null) {
+                            for (String k : colors.getKeys(false)) {
+                                s.lineColors.put(k.toUpperCase(Locale.ROOT), colors.getString(k, ""));
+                            }
+                        }
+                        if (s.liveScreenPlaces.isEmpty()) {
+                            s.liveScreens = false;
+                        }
+                    }
                     ConfigurationSection anim = screens.getConfigurationSection("closing-animation");
                     if (anim != null) {
                         s.closingTravel = anim.getDouble("travel", 0);
@@ -683,6 +716,26 @@ public final class RailService {
             }
         }
         return code;
+    }
+
+    /** The station with a code from network.yml ("LM2"), or null. */
+    public nl.jamie1408g.lumina.network.Station station(String code) {
+        if (code == null || code.isEmpty()) {
+            return null;
+        }
+        for (nl.jamie1408g.lumina.network.Station s : plugin.network().network().stations()) {
+            for (String c : s.codes()) {
+                if (c.equalsIgnoreCase(code)) {
+                    return s;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** A line from network.yml by its code, or null. */
+    public nl.jamie1408g.lumina.network.Line line(String code) {
+        return code == null || code.isEmpty() ? null : plugin.network().network().line(code);
     }
 
     /** "LM2 Civic Skyline" or "#12" for a platform without a station. */

@@ -38,6 +38,7 @@ import java.util.UUID;
 public final class TrainRenderer implements Listener {
 
     private final RailService rail;
+    private final LiveScreens live;
     private final Map<Long, View> views = new HashMap<>();
     private Set<String> screenModels = new HashSet<>();
 
@@ -70,6 +71,20 @@ public final class TrainRenderer implements Listener {
         final Fake carrier = Fake.carrier();
         final List<PartView> parts = new ArrayList<>();
         int[] ids;
+        /** Live screens (texts on the door screens), only for players close to this car. */
+        final List<LiveScreens.Screen> screens = new ArrayList<>();
+        Part screenPart;
+        final Set<UUID> liveViewers = new HashSet<>();
+        int[] allIds;
+        Quat lastFrame;
+
+        Iterable<Fake> liveFakes() {
+            List<Fake> all = new ArrayList<>();
+            for (LiveScreens.Screen sc : screens) {
+                all.addAll(List.of(sc.pool));
+            }
+            return all;
+        }
     }
 
     private static final class View {
@@ -107,6 +122,28 @@ public final class TrainRenderer implements Listener {
                 for (int i = 0; i < cv.ids.length; i++) {
                     cv.ids[i] = cv.parts.get(i).fake.id;
                 }
+                if (spec.liveScreens) {
+                    for (Part part : spec.parts) {
+                        if ("screen".equals(part.role) && part.on(car, spec.cars)) {
+                            cv.screenPart = part;
+                            for (double[] g : spec.liveScreenPlaces) {
+                                cv.screens.add(new LiveScreens.Screen(g));
+                            }
+                            break;
+                        }
+                    }
+                }
+                cv.allIds = cv.ids;
+                if (!cv.screens.isEmpty()) {
+                    List<Integer> all = new ArrayList<>();
+                    for (int id : cv.ids) {
+                        all.add(id);
+                    }
+                    for (Fake f : cv.liveFakes()) {
+                        all.add(f.id);
+                    }
+                    cv.allIds = all.stream().mapToInt(Integer::intValue).toArray();
+                }
                 cars[car] = cv;
             }
         }
@@ -131,6 +168,11 @@ public final class TrainRenderer implements Listener {
                 for (PartView pv : cv.parts) {
                     pv.fake.hide(p);
                 }
+                if (cv.liveViewers.remove(p.getUniqueId())) {
+                    for (Fake f : cv.liveFakes()) {
+                        f.hide(p);
+                    }
+                }
             }
         }
 
@@ -139,6 +181,11 @@ public final class TrainRenderer implements Listener {
                 cv.carrier.flush(online);
                 for (PartView pv : cv.parts) {
                     pv.fake.flush(online);
+                }
+                if (!cv.liveViewers.isEmpty()) {
+                    for (Fake f : cv.liveFakes()) {
+                        f.flush(online);
+                    }
                 }
             }
         }
@@ -149,6 +196,10 @@ public final class TrainRenderer implements Listener {
                 for (PartView pv : cv.parts) {
                     pv.fake.destroy(online);
                 }
+                for (Fake f : cv.liveFakes()) {
+                    f.destroy(online);
+                }
+                cv.liveViewers.clear();
             }
         }
 
@@ -158,15 +209,56 @@ public final class TrainRenderer implements Listener {
                 for (PartView pv : cv.parts) {
                     pv.fake.forget(player);
                 }
+                cv.liveViewers.remove(player);
+                for (Fake f : cv.liveFakes()) {
+                    f.forget(player);
+                }
+            }
+        }
+
+        /** Shows the screen texts of the cars a player is close to, and takes them away further off. */
+        void liveVisibility(List<Player> near) {
+            for (CarView cv : cars) {
+                if (cv.screens.isEmpty()) {
+                    continue;
+                }
+                double distance = train.spec.liveScreenDistance;
+                for (Player p : near) {
+                    boolean close = TrainRenderer.near(p, cv.carrier.pos(), distance);
+                    boolean has = cv.liveViewers.contains(p.getUniqueId());
+                    if (close && !has) {
+                        for (Fake f : cv.liveFakes()) {
+                            f.spawnAt(cv.carrier.pos());
+                            f.show(p);
+                        }
+                        Fake.mount(p, cv.carrier.id, cv.allIds);
+                        cv.liveViewers.add(p.getUniqueId());
+                    } else if (!close && has) {
+                        for (Fake f : cv.liveFakes()) {
+                            f.hide(p);
+                        }
+                        Fake.mount(p, cv.carrier.id, cv.ids);
+                        cv.liveViewers.remove(p.getUniqueId());
+                    }
+                }
             }
         }
     }
 
     public TrainRenderer(RailService rail) {
         this.rail = rail;
+        this.live = new LiveScreens(rail);
     }
 
     public void load(YamlConfiguration config) {
+        live.loadLabels();
+        for (View v : views.values()) {
+            for (CarView cv : v.cars) {
+                for (LiveScreens.Screen sc : cv.screens) {
+                    sc.signature = ""; // draw again with the new texts
+                }
+            }
+        }
         screenModels = new HashSet<>();
         for (String entry : config.getStringList("screen-models")) {
             expand(entry, screenModels);
@@ -319,6 +411,7 @@ public final class TrainRenderer implements Listener {
             for (Player p : near) {
                 v.show(p);
             }
+            v.liveVisibility(near);
             v.flush(online);
         }
         for (Long id : new ArrayList<>(views.keySet())) {
@@ -346,6 +439,7 @@ public final class TrainRenderer implements Listener {
                 && (phase == DoorPhase.WARNING || phase == DoorPhase.CLOSING) && screen != null && !screen.equals(spec.screenOff);
         double window = Math.max(0.5, spec.doorWarnSeconds + spec.doorMoveSeconds);
         double elapsed = Math.max(0, t.secondsSinceWarning());
+        LiveScreens.State liveState = null;
         for (int car = 0; car < n; car++) {
             CarView cv = v.cars[car];
             CarPose pose = pose(t, car);
@@ -375,7 +469,7 @@ public final class TrainRenderer implements Listener {
                     case "light-front" -> visible = leading;
                     case "light-rear" -> visible = trailing;
                     case "screen" -> {
-                        visible = screen != null;
+                        visible = screen != null && cv.screens.isEmpty();
                         if (screen != null && !screen.equals(pv.model)) {
                             pv.model = screen;
                             Material m = Material.matchMaterial(part.value);
@@ -402,6 +496,40 @@ public final class TrainRenderer implements Listener {
                     }
                     place(pv.fake, part, point.sub(pose.center()), Quat.euler(dir.yaw(), dir.pitch(), 0), dz);
                 }
+            }
+            if (!cv.screens.isEmpty() && !cv.liveViewers.isEmpty()) {
+                if (liveState == null) {
+                    liveState = live.state(t);
+                }
+                drawLive(cv, t, liveState, frame, interp, now);
+            }
+        }
+    }
+
+    /** The live screens of a car: laid out again when what they show changes, the arrow every half second. */
+    private void drawLive(CarView cv, Train t, LiveScreens.State state, Quat frame, int interp, long now) {
+        TrainSpec spec = t.spec;
+        Part sp = cv.screenPart;
+        Quat partTurn = Quat.euler(sp.yaw, sp.pitch, sp.roll);
+        Quat rot = frame.mul(partTurn);
+        Vec3 base = frame.rotate(new Vec3(sp.x, sp.y, sp.z));
+        boolean turned = cv.lastFrame == null || !cv.lastFrame.near(frame, 1e-12);
+        cv.lastFrame = frame;
+        long step = now / (LiveScreens.MOVE_TICKS * 50L);
+        String key = state.key + "|" + t.flipped();
+        for (LiveScreens.Screen sc : cv.screens) {
+            boolean fresh = !key.equals(sc.signature);
+            if (fresh) {
+                sc.signature = key;
+                sc.els = nl.jamie1408g.lumina.rail.core.DrmdLayout.layout(live.data(state, spec, sc, partTurn, t.flipped()));
+            }
+            boolean moveNow = fresh || step != sc.moveStep;
+            if (moveNow) {
+                sc.moveStep = step;
+                sc.progress = state.progress;
+            }
+            if (fresh || moveNow || turned) {
+                live.apply(sc, spec, base, rot, sc.progress, interp, fresh ? 0 : LiveScreens.MOVE_TICKS);
             }
         }
     }
