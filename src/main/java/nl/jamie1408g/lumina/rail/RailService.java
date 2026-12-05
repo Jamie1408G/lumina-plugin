@@ -186,7 +186,7 @@ public final class RailService {
                 s.width = c.getDouble("width", 3);
                 s.height = c.getDouble("height", 3.6);
                 s.floorHeight = c.getDouble("floor-height", 1.0);
-                s.lift = c.getDouble("lift", 0);
+                s.wheelHeight = c.getDouble("wheel-height", 0);
                 s.bogieInset = c.getDouble("bogie-inset", 3);
                 s.maxSpeedKmh = c.getDouble("max-speed", 90);
                 s.acceleration = Math.max(0.1, c.getDouble("acceleration", 1.0));
@@ -698,6 +698,11 @@ public final class RailService {
 
     public double viewDistance() {
         return viewDistance;
+    }
+
+    /** The railway's own drawn track. */
+    public RailRenderer track() {
+        return track;
     }
 
     /** Text from messages.yml under rail. */

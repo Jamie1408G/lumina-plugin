@@ -40,6 +40,8 @@ public final class RailRenderer implements Listener {
     private double pieceLength = 1.0;
     private double viewDistance = 96;
     private double lift = 0;
+    /** Height of the rail heads in the track model, above its rail line (blocks). */
+    private double railTop = 0;
     private String look = "minecraft:rail[shape=north_south]";
     private Material item;
     private String model = "";
@@ -64,12 +66,24 @@ public final class RailRenderer implements Listener {
         this.rail = rail;
     }
 
+    /** Height of the rail heads in the track model (blocks above its rail line). */
+    public double railTop() {
+        return railTop;
+    }
+
+    /** How far the track is raised (negative: sunk into the ground), blocks. */
+    public double lift() {
+        return lift;
+    }
+
     public void load(YamlConfiguration c) {
         draw = c.getBoolean("rails.draw.enabled", true);
         width = c.getDouble("rails.draw.width", 1.0);
         pieceLength = Math.max(0.25, c.getDouble("rails.draw.piece-length", 1.0));
         viewDistance = c.getDouble("rails.draw.view-distance", 96);
         lift = c.getDouble("rails.draw.lift", 0);
+        railTop = c.getDouble("rails.draw.rail-top", 0);
+        TrainRenderer.railHeads = draw ? railTop + lift : Double.NaN;
         look = c.getString("rails.draw.block", "minecraft:rail[shape=north_south]");
         String it = c.getString("rails.draw.item", "");
         item = it.isEmpty() ? null : Material.matchMaterial(it);

@@ -180,7 +180,8 @@ public final class Dashboard implements Listener {
 
     // ------------------------------------------------------------ settings
 
-    /** Settings that can be changed in the game: how far trains, rails, PSDs and PIDS are drawn. */
+    /** Settings that can be changed in the game: how far trains, rails, PSDs and PIDS are drawn, and how
+     *  far the drawn rails stick out of the ground. */
     public void settings(Player p) {
         if (!allowed(p)) {
             return;
@@ -202,6 +203,16 @@ public final class Dashboard implements Listener {
                 settings(p);
             });
         }
+        // how far the drawn rails stick out of the ground (the trains go up and down with them)
+        RailRenderer track = rail.track();
+        int px = (int) Math.round((track.railTop() + track.lift()) * 16);
+        String trackWhere = rail.settingChanged("rails.draw.lift") ? rail.t("ui-setting-in-game") : rail.t("ui-setting-from-file");
+        button(m, 15, icon(Material.GRAVEL, rail.t("ui-track-height", "px", px), rail.t("ui-track-height-lore"),
+                rail.t("ui-track-height-step-lore"), trackWhere), e -> {
+            int next = Math.max(1, Math.min(16, px + (e.isRightClick() ? -1 : 1)));
+            rail.changeSetting("rails.draw.lift", next / 16.0 - track.railTop());
+            settings(p);
+        });
         button(m, 16, icon(Material.WATER_BUCKET, rail.t("ui-settings-reset"), rail.t("ui-settings-reset-lore")), e -> {
             rail.resetSettings();
             settings(p);

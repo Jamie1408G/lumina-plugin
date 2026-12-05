@@ -356,8 +356,16 @@ public final class TrainRenderer implements Listener {
     public static CarPose pose(Train t, int physicalCar) {
         Vec3[] c = t.car(logical(t, physicalCar));
         Vec3 fwd = t.flipped() ? c[1].mul(-1) : c[1];
-        // raised to stand on the drawn track's rails
-        return new CarPose(c[0].add(new Vec3(0, t.spec.lift, 0)), fwd, (float) fwd.yaw(), (float) fwd.pitch());
+        return new CarPose(c[0].add(new Vec3(0, lift(t.spec), 0)), fwd, (float) fwd.yaw(), (float) fwd.pitch());
+    }
+
+    /** Height of the drawn rail heads above the rail line (blocks); NaN when no track is drawn. */
+    static volatile double railHeads = Double.NaN;
+
+    /** How far a train is raised (or lowered) so its wheels stand on the drawn rails. */
+    public static double lift(TrainSpec spec) {
+        double heads = railHeads;
+        return Double.isNaN(heads) ? 0 : heads - spec.wheelHeight;
     }
 
     /** Which sides of a train open at a stop: {left, right} of the physical front. */
@@ -494,7 +502,7 @@ public final class TrainRenderer implements Listener {
                     int logical = logical(t, car);
                     boolean logicalFront = front != t.flipped();
                     double behind = spec.carFront(logical) + (logicalFront ? spec.bogieInset : spec.carLength - spec.bogieInset);
-                    Vec3 point = t.pointBehind(behind).add(new Vec3(0, spec.lift, 0));
+                    Vec3 point = t.pointBehind(behind).add(new Vec3(0, lift(spec), 0));
                     Vec3 dir = t.directionBehind(behind);
                     if (t.flipped()) {
                         dir = dir.mul(-1);
