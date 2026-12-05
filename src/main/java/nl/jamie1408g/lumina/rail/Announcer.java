@@ -1,6 +1,7 @@
 package nl.jamie1408g.lumina.rail;
 
 import nl.jamie1408g.lumina.rail.core.Itinerary.Stop;
+import nl.jamie1408g.lumina.rail.core.RailNetwork.Platform;
 import nl.jamie1408g.lumina.rail.core.RailNetwork.Route;
 import nl.jamie1408g.lumina.rail.core.Train;
 import nl.jamie1408g.lumina.util.Msg;
@@ -23,8 +24,10 @@ import java.util.UUID;
 
 /**
  * What riders see and hear: a bar at the top of the screen with the next station, and the recorded
- * announcements from the resource pack ("next station", "arriving at", "terminus", "doors closing"),
- * heard on board and by everyone close to the train, like the TrainCarts sound signs did.
+ * announcements from the resource pack ("next station", "arriving at", "terminus", "doors closing").
+ * They're heard on board; the ones in announcements.heard-outside (the doors closing) also by
+ * everyone close to the train. "Next station" and "arriving" wait a few seconds (next-delay,
+ * arriving-delay) after the train leaves or starts to come in.
  */
 public final class Announcer {
 
@@ -38,6 +41,9 @@ public final class Announcer {
     private Map<String, String> defaults = new HashMap<>();
     private Set<String> known = new HashSet<>();
     private boolean bar = true;
+    private double nextDelay = 5;
+    private double arrivingDelay = 5;
+    private Set<String> outside = Set.of("doors-closing");
 
     public Announcer(RailService rail) {
         this.rail = rail;
@@ -48,6 +54,10 @@ public final class Announcer {
         volume = (float) c.getDouble("announcements.volume", 1.0);
         radius = c.getDouble("announcements.radius", 16);
         bar = c.getBoolean("announcements.next-station-bar", true);
+        nextDelay = Math.max(0, c.getDouble("announcements.next-delay", 5));
+        arrivingDelay = Math.max(0, c.getDouble("announcements.arriving-delay", 5));
+        outside = c.contains("announcements.heard-outside")
+                ? new HashSet<>(c.getStringList("announcements.heard-outside")) : Set.of("doors-closing");
         lines.clear();
         ConfigurationSection l = c.getConfigurationSection("announcements.lines");
         if (l != null) {
@@ -85,13 +95,14 @@ public final class Announcer {
         return s;
     }
 
-    private void play(Train t, String sound) {
+    /** Plays a sound on board, and around the train too for the events heard outside. */
+    private void play(Train t, String sound, String event) {
         if (!enabled || sound == null) {
             return;
         }
         Set<Player> to = new HashSet<>(rail.rides().ridersOf(t));
         String world = t.world();
-        if (radius > 0 && world != null) {
+        if (radius > 0 && world != null && outside.contains(event)) {
             double len = t.spec.totalLength();
             for (Player p : Bukkit.getOnlinePlayers()) {
                 if (!p.getWorld().getName().equals(world)) {
@@ -115,7 +126,10 @@ public final class Announcer {
     public void departed(Train t, Stop from) {
         Stop next = t.stop();
         if (next != null && next.platform != null) {
-            play(t, sound(rail.shownRoute(t), "next", next.platform.station));
+            // still on the way to that station when it's time
+            Platform to = next.platform;
+            later(t, nextDelay, now -> now.state() == Train.State.RUNNING && now.stop() != null && now.stop().platform == to,
+                    sound(rail.shownRoute(t), "next", to.station), "next");
         }
     }
 
@@ -125,7 +139,28 @@ public final class Announcer {
         }
         boolean terminus = stop.terminus && stop.departsAs == null;
         String event = terminus || stop.terminus ? "terminus" : "arriving";
-        play(t, sound(stop.route, event, stop.platform.station));
+        // not yet gone from that station when it's time
+        Platform at = stop.platform;
+        later(t, arrivingDelay, now -> now.stop() != null && now.stop().platform == at,
+                sound(stop.route, event, at.station), event);
+    }
+
+    /** Plays a sound some seconds from now, if the train still exists and it still fits then. */
+    private void later(Train t, double seconds, java.util.function.Predicate<Train> stillTrue, String sound, String event) {
+        if (!enabled || sound == null) {
+            return;
+        }
+        if (seconds <= 0) {
+            play(t, sound, event);
+            return;
+        }
+        long id = t.id;
+        Bukkit.getScheduler().runTaskLater(rail.plugin(), () -> {
+            Train now = rail.simulator().train(id);
+            if (now != null && stillTrue.test(now)) {
+                play(now, sound, event);
+            }
+        }, Math.max(1, Math.round(seconds * 20)));
     }
 
     public void arrived(Train t, Stop stop) {
@@ -135,7 +170,7 @@ public final class Announcer {
     }
 
     public void doorsClosing(Train t, Stop stop) {
-        play(t, sound(stop.route, "doors-closing", stop.platform == null ? "" : stop.platform.station));
+        play(t, sound(stop.route, "doors-closing", stop.platform == null ? "" : stop.platform.station), "doors-closing");
         // the end of the line, and the train goes back to the depot: everyone off
         if (stop.terminus && stop.departsAs == null) {
             Stop after = t.stopAfter();
