@@ -6,6 +6,10 @@
 #  After editing this file: /railway reload
 # ============================================================
 
+# Goes up when this file changes in a new version: an older railway.yml is then put aside as
+# railway-old.yml and replaced by the new one. Leave it as it is.
+config-version: 2
+
 enabled: true
 
 # How far away players see trains (blocks; never further than their own render distance).
@@ -27,17 +31,23 @@ rails:
   # vanilla rails are needed. Pieces of about one block, turned with every curve and slope.
   draw:
     enabled: true
-    # What a piece looks like: a block (here the vanilla rail, any angle), or an item model from the
-    # pack instead (item + model or cmd), drawn at the size the model has.
+    # What a piece looks like: an item model from the pack (item + model or cmd), made for pieces
+    # piece-length long (each is stretched a little to fit its rail exactly); or, with item: "",
+    # a block (block:, e.g. the vanilla rail "minecraft:rail[shape=north_south]"), any angle.
+    # lumina:track/concrete = steel rails on concrete sleepers (pack v24.12q), its rail heads
+    # 0.125 above its rail line (rail-top). Trains always stand with their wheels on the rail heads.
     block: "minecraft:rail[shape=north_south]"
-    item: ""
-    model: ""
+    item: "structure_void"
+    model: "lumina:track/concrete"
     cmd: -1
-    # Width of the track (1 = a vanilla rail; MTR's standard track looks about 1.5 wide).
+    # Width of the track (1 = as made; for the vanilla rail block: 1 block wide).
     width: 1.0
-    piece-length: 1.0
-    # Height above the rail line (the floor the trains' wheels run on).
-    lift: 0.0
+    piece-length: 1.2
+    rail-top: 0.125
+    # How far the track is raised above the rail line (the top of the block you clicked); negative
+    # sinks it into the ground. -0.0625: the sleepers are under the ground and the rails stick out
+    # 1 pixel. Also in the game: dashboard -> Settings -> "Rails stick out".
+    lift: -0.0625
     view-distance: 96
 
 riding:
@@ -101,45 +111,14 @@ psd:
     apg: {module: 25183, door-right: 25184, door-left: 25185, strip-white: 25186, strip-green: 25187, strip-red: 25188, end-pos: 25189, end-neg: 25190, light-off: 25191, light-on: 25192}
 
 # Screen models in the pack. A screen that would need a model not in this list shows "not in
-# service" instead of a missing model. Empty list = don't check.
+# service" instead of a missing model. Empty list = don't check. {a,b} stands for each of a and b,
+# {0..9} for each number from 0 to 9.
 screen-models:
-  - smrt_t251:t251/drmd_arr_bs_bs_left
-  - smrt_t251:t251/drmd_arr_bs_bs_right
-  - smrt_t251:t251/drmd_arr_bs_cs_left
-  - smrt_t251:t251/drmd_arr_bs_cs_right
-  - smrt_t251:t251/drmd_arr_tg_cs_left
-  - smrt_t251:t251/drmd_arr_tg_cs_right
-  - smrt_t251:t251/drmd_arr_tg_tg_left
-  - smrt_t251:t251/drmd_arr_tg_tg_right
-  - smrt_t251:t251/drmd_close_bs_0
-  - smrt_t251:t251/drmd_close_bs_1
-  - smrt_t251:t251/drmd_close_bs_2
-  - smrt_t251:t251/drmd_close_bs_3
-  - smrt_t251:t251/drmd_close_bs_4
-  - smrt_t251:t251/drmd_close_bs_5
-  - smrt_t251:t251/drmd_close_tg_0
-  - smrt_t251:t251/drmd_close_tg_1
-  - smrt_t251:t251/drmd_close_tg_2
-  - smrt_t251:t251/drmd_close_tg_3
-  - smrt_t251:t251/drmd_close_tg_4
-  - smrt_t251:t251/drmd_close_tg_5
   - smrt_t251:t251/drmd_idle
-  - smrt_t251:t251/drmd_map_bs_bs
-  - smrt_t251:t251/drmd_map_bs_cs
-  - smrt_t251:t251/drmd_map_tg_cs
-  - smrt_t251:t251/drmd_map_tg_tg
-  - smrt_t251:t251/drmd_open_bs_bs_left
-  - smrt_t251:t251/drmd_open_bs_bs_right
-  - smrt_t251:t251/drmd_open_bs_cs_left
-  - smrt_t251:t251/drmd_open_bs_cs_right
-  - smrt_t251:t251/drmd_open_bs_tg_left
-  - smrt_t251:t251/drmd_open_bs_tg_right
-  - smrt_t251:t251/drmd_open_tg_bs_left
-  - smrt_t251:t251/drmd_open_tg_bs_right
-  - smrt_t251:t251/drmd_open_tg_cs_left
-  - smrt_t251:t251/drmd_open_tg_cs_right
-  - smrt_t251:t251/drmd_open_tg_tg_left
-  - smrt_t251:t251/drmd_open_tg_tg_right
+  - smrt_t251:t251/drmd_map_{bs_bs,bs_cs,tg_cs,tg_tg}_p{0..9}
+  - smrt_t251:t251/drmd_arr_{bs_bs,bs_cs,tg_cs,tg_tg}_{left,right}
+  - smrt_t251:t251/drmd_open_{bs,tg}_{bs,cs,tg}_{left,right}
+  - smrt_t251:t251/drmd_close_{bs,tg}_base
 
 # Train kinds. Positions are in a car's frame: from the middle of the car at rail level, x to the
 # left, y up, z to the front. "cars": all / front / back / ends / middle. Roles make parts move or
@@ -156,6 +135,9 @@ trains:
     gap: 0.5
     width: 2.62
     floor-height: 1.0
+    # bottom of the wheels above the train's rail line (the train is raised or lowered by the
+    # difference to stand on the drawn rail heads)
+    wheel-height: 0.031
     bogie-inset: 2.0
     max-speed: 80
     acceleration: 1.0
@@ -164,16 +146,60 @@ trains:
     door-width: 1.6
     door-slide: 0.8125
     door-move-seconds: 3
-    door-warn-seconds: 3
+    door-warn-seconds: 5
     gangways: true
     # The DRMD screens: {dest} and {next}/{here} are station short names (below), {side} left or
-    # right (the doors), {frame} 0-5 while the doors close.
+    # right (the doors), {progress} where the train arrow is on the route map between two stations
+    # (0 just left, 9 nearly there). Needs pack v24.12q.
     screens:
-      running: "smrt_t251:t251/drmd_map_{dest}_{next}"
+      running: "smrt_t251:t251/drmd_map_{dest}_{next}_p{progress}"
       arriving: "smrt_t251:t251/drmd_arr_{dest}_{next}_{side}"
       open: "smrt_t251:t251/drmd_open_{dest}_{here}_{side}"
-      closing: "smrt_t251:t251/drmd_close_{dest}_{frame}"
+      closing: "smrt_t251:t251/drmd_close_{dest}_base"
       idle: "smrt_t251:t251/drmd_idle"
+      # Live screens: the stations, codes, lines you can change to and "alight here for" come
+      # from network.yml, drawn with text displays in the pack's DRMD font (Noto Sans, with rounded
+      # pills and boxes, door icons and arrows; pack v24.12q) on the screens, so they are always
+      # right. Off (enabled: false) = the pictures in the pack, which only know the three Lumina
+      # Line stations. distance = how close (blocks) a player must be to a car to see its
+      # screen texts. screens = the 4 screens of a car (from the pack's DRMD model): middle, right
+      # and up direction, in blocks. line-colors = screen colour per line (else from network.yml).
+      live:
+        enabled: true
+        distance: 24
+        width: 1.4
+        screens:
+          - {center: [0.7362, 3.0584, -2.5], right: [0, 0, 1], up: [-0.70711, 0.70711, 0]}
+          - {center: [0.7362, 3.0584, 2.5], right: [0, 0, 1], up: [-0.70711, 0.70711, 0]}
+          - {center: [-0.7362, 3.0584, -2.5], right: [0, 0, -1], up: [0.70711, 0.70711, 0]}
+          - {center: [-0.7362, 3.0584, 2.5], right: [0, 0, -1], up: [0.70711, 0.70711, 0]}
+        line-colors: {LML: "#7B00B5", CTL: "#0095DA"}
+      # "Doors Closing": the door bars slide in from the warning until the doors are shut. They
+      # are separate displays over the screens that your client slides smoothly (at your frame
+      # rate). repeat = how many times they close in that time, pause = seconds they wait open at
+      # the start of each run (2 runs of 1 s + 3 s = the 8 s of the 5 s warning + 3 s closing; the
+      # second run closes together with the doors), travel = how far each bar moves (blocks),
+      # curve = how far along it is (0-1) at equal steps while it moves. move: slides along the
+      # screen; pivot/width: a white cover that stretches from that screen edge up to the bar.
+      closing-animation:
+        repeat: 2
+        pause: 1
+        # the first run(s) are a warning: the bars stay open and only their red arrows flash;
+        # then the bars close (with warning-runs 1 and repeat 2: 4 s warning, then 1 s + 3 s
+        # closing together with the doors)
+        warning-runs: 1
+        # the arrows flash red / pink every flash-ticks (game ticks)
+        flash-ticks: 7
+        travel: 0.60247
+        curve: [0.0, 0.0353, 0.0693, 0.1042, 0.1419, 0.1846, 0.2348, 0.2912, 0.3509, 0.4111, 0.4697, 0.5304, 0.5922, 0.6524, 0.7085, 0.76, 0.8125, 0.8623, 0.9047, 0.9352, 0.9534, 0.9671, 0.9782, 0.9885, 1.0]
+        parts:
+          - {model: "smrt_t251:t251/drmd_closing_bars_low_red", flash: "smrt_t251:t251/drmd_closing_bars_low_pink", move: 1}
+          - {model: "smrt_t251:t251/drmd_closing_bars_high_red", flash: "smrt_t251:t251/drmd_closing_bars_high_pink", move: -1}
+          - {model: "smrt_t251:t251/drmd_closing_mask_1_low", pivot: -3.2, width: 0.04922}
+          - {model: "smrt_t251:t251/drmd_closing_mask_1_high", pivot: -1.8, width: 0.04922}
+          - {model: "smrt_t251:t251/drmd_closing_mask_2_low", pivot: 1.8, width: 0.04922}
+          - {model: "smrt_t251:t251/drmd_closing_mask_2_high", pivot: 3.2, width: 0.04922}
+      progress-steps: 10
       codes: {LM1: tg, LM2: cs, LM3: bs}
     parts:
       # ---- front car

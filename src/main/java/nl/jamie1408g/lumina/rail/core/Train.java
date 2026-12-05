@@ -49,6 +49,8 @@ public final class Train {
     boolean announcedArrival;
     /** Where it was waiting for track ahead (for the dashboard). */
     boolean blocked;
+    /** Made by a depot with new trains: runs one route and is removed on a destroy track. */
+    boolean spawned;
 
     Train(long id, TrainSpec spec, long sidingId, long depotId) {
         this.id = id;
@@ -79,6 +81,10 @@ public final class Train {
 
     public boolean blocked() {
         return blocked;
+    }
+
+    public boolean spawned() {
+        return spawned;
     }
 
     public Itinerary itinerary() {
@@ -143,6 +149,26 @@ public final class Train {
     /** Close to the next stop ("arriving at ..."). */
     public boolean arriving() {
         return state == State.RUNNING && announcedArrival;
+    }
+
+    /**
+     * How far along the way to the next stop the train is: 0 just after leaving the last stop, 1 at
+     * the next one. 0 while standing at a stop.
+     */
+    public double legProgress() {
+        return legProgress(0);
+    }
+
+    /** Same, for a point some blocks ahead of the head (stays within 0-1). */
+    public double legProgress(double ahead) {
+        Run r = currentRun();
+        Stop stop = stop();
+        if (state != State.RUNNING || r == null || stop == null) {
+            return 0;
+        }
+        double from = nextStop > 0 ? r.stops.get(nextStop - 1).at : r.startAt;
+        double len = stop.at - from;
+        return len <= 0 ? 0 : Math.max(0, Math.min(1, (s + ahead - from) / len));
     }
 
     /** How long the current stop lasts in total, in seconds. */

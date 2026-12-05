@@ -166,6 +166,7 @@ public final class Dashboard implements Listener {
                 e -> depots(p, 0));
         button(m, 13, icon(Material.CLOCK, rail.t("ui-trains"), rail.t("ui-trains-lore", "count", running,
                 "parked", rail.simulator().trains().size() - running)), e -> trains(p, 0));
+        button(m, 14, icon(Material.COMPARATOR, rail.t("ui-settings"), rail.t("ui-settings-lore")), e -> settings(p));
         button(m, 15, icon(Material.BLAZE_ROD, rail.t("ui-get-tool"), rail.t("ui-get-tool-lore")), e -> {
             rail.tool().give(p);
             p.closeInventory();
@@ -177,13 +178,56 @@ public final class Dashboard implements Listener {
         p.openInventory(m.inventory);
     }
 
+    // ------------------------------------------------------------ settings
+
+    /** Settings that can be changed in the game: how far trains, rails, PSDs and PIDS are drawn, and how
+     *  far the drawn rails stick out of the ground. */
+    public void settings(Player p) {
+        if (!allowed(p)) {
+            return;
+        }
+        Menu m = menu(rail.t("ui-settings-title"), 3);
+        Material[] icons = {Material.MINECART, Material.RAIL, Material.GLASS_PANE, Material.OAK_SIGN};
+        String[] names = {"trains", "rails", "psds", "pids"};
+        for (int i = 0; i < RailService.GAME_SETTINGS.length; i++) {
+            String[] s = RailService.GAME_SETTINGS[i];
+            String key = s[0];
+            double def = Double.parseDouble(s[1]), min = Double.parseDouble(s[2]), max = Double.parseDouble(s[3]);
+            int value = (int) Math.round(rail.setting(key, def));
+            String where = rail.settingChanged(key) ? rail.t("ui-setting-in-game") : rail.t("ui-setting-from-file");
+            button(m, 10 + i, icon(icons[i], rail.t("ui-view-" + names[i], "blocks", value),
+                    rail.t("ui-view-" + names[i] + "-lore"), rail.t("ui-view-step-lore"), where), e -> {
+                int step = e.isShiftClick() ? 64 : 16;
+                double next = Math.max(min, Math.min(max, value + (e.isRightClick() ? -step : step)));
+                rail.changeSetting(key, next);
+                settings(p);
+            });
+        }
+        // how far the drawn rails stick out of the ground (the trains go up and down with them)
+        RailRenderer track = rail.track();
+        int px = (int) Math.round((track.railTop() + track.lift()) * 16);
+        String trackWhere = rail.settingChanged("rails.draw.lift") ? rail.t("ui-setting-in-game") : rail.t("ui-setting-from-file");
+        button(m, 15, icon(Material.GRAVEL, rail.t("ui-track-height", "px", px), rail.t("ui-track-height-lore"),
+                rail.t("ui-track-height-step-lore"), trackWhere), e -> {
+            int next = Math.max(1, Math.min(16, px + (e.isRightClick() ? -1 : 1)));
+            rail.changeSetting("rails.draw.lift", next / 16.0 - track.railTop());
+            settings(p);
+        });
+        button(m, 16, icon(Material.WATER_BUCKET, rail.t("ui-settings-reset"), rail.t("ui-settings-reset-lore")), e -> {
+            rail.resetSettings();
+            settings(p);
+        });
+        back(m, 22, this::open);
+        p.openInventory(m.inventory);
+    }
+
     // ------------------------------------------------------------ the tool
 
     public void openTool(Player p) {
         Menu m = menu(rail.t("ui-tool-title"), 3);
         int slot = 0;
-        Material[] icons = {Material.RAIL, Material.LIGHT_BLUE_CONCRETE, Material.ORANGE_CONCRETE, Material.DETECTOR_RAIL,
-                Material.SUGAR, Material.BARRIER, Material.BOOK};
+        Material[] icons = {Material.RAIL, Material.LIGHT_BLUE_CONCRETE, Material.ORANGE_CONCRETE, Material.RED_CONCRETE,
+                Material.DETECTOR_RAIL, Material.SUGAR, Material.BARRIER, Material.BOOK};
         for (RailTool.Mode mode : RailTool.Mode.values()) {
             String key = mode.name().toLowerCase(Locale.ROOT);
             button(m, slot, icon(icons[slot], rail.t("mode-" + key), rail.t("mode-" + key + "-lore")), e -> {
@@ -480,18 +524,31 @@ public final class Dashboard implements Listener {
             rail.changed();
             openDepot(p, d);
         });
-        button(m, 15, icon(d.repeat ? Material.REPEATER : Material.COMPARATOR, rail.t("ui-repeat", "state", d.repeat ? rail.t("ui-on") : rail.t("ui-off")),
-                rail.t("ui-repeat-lore")), e -> {
-            d.repeat = !d.repeat;
+        if (!d.spawn) {
+            button(m, 15, icon(d.repeat ? Material.REPEATER : Material.COMPARATOR, rail.t("ui-repeat", "state", d.repeat ? rail.t("ui-on") : rail.t("ui-off")),
+                    rail.t("ui-repeat-lore")), e -> {
+                d.repeat = !d.repeat;
+                rail.changed();
+                openDepot(p, d);
+            });
+        }
+        button(m, 16, icon(d.spawn ? Material.END_CRYSTAL : Material.CHEST_MINECART,
+                rail.t("ui-new-trains", "state", d.spawn ? rail.t("ui-new-trains-on") : rail.t("ui-new-trains-off")),
+                rail.t("ui-new-trains-lore")), e -> {
+            d.spawn = !d.spawn;
+            rail.simulator().clear(d);
             rail.changed();
+            rail.simulator().check(d);
             openDepot(p, d);
         });
         String problem = rail.simulator().problem(d);
-        button(m, 19, icon(Material.EMERALD, rail.t("ui-deploy"), rail.t("ui-deploy-lore")), e -> {
-            int n = rail.simulator().deploy(d, System.currentTimeMillis());
-            rail.plugin().msg().send(p, "rail.deployed", "count", n, "depot", d.name);
-            openDepot(p, d);
-        });
+        if (!d.spawn) {
+            button(m, 19, icon(Material.EMERALD, rail.t("ui-deploy"), rail.t("ui-deploy-lore")), e -> {
+                int n = rail.simulator().deploy(d, System.currentTimeMillis());
+                rail.plugin().msg().send(p, "rail.deployed", "count", n, "depot", d.name);
+                openDepot(p, d);
+            });
+        }
         button(m, 20, icon(Material.TNT, rail.t("ui-clear"), rail.t("ui-clear-lore")), e -> {
             int n = rail.simulator().clear(d);
             rail.plugin().msg().send(p, "rail.cleared", "count", n, "depot", d.name);

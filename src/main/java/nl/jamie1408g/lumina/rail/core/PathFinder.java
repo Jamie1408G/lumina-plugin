@@ -39,7 +39,7 @@ public final class PathFinder {
     /** Where the head of a train of a given length stops on a platform or siding rail. */
     public static double stopPoint(Rail rail, boolean forward, double trainLength) {
         double len = rail.length();
-        if (rail.type == RailType.SIDING) {
+        if (rail.type == RailType.SIDING || rail.type == RailType.DESTROY) {
             double margin = Math.min(0.5, len / 4);
             return forward ? len - margin : margin;
         }
@@ -164,19 +164,33 @@ public final class PathFinder {
 
     // ------------------------------------------------------------ whole trips
 
-    /** One place the train has to get to: a platform or the siding. */
+    /** One place the train has to get to: a platform, the siding, or any of the destroy tracks. */
     private static final class Target {
         final Rail rail;
         final Platform platform;
         final Route route;
         final boolean terminus;
         Route departsAs;
+        /** Rails that will all do (the destroy tracks); null = just {@link #rail}. */
+        List<Rail> options;
 
         Target(Rail rail, Platform platform, Route route, boolean terminus) {
             this.rail = rail;
             this.platform = platform;
             this.route = route;
             this.terminus = terminus;
+        }
+
+        List<Rail> rails() {
+            return options == null ? List.of(rail) : options;
+        }
+
+        String what() {
+            if (options != null) {
+                return "a destroy track";
+            }
+            return platform == null ? "the siding"
+                    : "platform " + (platform.station.isEmpty() ? "#" + platform.railId : platform.station);
         }
     }
 
@@ -190,10 +204,9 @@ public final class PathFinder {
         /** Drives on to each target in turn. Returns false (and sets the problem) if one can't be reached. */
         boolean visit(List<Target> list) {
             for (Target t : list) {
-                Leg leg = leg(at, run, List.of(t.rail), length);
+                Leg leg = leg(at, run, t.rails(), length);
                 if (leg == null) {
-                    it.problem = "no way from " + describe(at) + " to " + (t.platform == null ? "the siding"
-                            : "platform " + (t.platform.station.isEmpty() ? "#" + t.platform.railId : t.platform.station));
+                    it.problem = "no way from " + describe(at) + " to " + t.what();
                     return false;
                 }
                 if (leg.newRun != null) {
@@ -222,30 +235,8 @@ public final class PathFinder {
      */
     public Itinerary plan(Depot depot, Rail siding, Position parked, TrainSpec spec) {
         Itinerary it = new Itinerary();
-        List<Target> targets = new ArrayList<>();
-        for (long routeId : depot.routes) {
-            Route route = net.route(routeId);
-            if (route == null) {
-                continue;
-            }
-            for (int i = 0; i < route.platforms.size(); i++) {
-                Platform p = net.platform(route.platforms.get(i));
-                Rail r = p == null ? null : net.rail(p.railId);
-                if (r == null) {
-                    it.problem = "route " + route.name + " has a platform that no longer exists";
-                    return it;
-                }
-                Target t = new Target(r, p, route, i == route.platforms.size() - 1);
-                Target prev = targets.isEmpty() ? null : targets.get(targets.size() - 1);
-                if (prev != null && prev.rail == r) {
-                    prev.departsAs = route; // the same platform twice in a row: one stop
-                    continue;
-                }
-                targets.add(t);
-            }
-        }
-        if (targets.isEmpty()) {
-            it.problem = "the depot has no routes with platforms";
+        List<Target> targets = targets(depot.routes, it);
+        if (targets == null) {
             return it;
         }
         boolean roundTrip = targets.size() > 1 && targets.get(0).rail == targets.get(targets.size() - 1).rail;
@@ -283,6 +274,71 @@ public final class PathFinder {
             // it turned round straight away: the loop starts with that run
             it.runs.remove(it.loopFrom);
         }
+        return it;
+    }
+
+    /** The platforms of routes in order, as targets; null (with the problem set) when one is missing. */
+    private List<Target> targets(List<Long> routeIds, Itinerary it) {
+        List<Target> targets = new ArrayList<>();
+        for (long routeId : routeIds) {
+            Route route = net.route(routeId);
+            if (route == null) {
+                continue;
+            }
+            for (int i = 0; i < route.platforms.size(); i++) {
+                Platform p = net.platform(route.platforms.get(i));
+                Rail r = p == null ? null : net.rail(p.railId);
+                if (r == null) {
+                    it.problem = "route " + route.name + " has a platform that no longer exists";
+                    return null;
+                }
+                Target t = new Target(r, p, route, i == route.platforms.size() - 1);
+                Target prev = targets.isEmpty() ? null : targets.get(targets.size() - 1);
+                if (prev != null && prev.rail == r) {
+                    prev.departsAs = route; // the same platform twice in a row: one stop
+                    continue;
+                }
+                targets.add(t);
+            }
+        }
+        if (targets.isEmpty()) {
+            it.problem = "the depot has no routes with platforms";
+            return null;
+        }
+        return targets;
+    }
+
+    /**
+     * Plans the trip of a new train (a depot with new trains): from where it starts in a siding over
+     * one route, then on to the nearest destroy track, where it is removed.
+     */
+    public Itinerary planOneWay(Route route, Position start, TrainSpec spec) {
+        Itinerary it = new Itinerary();
+        List<Target> targets = targets(List.of(route.id), it);
+        if (targets == null) {
+            return it;
+        }
+        List<Rail> destroy = net.destroyRails(start.rail().world());
+        if (destroy.isEmpty()) {
+            it.problem = "there is no destroy track";
+            return it;
+        }
+        Cursor c = new Cursor();
+        c.it = it;
+        c.length = spec.totalLength();
+        c.at = start;
+        c.run = new Run();
+        for (Piece p : underTrain(start, c.length)) {
+            c.run.add(p);
+        }
+        c.run.startAt = c.run.length();
+        it.runs.add(c.run);
+        if (!c.visit(targets)) {
+            return it;
+        }
+        Target end = new Target(destroy.get(0), null, null, false);
+        end.options = destroy;
+        c.visit(List.of(end));
         return it;
     }
 
@@ -355,7 +411,12 @@ public final class PathFinder {
     }
 
     private static String describe(Position p) {
-        return p.rail().type == RailType.SIDING ? "the siding" : p.rail().type == RailType.PLATFORM ? "a platform" : "the track";
+        return switch (p.rail().type) {
+            case SIDING -> "the siding";
+            case PLATFORM -> "a platform";
+            case DESTROY -> "a destroy track";
+            default -> "the track";
+        };
     }
 
     /**

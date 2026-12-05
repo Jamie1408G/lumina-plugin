@@ -18,6 +18,8 @@ public class RailTest {
         curves();
         shuttle();
         loop();
+        newTrains();
+        screens();
         System.out.println("all railway tests passed");
     }
 
@@ -147,6 +149,165 @@ public class RailTest {
             sim.tick(0.1, now);
         }
         check(t.state() != null, "still running with 100 ms steps");
+    }
+
+    /**
+     * Two depots with new trains, one at each end of a line with two tracks: every headway each
+     * sends a new train, which runs its route once and is removed on the destroy track at the
+     * other end.
+     */
+    static void newTrains() {
+        RailNetwork net = new RailNetwork();
+        // eastbound track (z 0): siding, LM1, LM2, destroy track
+        Node[] e = new Node[8];
+        double[] ex = {-160, -80, 0, 80, 600, 680, 760, 880};
+        for (int i = 0; i < 8; i++) e[i] = net.addNode("w", new Vec3(ex[i], 64, 0), 90);
+        Rail sidingE = net.connect(e[0], e[1], RailType.SIDING, 40);
+        net.connect(e[1], e[2], RailType.NORMAL, 60);
+        Rail lm1e = net.connect(e[2], e[3], RailType.PLATFORM, 60);
+        net.connect(e[3], e[4], RailType.NORMAL, 80);
+        Rail lm2e = net.connect(e[4], e[5], RailType.PLATFORM, 60);
+        net.connect(e[5], e[6], RailType.NORMAL, 60);
+        net.connect(e[6], e[7], RailType.DESTROY, 40);
+        // westbound track (z 20): siding, LM2, LM1, destroy track
+        Node[] w = new Node[8];
+        double[] wx = {880, 760, 680, 600, 80, 0, -80, -160};
+        for (int i = 0; i < 8; i++) w[i] = net.addNode("w", new Vec3(wx[i], 64, 20), 90);
+        Rail sidingW = net.connect(w[0], w[1], RailType.SIDING, 40);
+        net.connect(w[1], w[2], RailType.NORMAL, 60);
+        Rail lm2w = net.connect(w[2], w[3], RailType.PLATFORM, 60);
+        net.connect(w[3], w[4], RailType.NORMAL, 80);
+        Rail lm1w = net.connect(w[4], w[5], RailType.PLATFORM, 60);
+        net.connect(w[5], w[6], RailType.NORMAL, 60);
+        net.connect(w[6], w[7], RailType.DESTROY, 40);
+        net.platform(lm1e.id).station = "LM1";
+        net.platform(lm2e.id).station = "LM2";
+        net.platform(lm1w.id).station = "LM1";
+        net.platform(lm2w.id).station = "LM2";
+        Route east = net.addRoute("east");
+        east.platforms.add(lm1e.id);
+        east.platforms.add(lm2e.id);
+        Route west = net.addRoute("west");
+        west.platforms.add(lm2w.id);
+        west.platforms.add(lm1w.id);
+        // one depot at each start, each with its own siding and route
+        Depot depotE = net.addDepot("west end");
+        depotE.spawn = true;
+        depotE.headwaySeconds = 50;
+        depotE.routes.add(east.id);
+        net.siding(sidingE.id).depotId = depotE.id;
+        Depot depotW = net.addDepot("east end");
+        depotW.spawn = true;
+        depotW.headwaySeconds = 50;
+        depotW.routes.add(west.id);
+        net.siding(sidingW.id).depotId = depotW.id;
+
+        TrainSpec spec = spec();
+        Simulator sim = new Simulator(net, k -> spec);
+        check(sim.check(depotE) == null && sim.check(depotW) == null,
+                "new-train trips can be planned: " + sim.check(depotE) + " / " + sim.check(depotW));
+        check(sim.deploy(depotE, 0) == 0, "nothing waits in the sidings");
+        Set<Long> seen = new HashSet<>();
+        int[] removedOk = {0, 0};
+        sim.setListener(new Simulator.Listener() {
+            @Override
+            public void removed(Train t) {
+                double len = t.spec.totalLength();
+                var run = t.currentRun();
+                RailType head = run.pieces.get(run.pieceIndex(t.head())).rail.type;
+                RailType tail = run.pieces.get(run.pieceIndex(t.head() - len + 0.01)).rail.type;
+                removedOk[head == RailType.DESTROY && tail == RailType.DESTROY ? 0 : 1]++;
+            }
+        });
+        long now = 0;
+        double closest = Double.MAX_VALUE;
+        int most = 0;
+        boolean predicted = false;
+        for (int i = 0; i < 20 * 900; i++) {
+            now += 50;
+            sim.tick(0.05, now);
+            List<Train> list = new ArrayList<>(sim.trains());
+            most = Math.max(most, list.size());
+            for (Train t : list) {
+                seen.add(t.id);
+            }
+            for (int x = 0; x < list.size(); x++) {
+                for (int y = x + 1; y < list.size(); y++) {
+                    Train p = list.get(x), q = list.get(y);
+                    double len = spec.totalLength();
+                    for (double d = 0; d <= len; d += 2) {
+                        for (double d2 = 0; d2 <= len; d2 += 2) {
+                            closest = Math.min(closest, p.pointBehind(d).distance(q.pointBehind(d2)));
+                        }
+                    }
+                }
+            }
+            if (i == 20 * 30) {
+                for (Simulator.Arrival arr : sim.arrivals(lm2e.id, 3600, 10)) {
+                    predicted |= arr.train() == null;
+                }
+            }
+        }
+        System.out.println("     " + seen.size() + " trains made, " + removedOk[0] + " removed on the destroy track, at most "
+                + most + " at once");
+        check(seen.size() >= 34 && seen.size() <= 38, "a new train every 50 s at each end (" + seen.size() + " in 900 s)");
+        check(removedOk[0] >= 26 && removedOk[1] == 0, "trains are removed once fully on the destroy track");
+        check(most <= 14, "trains don't pile up (" + most + " at most)");
+        check(closest > 15, "trains never touch (closest " + Math.round(closest * 10) / 10.0 + " blocks, tracks 20 apart)");
+        check(predicted, "PIDS also shows trains that haven't been made yet");
+    }
+
+    /** The live door screens: turned the right way, and every layout fits the screen and the displays. */
+    static void screens() {
+        Vec3 r = new Vec3(0, 0, -1), u = new Vec3(-0.70711, 0.70711, 0).normalize(), n = r.cross(u);
+        Quat q = Quat.fromBasis(r, u, n);
+        check(near(q.rotate(new Vec3(1, 0, 0)), r) && q.rotate(new Vec3(0, 1, 0)).distance(u) < 1e-6
+                && q.rotate(new Vec3(0, 0, 1)).distance(n) < 1e-6, "text turned onto a tilted screen");
+        DrmdLayout.Stn a = new DrmdLayout.Stn("LM1", "Tanjong Gateway");
+        DrmdLayout.Stn b = new DrmdLayout.Stn("LM2", "Civic Skyline");
+        b.changes.add(new String[]{"CTL", "CrossTown Line", "#0095DA"});
+        b.changes.add(new String[]{"EWL", "East West Line", "#00953B"});
+        b.places = "Civic Square, Skyline Plaza and a very long list of places nobody can read";
+        DrmdLayout.Stn c = new DrmdLayout.Stn("LM3", "A Station With A Really Very Long Name Indeed");
+        int most = 0;
+        boolean fits = true;
+        for (String state : new String[]{"map", "arriving", "open", "closing", "warning", "idle"}) {
+            for (boolean left : new boolean[]{true, false}) {
+                for (int v = 0; v < 3; v++) {
+                    DrmdLayout.Data d = new DrmdLayout.Data();
+                    d.state = state;
+                    d.aheadLeft = left;
+                    d.doorsHere = left;
+                    d.lineCode = "LML";
+                    d.lineName = "Lumina Line";
+                    d.dest = c;
+                    d.prev = v == 0 ? null : a;
+                    d.next = b;
+                    d.after = v == 2 ? null : c;
+                    d.prev2 = v == 2 ? a : null;
+                    List<DrmdLayout.El> els = DrmdLayout.layout(d);
+                    most = Math.max(most, els.size());
+                    for (DrmdLayout.El e : els) {
+                        double w = e.rect ? e.w : e.k * e.u;
+                        double y = e.rect ? e.y : e.base;
+                        if (e.x < -0.5 || e.x + w > DrmdLayout.W + 0.5 || y < -0.5 || y > DrmdLayout.H) {
+                            fits = false;
+                            System.out.println("     off the screen: " + state + " " + e);
+                        }
+                    }
+                }
+            }
+        }
+        check(fits, "every screen layout stays on the screen");
+        check(most <= 20, "a screen needs at most 20 displays (" + most + ")");
+        int w = 0;
+        for (char ch : "Civic Skyline".toCharArray()) {
+            w += DrmdFont.advance(ch, true);
+        }
+        check(w == DrmdFont.width("Civic Skyline", true) && w > 200, "text widths in the DRMD font (" + w + " units)");
+        // the door arrows flash red / pink every 7 ticks, starting red
+        TrainSpec sp = TrainSpec.placeholder();
+        check(sp.closingArrowsRed(0) && !sp.closingArrowsRed(7 / 20.0) && sp.closingArrowsRed(14 / 20.0), "door arrows flash red and pink");
     }
 
     /** A circle with two platforms and three trains going round: they must keep their distance. */

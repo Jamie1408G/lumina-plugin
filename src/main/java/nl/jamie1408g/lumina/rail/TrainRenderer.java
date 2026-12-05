@@ -38,25 +38,53 @@ import java.util.UUID;
 public final class TrainRenderer implements Listener {
 
     private final RailService rail;
+    private final LiveScreens live;
     private final Map<Long, View> views = new HashMap<>();
     private Set<String> screenModels = new HashSet<>();
 
     private static final class PartView {
         final Fake fake;
         final Part part;
+        /** For a display drawn over a screen while the doors close; null for a normal part. */
+        final TrainSpec.Overlay overlay;
         String model;
+        /** The quarter second of the closing animation it was last sent for, and which run. */
+        int segment = Integer.MIN_VALUE;
+        int run = -1;
 
         PartView(Fake fake, Part part) {
+            this(fake, part, null);
+        }
+
+        PartView(Fake fake, Part part, TrainSpec.Overlay overlay) {
             this.fake = fake;
             this.part = part;
-            this.model = part.model;
+            this.overlay = overlay;
+            this.model = overlay == null ? part.model : overlay.model;
         }
     }
+
+    /** Ticks between the places sent for the closing animation; the client glides in between. */
+    private static final int SEGMENT_TICKS = 5;
 
     private static final class CarView {
         final Fake carrier = Fake.carrier();
         final List<PartView> parts = new ArrayList<>();
         int[] ids;
+        /** Live screens (texts on the door screens), only for players close to this car. */
+        final List<LiveScreens.Screen> screens = new ArrayList<>();
+        Part screenPart;
+        final Set<UUID> liveViewers = new HashSet<>();
+        int[] allIds;
+        Quat lastFrame;
+
+        Iterable<Fake> liveFakes() {
+            List<Fake> all = new ArrayList<>();
+            for (LiveScreens.Screen sc : screens) {
+                all.addAll(List.of(sc.pool));
+            }
+            return all;
+        }
     }
 
     private static final class View {
@@ -79,10 +107,42 @@ public final class TrainRenderer implements Listener {
                     if (f != null) {
                         cv.parts.add(new PartView(f, part));
                     }
+                    if ("screen".equals(part.role)) {
+                        for (TrainSpec.Overlay o : spec.closingOverlays) {
+                            Material m = Material.matchMaterial(part.value);
+                            Fake of = Fake.item(Fake.modelItem(m == null ? Material.STRUCTURE_VOID : m, o.model, -1), context(part.display));
+                            of.setBrightness(part.brightness);
+                            of.setViewRange(4f);
+                            of.setVisible(false);
+                            cv.parts.add(new PartView(of, part, o));
+                        }
+                    }
                 }
                 cv.ids = new int[cv.parts.size()];
                 for (int i = 0; i < cv.ids.length; i++) {
                     cv.ids[i] = cv.parts.get(i).fake.id;
+                }
+                if (spec.liveScreens) {
+                    for (Part part : spec.parts) {
+                        if ("screen".equals(part.role) && part.on(car, spec.cars)) {
+                            cv.screenPart = part;
+                            for (double[] g : spec.liveScreenPlaces) {
+                                cv.screens.add(new LiveScreens.Screen(g));
+                            }
+                            break;
+                        }
+                    }
+                }
+                cv.allIds = cv.ids;
+                if (!cv.screens.isEmpty()) {
+                    List<Integer> all = new ArrayList<>();
+                    for (int id : cv.ids) {
+                        all.add(id);
+                    }
+                    for (Fake f : cv.liveFakes()) {
+                        all.add(f.id);
+                    }
+                    cv.allIds = all.stream().mapToInt(Integer::intValue).toArray();
                 }
                 cars[car] = cv;
             }
@@ -108,6 +168,11 @@ public final class TrainRenderer implements Listener {
                 for (PartView pv : cv.parts) {
                     pv.fake.hide(p);
                 }
+                if (cv.liveViewers.remove(p.getUniqueId())) {
+                    for (Fake f : cv.liveFakes()) {
+                        f.hide(p);
+                    }
+                }
             }
         }
 
@@ -116,6 +181,11 @@ public final class TrainRenderer implements Listener {
                 cv.carrier.flush(online);
                 for (PartView pv : cv.parts) {
                     pv.fake.flush(online);
+                }
+                if (!cv.liveViewers.isEmpty()) {
+                    for (Fake f : cv.liveFakes()) {
+                        f.flush(online);
+                    }
                 }
             }
         }
@@ -126,6 +196,10 @@ public final class TrainRenderer implements Listener {
                 for (PartView pv : cv.parts) {
                     pv.fake.destroy(online);
                 }
+                for (Fake f : cv.liveFakes()) {
+                    f.destroy(online);
+                }
+                cv.liveViewers.clear();
             }
         }
 
@@ -135,16 +209,86 @@ public final class TrainRenderer implements Listener {
                 for (PartView pv : cv.parts) {
                     pv.fake.forget(player);
                 }
+                cv.liveViewers.remove(player);
+                for (Fake f : cv.liveFakes()) {
+                    f.forget(player);
+                }
+            }
+        }
+
+        /** Shows the screen texts of the cars a player is close to, and takes them away further off. */
+        void liveVisibility(List<Player> near) {
+            for (CarView cv : cars) {
+                if (cv.screens.isEmpty()) {
+                    continue;
+                }
+                double distance = train.spec.liveScreenDistance;
+                for (Player p : near) {
+                    boolean close = TrainRenderer.near(p, cv.carrier.pos(), distance);
+                    boolean has = cv.liveViewers.contains(p.getUniqueId());
+                    if (close && !has) {
+                        for (Fake f : cv.liveFakes()) {
+                            f.spawnAt(cv.carrier.pos());
+                            f.show(p);
+                        }
+                        Fake.mount(p, cv.carrier.id, cv.allIds);
+                        cv.liveViewers.add(p.getUniqueId());
+                    } else if (!close && has) {
+                        for (Fake f : cv.liveFakes()) {
+                            f.hide(p);
+                        }
+                        Fake.mount(p, cv.carrier.id, cv.ids);
+                        cv.liveViewers.remove(p.getUniqueId());
+                    }
+                }
             }
         }
     }
 
     public TrainRenderer(RailService rail) {
         this.rail = rail;
+        this.live = new LiveScreens(rail);
     }
 
     public void load(YamlConfiguration config) {
-        screenModels = new HashSet<>(config.getStringList("screen-models"));
+        live.loadLabels();
+        for (View v : views.values()) {
+            for (CarView cv : v.cars) {
+                for (LiveScreens.Screen sc : cv.screens) {
+                    sc.signature = ""; // draw again with the new texts
+                }
+            }
+        }
+        screenModels = new HashSet<>();
+        for (String entry : config.getStringList("screen-models")) {
+            expand(entry, screenModels);
+        }
+    }
+
+    /** Model names from a pattern: {a,b} is each of a and b, {0..9} each number from 0 to 9. */
+    static void expand(String pattern, Set<String> out) {
+        int open = pattern.indexOf('{');
+        int close = open < 0 ? -1 : pattern.indexOf('}', open);
+        if (close < 0) {
+            out.add(pattern);
+            return;
+        }
+        String head = pattern.substring(0, open), body = pattern.substring(open + 1, close), tail = pattern.substring(close + 1);
+        int dots = body.indexOf("..");
+        if (dots > 0 && body.indexOf(',') < 0) {
+            try {
+                int from = Integer.parseInt(body.substring(0, dots).trim()), to = Integer.parseInt(body.substring(dots + 2).trim());
+                for (int i = from; i <= to && i - from < 10000; i++) {
+                    expand(head + i + tail, out);
+                }
+                return;
+            } catch (NumberFormatException ignored) {
+                // not a range: treat it as a list
+            }
+        }
+        for (String option : body.split(",", -1)) {
+            expand(head + option.trim() + tail, out);
+        }
     }
 
     static Fake make(Part part) {
@@ -212,7 +356,16 @@ public final class TrainRenderer implements Listener {
     public static CarPose pose(Train t, int physicalCar) {
         Vec3[] c = t.car(logical(t, physicalCar));
         Vec3 fwd = t.flipped() ? c[1].mul(-1) : c[1];
-        return new CarPose(c[0], fwd, (float) fwd.yaw(), (float) fwd.pitch());
+        return new CarPose(c[0].add(new Vec3(0, lift(t.spec), 0)), fwd, (float) fwd.yaw(), (float) fwd.pitch());
+    }
+
+    /** Height of the drawn rail heads above the rail line (blocks); NaN when no track is drawn. */
+    static volatile double railHeads = Double.NaN;
+
+    /** How far a train is raised (or lowered) so its wheels stand on the drawn rails. */
+    public static double lift(TrainSpec spec) {
+        double heads = railHeads;
+        return Double.isNaN(heads) ? 0 : heads - spec.wheelHeight;
     }
 
     /** Which sides of a train open at a stop: {left, right} of the physical front. */
@@ -267,6 +420,7 @@ public final class TrainRenderer implements Listener {
             for (Player p : near) {
                 v.show(p);
             }
+            v.liveVisibility(near);
             v.flush(online);
         }
         for (Long id : new ArrayList<>(views.keySet())) {
@@ -289,6 +443,16 @@ public final class TrainRenderer implements Listener {
         boolean flashing = phase == DoorPhase.WARNING ? (now / 500) % 2 == 0
                 : phase == DoorPhase.CLOSING && (now / 125) % 2 == 0;
         String screen = screenModel(t);
+        // the door bars on the screens while the doors close (from the warning until they're shut)
+        // (live screens: whenever the screen says Doors Closing, whatever the stations; pictures:
+        // only when there is a picture for this stop)
+        boolean closingNow = t.state() == Train.State.STOPPED && (phase == DoorPhase.WARNING || phase == DoorPhase.CLOSING)
+                && t.stop() != null && t.stop().platform != null && rail.shownRoute(t) != null;
+        boolean closingShown = !spec.closingOverlays.isEmpty() && closingNow
+                && (spec.liveScreens || (screen != null && !screen.equals(spec.screenOff)));
+        double window = Math.max(0.5, spec.doorWarnSeconds + spec.doorMoveSeconds);
+        double elapsed = Math.max(0, t.secondsSinceWarning());
+        LiveScreens.State liveState = null;
         for (int car = 0; car < n; car++) {
             CarView cv = v.cars[car];
             CarPose pose = pose(t, car);
@@ -298,6 +462,10 @@ public final class TrainRenderer implements Listener {
             boolean leading = (car == 0 && !t.flipped()) || (car == n - 1 && t.flipped());
             boolean trailing = (car == n - 1 && !t.flipped()) || (car == 0 && t.flipped());
             for (PartView pv : cv.parts) {
+                if (pv.overlay != null) {
+                    overlay(pv, frame, spec, closingShown, elapsed, window);
+                    continue;
+                }
                 Part part = pv.part;
                 double dz = 0;
                 boolean visible = true;
@@ -314,7 +482,7 @@ public final class TrainRenderer implements Listener {
                     case "light-front" -> visible = leading;
                     case "light-rear" -> visible = trailing;
                     case "screen" -> {
-                        visible = screen != null;
+                        visible = screen != null && cv.screens.isEmpty();
                         if (screen != null && !screen.equals(pv.model)) {
                             pv.model = screen;
                             Material m = Material.matchMaterial(part.value);
@@ -334,7 +502,7 @@ public final class TrainRenderer implements Listener {
                     int logical = logical(t, car);
                     boolean logicalFront = front != t.flipped();
                     double behind = spec.carFront(logical) + (logicalFront ? spec.bogieInset : spec.carLength - spec.bogieInset);
-                    Vec3 point = t.pointBehind(behind);
+                    Vec3 point = t.pointBehind(behind).add(new Vec3(0, lift(spec), 0));
                     Vec3 dir = t.directionBehind(behind);
                     if (t.flipped()) {
                         dir = dir.mul(-1);
@@ -342,7 +510,125 @@ public final class TrainRenderer implements Listener {
                     place(pv.fake, part, point.sub(pose.center()), Quat.euler(dir.yaw(), dir.pitch(), 0), dz);
                 }
             }
+            if (!cv.screens.isEmpty() && !cv.liveViewers.isEmpty()) {
+                if (liveState == null) {
+                    liveState = live.state(t);
+                }
+                drawLive(cv, t, liveState, frame, interp, now);
+            }
         }
+    }
+
+    /** The live screens of a car: laid out again when what they show changes, the arrow every half second. */
+    private void drawLive(CarView cv, Train t, LiveScreens.State state, Quat frame, int interp, long now) {
+        TrainSpec spec = t.spec;
+        Part sp = cv.screenPart;
+        Quat partTurn = Quat.euler(sp.yaw, sp.pitch, sp.roll);
+        Quat rot = frame.mul(partTurn);
+        Vec3 base = frame.rotate(new Vec3(sp.x, sp.y, sp.z));
+        boolean turned = cv.lastFrame == null || !cv.lastFrame.near(frame, 1e-12);
+        cv.lastFrame = frame;
+        long step = now / (LiveScreens.MOVE_TICKS * 50L);
+        String key = state.key + "|" + t.flipped();
+        for (LiveScreens.Screen sc : cv.screens) {
+            boolean fresh = !key.equals(sc.signature);
+            if (fresh) {
+                sc.signature = key;
+                sc.els = nl.jamie1408g.lumina.rail.core.DrmdLayout.layout(live.data(state, spec, sc, partTurn, t.flipped()));
+            }
+            boolean moveNow = fresh || step != sc.moveStep;
+            if (moveNow) {
+                sc.moveStep = step;
+                sc.progress = state.progress;
+            }
+            if (fresh || moveNow || turned) {
+                live.apply(sc, spec, base, rot, sc.progress, interp, fresh ? 0 : LiveScreens.MOVE_TICKS);
+            }
+        }
+    }
+
+    /**
+     * A display over the screens while the doors close. It is sent where it has to be at the end of
+     * each quarter second, with the time to get there, and the client slides it there smoothly.
+     */
+    private static void overlay(PartView pv, Quat frame, TrainSpec spec, boolean shown, double elapsed, double window) {
+        TrainSpec.Overlay o = pv.overlay;
+        if (!o.flashModel.isEmpty()) {
+            // the arrows flash red and pink on the server's clock, so the title can flash with them
+            String model = !shown || spec.closingArrowsRed(elapsed) ? o.model : o.flashModel;
+            if (!model.equals(pv.model)) {
+                pv.model = model;
+                Material m = Material.matchMaterial(pv.part.value);
+                pv.fake.setItem(Fake.modelItem(m == null ? Material.STRUCTURE_VOID : m, model, -1));
+            }
+        }
+        if (!shown) {
+            // waits, hidden, where the animation starts
+            pv.run = -1;
+            pv.segment = Integer.MIN_VALUE;
+            pv.fake.setVisible(false);
+            pv.fake.setTransformTicks(0);
+            placeOverlay(pv, frame, spec, 0);
+            return;
+        }
+        // the bars can close more than once in that time (repeat), each run as long
+        double cycle = window / spec.closingRepeat;
+        int run = (int) Math.min(spec.closingRepeat - 1, Math.floor(elapsed / cycle));
+        if (spec.closingWarning(elapsed)) {
+            // the warning: the bars stay open at the edges and only their red arrows flash
+            // (the arrows' texture flashes by itself)
+            pv.run = -1;
+            pv.segment = Integer.MIN_VALUE;
+            pv.fake.setTransformTicks(0);
+            placeOverlay(pv, frame, spec, 0);
+            pv.fake.setVisible(true);
+            return;
+        }
+        double local = elapsed - run * cycle;
+        if (pv.run >= 0 && run != pv.run) {
+            // the next run starts: jump back to the start now, slide on from there next tick
+            pv.run = run;
+            pv.segment = Integer.MIN_VALUE;
+            pv.fake.setTransformTicks(0);
+            placeOverlay(pv, frame, spec, 0);
+            return;
+        }
+        pv.run = run;
+        int segment = (int) Math.floor(local * 20 / SEGMENT_TICKS);
+        if (segment == pv.segment) {
+            return;
+        }
+        pv.segment = segment;
+        double target = Math.min(cycle, (segment + 1) * SEGMENT_TICKS / 20.0);
+        int ticks = (int) Math.max(1, Math.round((target - local) * 20));
+        // each run waits a moment (pause) with the bars open, then they close in the rest of it
+        double pause = Math.min(spec.closingPause, cycle * 0.9);
+        double moving = Math.max(0, target - pause) / (cycle - pause);
+        placeOverlay(pv, frame, spec, spec.closingAt(moving));
+        pv.fake.setTransformTicks(ticks);
+        pv.fake.setVisible(true);
+    }
+
+    /**
+     * Places an overlay {@code along} (0-1) of the way: slid along the screen, or stretched from a
+     * screen edge. Item models are drawn turned round, so the model's z is the display's -z.
+     */
+    private static void placeOverlay(PartView pv, Quat frame, TrainSpec spec, double along) {
+        Part part = pv.part;
+        TrainSpec.Overlay o = pv.overlay;
+        Quat rot = frame.mul(Quat.euler(part.yaw, part.pitch, part.roll));
+        Vec3 t = frame.rotate(new Vec3(part.x, part.y, part.z));
+        double travel = spec.closingTravel * along;
+        Vec3 scale = new Vec3(part.sx, part.sy, part.sz);
+        if (Double.isNaN(o.pivot)) {
+            t = t.add(rot.rotate(new Vec3(0, 0, -o.move * travel * part.sz)));
+        } else {
+            double s = (o.width + travel) / o.width;
+            double pivot = -o.pivot * part.sz;
+            t = t.add(rot.rotate(new Vec3(0, 0, pivot * (1 - s))));
+            scale = new Vec3(part.sx, part.sy, part.sz * s);
+        }
+        pv.fake.setTransform(t, rot, scale);
     }
 
     /** The screen model a train shows now, or null for none. */
@@ -357,6 +643,7 @@ public final class TrainRenderer implements Listener {
         String side = "";
         String here = "", next = "";
         int frame = 0;
+        int progress = 0;
         if (t.state() == Train.State.PARKED || stop == null || route == null) {
             template = spec.screenOff;
         } else if (t.state() == Train.State.STOPPED) {
@@ -366,7 +653,10 @@ public final class TrainRenderer implements Listener {
             DoorPhase phase = t.doorPhase();
             if (phase == DoorPhase.WARNING || phase == DoorPhase.CLOSING) {
                 template = spec.screenClosing;
-                frame = (int) Math.min(spec.screenClosingFrames - 1, Math.max(0, t.secondsSinceWarning()));
+                // the closing animation runs from the warning until the doors are shut
+                double window = Math.max(0.5, spec.doorWarnSeconds + spec.doorMoveSeconds);
+                frame = (int) Math.min(spec.screenClosingFrames - 1,
+                        Math.max(0, Math.floor(t.secondsSinceWarning() / window * spec.screenClosingFrames)));
             } else if (phase == DoorPhase.CLOSED && t.stopTimer() > 3) {
                 if (stop.terminus && stop.departsAs == null) {
                     template = spec.screenOff;
@@ -383,11 +673,15 @@ public final class TrainRenderer implements Listener {
             boolean[] s = sidesAt(t, stop);
             side = s[0] ? "left" : "right";
             template = t.arriving() ? spec.screenArriving : spec.screenRunning;
+            // the train arrow on the route map moves with the train between the two stations
+            int steps = Math.max(1, spec.screenProgressSteps);
+            progress = (int) Math.min(steps - 1, Math.floor(t.legProgress() * steps));
         }
         Platform last = route == null || route.platforms.isEmpty() ? null
                 : rail.network().platform(route.platforms.get(route.platforms.size() - 1));
         String model = template.replace("{dest}", code(spec, last)).replace("{next}", next).replace("{here}", here)
-                .replace("{side}", side).replace("{frame}", String.valueOf(frame));
+                .replace("{side}", side).replace("{frame}", String.valueOf(frame))
+                .replace("{progress}", String.valueOf(progress));
         if (!screenModels.isEmpty() && !screenModels.contains(model)) {
             return spec.screenOff.isEmpty() ? null : spec.screenOff;
         }

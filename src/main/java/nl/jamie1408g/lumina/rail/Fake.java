@@ -168,11 +168,14 @@ public final class Fake {
     }
 
     public void setTextStyle(int background, int lineWidth, boolean shadow, int alignment) {
-        this.background = background;
-        this.lineWidth = lineWidth;
         // bit 1 shadow, bit 8/16 alignment (0 centre, 8 left, 16 right)
-        this.textFlags = (byte) ((shadow ? 1 : 0) | (alignment == 1 ? 8 : alignment == 2 ? 16 : 0));
-        metaDirty = true;
+        byte flags = (byte) ((shadow ? 1 : 0) | (alignment == 1 ? 8 : alignment == 2 ? 16 : 0));
+        if (background != this.background || lineWidth != this.lineWidth || flags != textFlags) {
+            this.background = background;
+            this.lineWidth = lineWidth;
+            this.textFlags = flags;
+            metaDirty = true;
+        }
     }
 
     public void setTransform(Vec3 translation, Vec3 scale) {
@@ -315,9 +318,9 @@ public final class Fake {
                 d.add(new EntityData<>(24, EntityDataTypes.BYTE, itemContext));
             }
             case TEXT -> {
-                d.add(new EntityData<>(23, EntityDataTypes.ADV_COMPONENT, (Component) content));
+                d.add(new EntityData<>(23, EntityDataTypes.ADV_COMPONENT, hidden ? Component.empty() : (Component) content));
                 d.add(new EntityData<>(24, EntityDataTypes.INT, lineWidth));
-                d.add(new EntityData<>(25, EntityDataTypes.INT, background));
+                d.add(new EntityData<>(25, EntityDataTypes.INT, hidden ? 0 : background));
                 d.add(new EntityData<>(26, EntityDataTypes.BYTE, (byte) -1));
                 d.add(new EntityData<>(27, EntityDataTypes.BYTE, textFlags));
             }

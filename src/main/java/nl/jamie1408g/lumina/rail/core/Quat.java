@@ -20,6 +20,27 @@ public record Quat(double x, double y, double z, double w) {
         return qy.mul(qx).mul(qz);
     }
 
+    /** The rotation that turns the x, y and z axes into these three (at right angles, unit length). */
+    public static Quat fromBasis(Vec3 bx, Vec3 by, Vec3 bz) {
+        double m00 = bx.x(), m10 = bx.y(), m20 = bx.z();
+        double m01 = by.x(), m11 = by.y(), m21 = by.z();
+        double m02 = bz.x(), m12 = bz.y(), m22 = bz.z();
+        double trace = m00 + m11 + m22;
+        if (trace > 0) {
+            double s = Math.sqrt(trace + 1) * 2;
+            return new Quat((m21 - m12) / s, (m02 - m20) / s, (m10 - m01) / s, 0.25 * s);
+        } else if (m00 > m11 && m00 > m22) {
+            double s = Math.sqrt(1 + m00 - m11 - m22) * 2;
+            return new Quat(0.25 * s, (m01 + m10) / s, (m02 + m20) / s, (m21 - m12) / s);
+        } else if (m11 > m22) {
+            double s = Math.sqrt(1 + m11 - m00 - m22) * 2;
+            return new Quat((m01 + m10) / s, 0.25 * s, (m12 + m21) / s, (m02 - m20) / s);
+        } else {
+            double s = Math.sqrt(1 + m22 - m00 - m11) * 2;
+            return new Quat((m02 + m20) / s, (m12 + m21) / s, 0.25 * s, (m10 - m01) / s);
+        }
+    }
+
     /** This rotation after {@code o} (o is applied first). */
     public Quat mul(Quat o) {
         return new Quat(

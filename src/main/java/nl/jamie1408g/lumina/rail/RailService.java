@@ -65,6 +65,16 @@ public final class RailService {
     private int defaultSpeed = 80;
     private double nodeSnap = 22.5;
     private double viewDistance = 160;
+    /** Settings changed in the game (dashboard → Settings), on top of railway.yml; kept in railway-data.yml. */
+    private final Map<String, Double> overrides = new LinkedHashMap<>();
+    private boolean overridesLoaded;
+    /** The settings that can be changed in the game: railway.yml key, default, smallest, largest. */
+    public static final String[][] GAME_SETTINGS = {
+            {"view-distance", "160", "16", "512"},
+            {"rails.draw.view-distance", "96", "16", "512"},
+            {"psd.view-distance", "96", "16", "512"},
+            {"pids.view-distance", "48", "8", "256"},
+    };
 
     public RailService(LuminaPlugin plugin) {
         this.plugin = plugin;
@@ -83,6 +93,37 @@ public final class RailService {
             plugin.saveResource("railway.yml", false);
         }
         config = YamlConfiguration.loadConfiguration(configFile);
+        // A newer railway.yml in the jar (config-version went up): the old one is put aside as
+        // railway-old.yml, so new train settings and models aren't missed.
+        java.io.InputStream stream = plugin.getResource("railway.yml");
+        if (stream != null) {
+            YamlConfiguration inJar = YamlConfiguration.loadConfiguration(new java.io.InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8));
+            int newest = inJar.getInt("config-version", 1);
+            if (config.getInt("config-version", 1) < newest) {
+                File old = new File(plugin.getDataFolder(), "railway-old.yml");
+                if (old.exists()) {
+                    old.delete();
+                }
+                if (configFile.renameTo(old)) {
+                    plugin.saveResource("railway.yml", true);
+                    config = YamlConfiguration.loadConfiguration(configFile);
+                    plugin.getLogger().info("railway.yml updated to version " + newest
+                            + "; your old one is railway-old.yml if you had changed anything.");
+                }
+            }
+        }
+        if (!overridesLoaded && dataFile.exists()) {
+            ConfigurationSection set = YamlConfiguration.loadConfiguration(dataFile).getConfigurationSection("settings");
+            if (set != null) {
+                for (String k : set.getKeys(true)) {
+                    if (!set.isConfigurationSection(k)) {
+                        overrides.put(k, set.getDouble(k));
+                    }
+                }
+            }
+        }
+        overridesLoaded = true;
+        overrides.forEach(config::set);
         enabled = config.getBoolean("enabled", true);
         defaultSpeed = config.getInt("rails.default-speed", 80);
         nodeSnap = config.getDouble("rails.node-angle-step", 22.5);
@@ -145,6 +186,7 @@ public final class RailService {
                 s.width = c.getDouble("width", 3);
                 s.height = c.getDouble("height", 3.6);
                 s.floorHeight = c.getDouble("floor-height", 1.0);
+                s.wheelHeight = c.getDouble("wheel-height", 0);
                 s.bogieInset = c.getDouble("bogie-inset", 3);
                 s.maxSpeedKmh = c.getDouble("max-speed", 90);
                 s.acceleration = Math.max(0.1, c.getDouble("acceleration", 1.0));
@@ -173,6 +215,63 @@ public final class RailService {
                     s.screenClosing = screens.getString("closing", s.screenOpen);
                     s.screenOff = screens.getString("idle", "");
                     s.screenClosingFrames = Math.max(1, screens.getInt("closing-frames", 6));
+                    s.screenProgressSteps = Math.max(1, screens.getInt("progress-steps", 10));
+                    ConfigurationSection live = screens.getConfigurationSection("live");
+                    if (live != null) {
+                        s.liveScreens = live.getBoolean("enabled", true);
+                        s.liveScreenWidth = live.getDouble("width", 1.4);
+                        s.liveScreenDistance = live.getDouble("distance", 24);
+                        for (Map<?, ?> m : live.getMapList("screens")) {
+                            double[] v = new double[9];
+                            String[] keys = {"center", "right", "up"};
+                            boolean ok = true;
+                            for (int i = 0; i < 3; i++) {
+                                Object o = m.get(keys[i]);
+                                if (!(o instanceof List<?> l) || l.size() != 3) {
+                                    ok = false;
+                                    break;
+                                }
+                                for (int j = 0; j < 3; j++) {
+                                    v[i * 3 + j] = num(l.get(j), 0);
+                                }
+                            }
+                            if (ok) {
+                                s.liveScreenPlaces.add(v);
+                            }
+                        }
+                        ConfigurationSection colors = live.getConfigurationSection("line-colors");
+                        if (colors != null) {
+                            for (String k : colors.getKeys(false)) {
+                                s.lineColors.put(k.toUpperCase(Locale.ROOT), colors.getString(k, ""));
+                            }
+                        }
+                        if (s.liveScreenPlaces.isEmpty()) {
+                            s.liveScreens = false;
+                        }
+                    }
+                    ConfigurationSection anim = screens.getConfigurationSection("closing-animation");
+                    if (anim != null) {
+                        s.closingTravel = anim.getDouble("travel", 0);
+                        s.closingRepeat = Math.max(1, Math.min(10, anim.getInt("repeat", 1)));
+                        s.closingPause = Math.max(0, anim.getDouble("pause", 0));
+                        s.closingWarningRuns = Math.max(0, anim.getInt("warning-runs", 0));
+                        s.closingFlashTicks = Math.max(1, anim.getInt("flash-ticks", 7));
+                        List<Double> curve = anim.getDoubleList("curve");
+                        if (curve.size() >= 2) {
+                            s.closingCurve = curve.stream().mapToDouble(Double::doubleValue).toArray();
+                        }
+                        for (Map<?, ?> m : anim.getMapList("parts")) {
+                            TrainSpec.Overlay o = new TrainSpec.Overlay();
+                            o.model = m.get("model") == null ? "" : String.valueOf(m.get("model"));
+                            o.flashModel = m.get("flash") == null ? "" : String.valueOf(m.get("flash"));
+                            o.move = num(m.get("move"), 0);
+                            o.pivot = num(m.get("pivot"), Double.NaN);
+                            o.width = Math.max(1e-4, num(m.get("width"), 1));
+                            if (!o.model.isEmpty()) {
+                                s.closingOverlays.add(o);
+                            }
+                        }
+                    }
                     ConfigurationSection codes = screens.getConfigurationSection("codes");
                     if (codes != null) {
                         for (String k : codes.getKeys(false)) {
@@ -346,6 +445,7 @@ public final class RailService {
                 d.trainType = c.getString("train", "");
                 d.enabled = c.getBoolean("enabled", true);
                 d.repeat = c.getBoolean("repeat", true);
+                d.spawn = c.getBoolean("new-trains", false);
                 for (long id : c.getLongList("routes")) {
                     if (net.route(id) != null) {
                         d.routes.add(id);
@@ -406,7 +506,11 @@ public final class RailService {
             y.set(k + "train", d.trainType);
             y.set(k + "enabled", d.enabled);
             y.set(k + "repeat", d.repeat);
+            y.set(k + "new-trains", d.spawn);
             y.set(k + "routes", new ArrayList<>(d.routes));
+        }
+        for (Map.Entry<String, Double> e : overrides.entrySet()) {
+            y.set("settings." + e.getKey(), e.getValue());
         }
         try {
             y.save(dataFile);
@@ -556,8 +660,49 @@ public final class RailService {
         return nodeSnap;
     }
 
+    /** A setting as it is now (railway.yml, or what was set in the game). */
+    public double setting(String key, double def) {
+        return config.getDouble(key, def);
+    }
+
+    /** Whether a setting was changed in the game. */
+    public boolean settingChanged(String key) {
+        return overrides.containsKey(key);
+    }
+
+    /** Changes a setting from the game: used straight away and kept (railway.yml stays as it is). */
+    public void changeSetting(String key, double value) {
+        overrides.put(key, value);
+        config.set(key, value);
+        applySettings();
+        dirty = true;
+    }
+
+    /** Back to the values in railway.yml. */
+    public void resetSettings() {
+        YamlConfiguration file = YamlConfiguration.loadConfiguration(configFile);
+        for (String key : overrides.keySet()) {
+            config.set(key, file.get(key));
+        }
+        overrides.clear();
+        applySettings();
+        dirty = true;
+    }
+
+    private void applySettings() {
+        viewDistance = config.getDouble("view-distance", 160);
+        track.load(config);
+        psds.loadSettings(config);
+        pids.loadSettings(config);
+    }
+
     public double viewDistance() {
         return viewDistance;
+    }
+
+    /** The railway's own drawn track. */
+    public RailRenderer track() {
+        return track;
     }
 
     /** Text from messages.yml under rail. */
@@ -580,6 +725,26 @@ public final class RailService {
             }
         }
         return code;
+    }
+
+    /** The station with a code from network.yml ("LM2"), or null. */
+    public nl.jamie1408g.lumina.network.Station station(String code) {
+        if (code == null || code.isEmpty()) {
+            return null;
+        }
+        for (nl.jamie1408g.lumina.network.Station s : plugin.network().network().stations()) {
+            for (String c : s.codes()) {
+                if (c.equalsIgnoreCase(code)) {
+                    return s;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** A line from network.yml by its code, or null. */
+    public nl.jamie1408g.lumina.network.Line line(String code) {
+        return code == null || code.isEmpty() ? null : plugin.network().network().line(code);
     }
 
     /** "LM2 Civic Skyline" or "#12" for a platform without a station. */

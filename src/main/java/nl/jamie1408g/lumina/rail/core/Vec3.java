@@ -59,6 +59,10 @@ public record Vec3(double x, double y, double z) {
     }
 
     /** The horizontal direction 90 degrees to the right of this one (as seen from above, facing it). */
+    public Vec3 cross(Vec3 o) {
+        return new Vec3(y * o.z - z * o.y, z * o.x - x * o.z, x * o.y - y * o.x);
+    }
+
     public Vec3 right() {
         return new Vec3(-z, 0, x).normalize();
     }
