@@ -115,7 +115,7 @@ permissions:
     description: Approve, turn down and cancel events; your own events go on the calendar straight away
     default: op
   lumina.build:
-    description: Use Advanced Building (/build, sneak + F, the Quick Actions key) - like the Effortless Structure mod
+    description: Use Advanced Building (/build) - like the Effortless Structure mod
     default: true
   lumina.admin.eco:
     description: Give, take and set LumiCoins

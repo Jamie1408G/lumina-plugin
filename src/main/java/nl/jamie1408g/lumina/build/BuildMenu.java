@@ -19,7 +19,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * The build menu (sneak + F, or /build): what the radial menu of the Effortless Structure mod does,
+ * The build menu (/build): what the radial menu of the Effortless Structure mod does,
  * as a chest menu. Modes on top, shape options, mirror / radial / array, and undo, redo, copy and
  * paste at the bottom. Left-click: more or on; right-click: less or off.
  */
@@ -112,8 +112,13 @@ public final class BuildMenu implements InventoryHolder {
 
         inv.setItem(36, item(Material.GLASS, "Preview: " + on(s.preview), s.preview, "Ghost blocks only you see", "Click to switch"));
         inv.setItem(37, item(Material.GLOWSTONE_DUST, "Show mirror/radial dots: " + on(s.showPlanes), s.showPlanes, "Click to switch"));
-        inv.setItem(38, item(Material.TRIPWIRE_HOOK, "Sneak + F opens this menu: " + on(s.menuKey), s.menuKey,
-                "Off: only /build opens it", "Click to switch"));
+        inv.setItem(38, item(Material.MOSSY_STONE_BRICKS, "Texture mode: " + on(s.textureOn), s.textureOn,
+                "Build with a mix of blocks in a pattern", "(wall textures, stripes, gradients...)",
+                "On: after picking a mode you choose the blocks", s.textureBlocks.isEmpty() ? "No blocks chosen yet"
+                        : s.textureBlocks.size() + " blocks, " + s.texturePattern.title.toLowerCase(java.util.Locale.ROOT),
+                "Click to switch"));
+        inv.setItem(39, item(Material.PAINTING, "Texture blocks and pattern...", false,
+                "Choose the blocks to combine", "and the pattern"));
         inv.setItem(40, item(Material.KNOWLEDGE_BOOK, "How it works", false,
                 "Hold blocks (or a Lumina light) and right-click", "each point of the shape: you see it first.",
                 "Left-click the points: breaks the same shape", "(survival: the blocks go back into your inventory).",
@@ -124,13 +129,21 @@ public final class BuildMenu implements InventoryHolder {
         inv.setItem(48, item(Material.WRITABLE_BOOK, "Copy", s.task == Task.COPY, "Then right-click two corners"));
         inv.setItem(49, item(Material.WRITTEN_BOOK, "Paste: " + on(s.task == Task.PASTE), s.task == Task.PASTE,
                 s.clipboard == null ? "Nothing copied yet" : s.clipboard.blocks().size() + " blocks copied",
-                "Right-click to put it down where you look", "Click to switch"));
+                "Look where it goes, right-click to pin it,", "right-click again to build it", "Click to switch"));
         inv.setItem(50, item(Material.RECOVERY_COMPASS,
                 "Turn the clipboard", false, "A quarter turn clockwise",
                 s.clipboard == null ? "" : "Now: " + s.clipboard.turns() * 90 + "°"));
+        inv.setItem(47, item(Material.PRISMARINE_SHARD, "Mirror to the left", false,
+                "A mirrored copy of what you copied,", "right against its left side (as you look now).",
+                "You see it first: right-click to build it.", "Left-click: push it 1 block (to share the middle row)"));
+        inv.setItem(51, item(Material.AMETHYST_SHARD, "Mirror to the right", false,
+                "A mirrored copy of what you copied,", "right against its right side (as you look now).",
+                "You see it first: right-click to build it.", "Left-click: push it 1 block (to share the middle row)"));
+        inv.setItem(44, item(Material.GLASS_PANE, "Flip the clipboard", false, "Mirrors it left-right (as you look now)",
+                "to paste a mirrored copy anywhere"));
         inv.setItem(52, item(Material.STRUCTURE_VOID, "Start over", false, "Forget the points you clicked"));
         inv.setItem(53, item(Material.OAK_DOOR, "Close", false));
-        Arrays.asList(23, 32, 39, 41, 42, 43, 44, 47, 51, 14).forEach(i -> inv.setItem(i,
+        Arrays.asList(23, 32, 41, 42, 43, 14).forEach(i -> inv.setItem(i,
                 item(Material.GRAY_STAINED_GLASS_PANE, " ", false)));
     }
 
@@ -181,7 +194,28 @@ public final class BuildMenu implements InventoryHolder {
             }
             case 36 -> s.preview = !s.preview;
             case 37 -> s.showPlanes = !s.showPlanes;
-            case 38 -> s.menuKey = !s.menuKey;
+            case 38 -> {
+                s.textureOn = !s.textureOn;
+                if (s.textureOn && s.textureBlocks.isEmpty()) { // nothing chosen yet: choose now
+                    build.save(p, s);
+                    Bukkit.getScheduler().runTask(plugin, () -> TextureMenu.open(plugin, p, s)); // after this click
+                    return;
+                }
+            }
+            case 39 -> {
+                Bukkit.getScheduler().runTask(plugin, () -> TextureMenu.open(plugin, p, s)); // after this click
+                return;
+            }
+            case 44 -> {
+                p.closeInventory();
+                build.flipClipboard(p);
+                return;
+            }
+            case 47, 51 -> {
+                p.closeInventory();
+                build.mirrorPaste(p, slot == 47);
+                return;
+            }
             case 45 -> {
                 p.closeInventory();
                 build.undo(p);

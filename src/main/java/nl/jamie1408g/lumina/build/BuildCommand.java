@@ -18,7 +18,7 @@ import java.util.Locale;
  * /build [menu | mode <mode> | fill <filled|hollow|skeleton> | center | corner | replace <mode> |
  * random on|off | mirror x|y|z|here|even|odd|off | radial <slices>|here|alternate|off |
  * array <dx> <dy> <dz> <count> | array off | reach <blocks> | undo | redo | copy | paste | rotate |
- * cancel | preview on|off | key on|off | dots on|off | help]
+ * cancel | preview on|off | dots on|off | help | paste left|right | flip | texture [on|off|pattern]]
  */
 public final class BuildCommand implements TabExecutor {
 
@@ -48,7 +48,8 @@ public final class BuildCommand implements TabExecutor {
                 return true;
             }
             case "help", "?" -> {
-                plugin.msg().line(p, "build.help");
+                plugin.msg().line(p, "build.help", "place", build.placeBlocks, "every", BuildManager.seconds(build.placeTicks),
+                        "break", BuildManager.seconds(build.breakTicks));
                 return true;
             }
             case "undo", "u" -> {
@@ -64,7 +65,36 @@ public final class BuildCommand implements TabExecutor {
                 return true;
             }
             case "paste" -> {
-                build.startPaste(p);
+                switch (a1) {
+                    case "left" -> build.mirrorPaste(p, true);   // a mirrored copy against the left side
+                    case "right" -> build.mirrorPaste(p, false); // ... or the right side
+                    default -> build.startPaste(p);
+                }
+                return true;
+            }
+            case "flip" -> {
+                build.flipClipboard(p);
+                return true;
+            }
+            case "texture", "textures" -> {
+                if (a1.isEmpty()) {
+                    build.openTextures(p);
+                    return true;
+                }
+                if (a1.equals("on") || a1.equals("off")) {
+                    s.textureOn = a1.equals("on");
+                } else {
+                    TexturePattern.Kind k = TexturePattern.Kind.parse(a1);
+                    if (k == null) {
+                        plugin.msg().send(p, "build.usage");
+                        return true;
+                    }
+                    s.texturePattern = k;
+                }
+                s.previewKey = "";
+                build.save(p, s);
+                plugin.msg().actionBar(p, "build.texture-set", "state", s.textureOn ? "on" : "off",
+                        "pattern", s.texturePattern.title);
                 return true;
             }
             case "rotate", "turn" -> {
@@ -180,7 +210,6 @@ public final class BuildCommand implements TabExecutor {
                 }
             }
             case "preview" -> s.preview = !a1.equals("off");
-            case "key" -> s.menuKey = !a1.equals("off");
             case "dots", "planes" -> s.showPlanes = !a1.equals("off");
             default -> {
                 BuildMode m = BuildMode.parse(sub);
@@ -241,7 +270,7 @@ public final class BuildCommand implements TabExecutor {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
             out.addAll(List.of("menu", "mode", "fill", "center", "corner", "replace", "random", "mirror", "radial", "array",
-                    "reach", "undo", "redo", "copy", "paste", "rotate", "cancel", "preview", "key", "dots", "off", "help"));
+                    "reach", "undo", "redo", "copy", "paste", "rotate", "flip", "texture", "cancel", "preview", "dots", "off", "help"));
         } else if (args.length == 2) {
             switch (args[0].toLowerCase(Locale.ROOT)) {
                 case "mode" -> {
@@ -255,7 +284,10 @@ public final class BuildCommand implements TabExecutor {
                 case "radial" -> out.addAll(List.of("4", "6", "8", "here", "alternate", "on", "off"));
                 case "array" -> out.addAll(List.of("1", "0", "on", "off"));
                 case "reach" -> out.addAll(List.of("8", "16", "32", "64", "128", "256", "500", "1000"));
-                case "random", "randomizer", "preview", "key", "dots" -> out.addAll(List.of("on", "off"));
+                case "random", "randomizer", "preview", "dots" -> out.addAll(List.of("on", "off"));
+                case "paste" -> out.addAll(List.of("left", "right"));
+                case "texture", "textures" -> out.addAll(List.of("on", "off", "random", "horizontal", "vertical", "checkerboard",
+                        "gradient"));
                 default -> {
                 }
             }

@@ -3,6 +3,7 @@ package nl.jamie1408g.lumina.build;
 import nl.jamie1408g.lumina.build.Shapes.Axis;
 import nl.jamie1408g.lumina.build.Shapes.Fill;
 import nl.jamie1408g.lumina.build.Shapes.Pos;
+import org.bukkit.Material;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.EntitySnapshot;
@@ -53,8 +54,13 @@ public final class BuildSession {
     public Pos radialCenter;
     public int reach = 32;
     public boolean preview = true;
-    public boolean menuKey = true;
     public boolean showPlanes = true;
+    /** Texture mode: build with a mix of blocks in a pattern (see TextureMenu), up to TEXTURE_MAX blocks. */
+    public boolean textureOn;
+    public final List<Material> textureBlocks = new ArrayList<>();
+    public final List<Integer> textureShares = new ArrayList<>();
+    public TexturePattern.Kind texturePattern = TexturePattern.Kind.RANDOM;
+    public static final int TEXTURE_MAX = 9;
 
     // Right now
     public Task task = Task.BUILD;
@@ -68,6 +74,8 @@ public final class BuildSession {
     public String previewWorld;
     public String previewKey = "";
     public java.util.UUID outline; // the glowing outline past the game's 64-block reach (never saved)
+    public long textureSeed = new java.util.Random().nextLong(); // the random mix (a new one after every build)
+    public Pos pasteAt; // pasting: the pinned paste point (null: the copy follows where you look)
 
     public final Deque<Operation> undo = new ArrayDeque<>();
     public final Deque<Operation> redo = new ArrayDeque<>();
@@ -86,8 +94,22 @@ public final class BuildSession {
                             boolean survival) {
     }
 
-    /** What was copied: blocks relative to the first corner, and decorative entities. */
-    public record Clipboard(Map<Pos, BlockData> blocks, List<EntityCopy> entities, int turns) {
+    /**
+     * What was copied: blocks relative to the first corner clicked ({@code from}), decorative entities,
+     * and how pasting turns (clockwise) and then flips it. Where it was copied (world, from, min, max)
+     * is kept for Mirror left / right, which puts a mirrored copy right next to it.
+     */
+    public record Clipboard(Map<Pos, BlockData> blocks, List<EntityCopy> entities, int turns, boolean flipX,
+                            boolean flipZ, String world, Pos from, Pos min, Pos max) {
+
+        public Clipboard with(int turns, boolean flipX, boolean flipZ) {
+            return new Clipboard(blocks, entities, Math.floorMod(turns, 4), flipX, flipZ, world, from, min, max);
+        }
+
+        /** Mirrored once (east-west or north-south, not both). */
+        public boolean mirrored() {
+            return flipX ^ flipZ;
+        }
     }
 
     /** A copied entity: where it was (relative), which way it looked, and the entity itself. */
@@ -109,6 +131,7 @@ public final class BuildSession {
     public void cancel() {
         points.clear();
         breaking = false;
+        pasteAt = null;
         if (task == Task.COPY) {
             task = Task.BUILD;
         }
@@ -120,7 +143,39 @@ public final class BuildSession {
         return String.join(";", mode.name(), fill.name(), b(fromCenter), replace.name(), b(randomizer), b(mirrorX), b(mirrorY),
                 b(mirrorZ), b(mirrorEven), pos(mirrorCenter), b(arrayOn), arrayX + "," + arrayY + "," + arrayZ + "," + arrayCount,
                 b(radialOn), b(radialAlternate), String.valueOf(radialSlices), pos(radialCenter), String.valueOf(reach),
-                b(preview), b(menuKey), b(showPlanes));
+                b(preview), "1", b(showPlanes), // "1": the place of the old sneak + F switch, so older lines still load
+                b(textureOn), texturePattern.name(), textureLine());
+    }
+
+    /** The texture blocks as one piece of the settings line: STONE*2,ANDESITE*1 */
+    private String textureLine() {
+        List<String> parts = new ArrayList<>();
+        for (int i = 0; i < textureBlocks.size(); i++) {
+            parts.add(textureBlocks.get(i).name() + "*" + textureShares.get(i));
+        }
+        return String.join(",", parts);
+    }
+
+    /** Adds a block to the texture (or one more share of it). False when the texture is full. */
+    public boolean addTexture(Material m) {
+        int i = textureBlocks.indexOf(m);
+        if (i >= 0) {
+            textureShares.set(i, Math.min(64, textureShares.get(i) + 1));
+            return true;
+        }
+        if (textureBlocks.size() >= TEXTURE_MAX) {
+            return false;
+        }
+        textureBlocks.add(m);
+        textureShares.add(1);
+        return true;
+    }
+
+    public void removeTexture(int i) {
+        if (i >= 0 && i < textureBlocks.size()) {
+            textureBlocks.remove(i);
+            textureShares.remove(i);
+        }
     }
 
     public void load(String line) {
@@ -151,8 +206,23 @@ public final class BuildSession {
             radialCenter = pos(p[15]);
             reach = Integer.parseInt(p[16]);
             preview = p[17].equals("1");
-            menuKey = p[18].equals("1");
+            // p[18] was the sneak + F switch (that shortcut is gone)
             showPlanes = p[19].equals("1");
+            textureOn = p[20].equals("1");
+            TexturePattern.Kind kind = TexturePattern.Kind.parse(p[21]);
+            if (kind != null) {
+                texturePattern = kind;
+            }
+            textureBlocks.clear();
+            textureShares.clear();
+            for (String part : p[22].split(",")) {
+                String[] ms = part.split("\\*");
+                Material m = ms[0].isEmpty() ? null : Material.matchMaterial(ms[0]);
+                if (m != null && textureBlocks.size() < TEXTURE_MAX && !textureBlocks.contains(m)) {
+                    textureBlocks.add(m);
+                    textureShares.add(ms.length > 1 ? Math.max(1, Math.min(64, Integer.parseInt(ms[1]))) : 1);
+                }
+            }
         } catch (RuntimeException ignored) {
             // an older or damaged line: what was read so far stays, the rest keeps its default
         }

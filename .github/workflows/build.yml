@@ -24,14 +24,18 @@ jobs:
         run: echo "::add-matcher::.github/maven-problem-matcher.json"
 
       # The shapes of Advanced Building and the light fixtures are plain Java: test them before building.
-      - name: Plain Java tests (build shapes, lights, event times)
+      - name: Plain Java tests (build shapes, textures, pasting, lights, event times)
         run: |
           mkdir -p /tmp/geo
           javac -d /tmp/geo src/main/java/nl/jamie1408g/lumina/build/BuildMode.java src/main/java/nl/jamie1408g/lumina/build/Shapes.java \
+            src/main/java/nl/jamie1408g/lumina/build/TexturePattern.java src/main/java/nl/jamie1408g/lumina/build/PasteMath.java \
             src/main/java/nl/jamie1408g/lumina/lights/LightModel.java src/main/java/nl/jamie1408g/lumina/events/EventTime.java \
             .github/tests/nl/jamie1408g/lumina/build/ShapeTest.java .github/tests/nl/jamie1408g/lumina/lights/LightTest.java \
+            .github/tests/nl/jamie1408g/lumina/build/TextureTest.java .github/tests/nl/jamie1408g/lumina/build/PasteTest.java \
             .github/tests/nl/jamie1408g/lumina/events/EventTimeTest.java
           java -cp /tmp/geo nl.jamie1408g.lumina.build.ShapeTest
+          java -cp /tmp/geo nl.jamie1408g.lumina.build.TextureTest
+          java -cp /tmp/geo nl.jamie1408g.lumina.build.PasteTest
           java -cp /tmp/geo nl.jamie1408g.lumina.lights.LightTest
           java -cp /tmp/geo nl.jamie1408g.lumina.events.EventTimeTest
 
@@ -140,6 +144,16 @@ jobs:
           grep -q '^    guard: false' plugins/Lumina/config.yml
           grep -q 'slow-down-above-mspt: 0' plugins/Lumina/config.yml
 
+      # Older versions wrote a datapack that put the build menu on the Quick Actions key. That
+      # shortcut is gone: Lumina has to remove the pack (here a harmless stand-in with an empty tag).
+      - name: Old Quick Actions datapack (to test removing it)
+        working-directory: server
+        run: |
+          D=world/datapacks/lumina_advanced_building
+          mkdir -p $D/data/minecraft/tags/dialog
+          echo '{"pack":{"description":"Lumina: the Advanced Building menu on the Quick Actions key","min_format":[88,0],"max_format":[99,0]}}' > $D/pack.mcmeta
+          echo '{"replace":false,"values":[]}' > $D/data/minecraft/tags/dialog/quick_actions.json
+
       - name: TrainCarts (Lumina has to run next to it)
         working-directory: server
         run: |
@@ -211,13 +225,13 @@ jobs:
           for i in $(seq 1 60); do grep -q '^exit ' server.out && break; sleep 1; done
           exec 3>&-
 
-      # Advanced Building wrote a datapack (its menu on the Quick Actions key). A broken dialog would
-      # stop the server from starting at all, so start it once more and check it loads.
-      - name: Restart (the Quick Actions datapack must load)
+      # The old Quick Actions datapack must be gone, and the server must still start without it
+      # (it was enabled in the world before Lumina removed it).
+      - name: Restart (the old Quick Actions datapack is removed)
         working-directory: server
         run: |
-          test -f world/datapacks/lumina_advanced_building/data/lumina/dialog/advanced_building.json || { echo "::error::The Advanced Building datapack was not written"; exit 1; }
-          python3 -c "import json; json.load(open('world/datapacks/lumina_advanced_building/data/lumina/dialog/advanced_building.json'))"
+          test ! -e world/datapacks/lumina_advanced_building || { find world/datapacks/lumina_advanced_building; echo "::error::The old Quick Actions datapack was not removed"; exit 1; }
+          sed 's/\x1b\[[0-9;]*m//g' server.out | grep -q 'removed the old Quick Actions datapack' || { echo "::error::Lumina did not say it removed the old Quick Actions datapack"; exit 1; }
           rm -f console && mkfifo console
           (java -Xmx2G -jar paper.jar --nogui < console > server2.out 2>&1; echo "exit $?" >> server2.out) &
           exec 3> console
@@ -228,12 +242,19 @@ jobs:
           for i in $(seq 1 60); do grep -q '^exit ' server2.out && break; sleep 1; done
           exec 3>&-
           sed 's/\x1b\[[0-9;]*m//g' server2.out > restart.log
-          if grep -qiE 'Failed to load datapacks|Errors in registry|Failed to parse|safeMode|lumina:advanced_building.*(error|failed)' restart.log; then
+          if grep -qiE 'Failed to load datapacks|Errors in registry|Failed to parse|safeMode' restart.log; then
             grep -niE -A8 'Failed to load datapacks|Errors in registry|Failed to parse|safeMode|advanced_building' restart.log | head -60
-            echo "::error::The Advanced Building datapack did not load"; exit 1
+            echo "::error::The datapacks did not load after removing the old Quick Actions datapack"; exit 1
           fi
           grep -q 'Done (' restart.log || { tail -40 restart.log; echo "::error::The server did not start again"; exit 1; }
-          grep -q 'file/lumina_advanced_building' restart.log || { grep -i 'data pack' restart.log; echo "::error::The Advanced Building datapack is not enabled"; exit 1; }
+          # (the server says "Missing data pack file/lumina_advanced_building" once and drops it: fine)
+          grep -qi 'data pack.*enabled' restart.log || { tail -40 restart.log; echo "::error::The datapack list did not show up after the restart"; exit 1; }
+          if grep -i 'data pack.*enabled' restart.log | grep -q 'file/lumina_advanced_building'; then
+            grep -i 'data pack' restart.log; echo "::error::The old Quick Actions datapack is still enabled"; exit 1
+          fi
+          if grep -q 'removed the old Quick Actions datapack' restart.log; then
+            echo "::error::Lumina tried to remove the old Quick Actions datapack again"; exit 1
+          fi
 
       - name: Check the log
         if: always()
