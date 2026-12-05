@@ -734,6 +734,18 @@ public final class RailService {
 
     private void applySettings() {
         viewDistance = config.getDouble("view-distance", 160);
+        // how the trains drive: the same train types the running trains use, changed in place
+        for (TrainSpec s : specs.values()) {
+            String k = "trains." + s.id + ".";
+            if (config.contains(k + "acceleration") || config.contains(k + "deceleration") || config.contains(k + "max-speed")) {
+                s.acceleration = Math.max(0.1, config.getDouble(k + "acceleration", s.acceleration));
+                s.deceleration = Math.max(0.1, config.getDouble(k + "deceleration", s.deceleration));
+                s.maxSpeedKmh = config.getDouble(k + "max-speed", s.maxSpeedKmh);
+            }
+        }
+        if (sim != null) {
+            sim.speedsChanged();
+        }
         track.load(config);
         psds.loadSettings(config);
         pids.loadSettings(config);

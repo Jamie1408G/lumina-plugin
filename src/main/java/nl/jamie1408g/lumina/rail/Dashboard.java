@@ -11,6 +11,7 @@ import nl.jamie1408g.lumina.rail.core.RailNetwork.Route;
 import nl.jamie1408g.lumina.rail.core.RailNetwork.Side;
 import nl.jamie1408g.lumina.rail.core.RailNetwork.Siding;
 import nl.jamie1408g.lumina.rail.core.Train;
+import nl.jamie1408g.lumina.rail.core.TrainSpec;
 import nl.jamie1408g.lumina.rail.core.Vec3;
 import nl.jamie1408g.lumina.util.Msg;
 import org.bukkit.Bukkit;
@@ -271,7 +272,7 @@ public final class Dashboard implements Listener {
         if (!allowed(p)) {
             return;
         }
-        Menu m = menu(rail.t("ui-settings-title"), 3);
+        Menu m = menu(rail.t("ui-settings-title"), 4);
         Material[] icons = {Material.MINECART, Material.RAIL, Material.GLASS_PANE, Material.OAK_SIGN};
         String[] names = {"trains", "rails", "psds", "pids"};
         for (int i = 0; i < RailService.GAME_SETTINGS.length; i++) {
@@ -302,8 +303,40 @@ public final class Dashboard implements Listener {
             rail.resetSettings();
             settings(p);
         });
-        back(m, 22, this::open);
+        // how the trains drive (the train type the depots use by default)
+        TrainSpec spec = rail.spec(rail.defaultSpecId());
+        String k = "trains." + spec.id + ".";
+        double top = spec.maxSpeedKmh, acc = spec.acceleration, dec = spec.deceleration;
+        double topMs = top / 3.6;
+        trainSetting(m, p, 19, Material.SUGAR, k + "acceleration", acc, 0.1, 0.5, 0.2, 3.0,
+                rail.t("ui-train-accel", "value", one(acc)),
+                rail.t("ui-train-accel-lore", "train", spec.name, "top", Math.round(top), "seconds", Math.round(topMs / acc)));
+        trainSetting(m, p, 20, Material.SOUL_SAND, k + "deceleration", dec, 0.1, 0.5, 0.2, 3.0,
+                rail.t("ui-train-brake", "value", one(dec)),
+                rail.t("ui-train-brake-lore", "train", spec.name, "top", Math.round(top), "seconds", Math.round(topMs / dec),
+                        "metres", Math.round(topMs * topMs / (2 * dec))));
+        trainSetting(m, p, 21, Material.FEATHER, k + "max-speed", top, 10, 50, 20, 200,
+                rail.t("ui-train-top", "value", Math.round(top)), rail.t("ui-train-top-lore", "train", spec.name));
+        back(m, 31, this::open);
         p.openInventory(m.inventory);
+    }
+
+    /** A setting button with steps: click +step, right-click -step, shift-click the big step. */
+    private void trainSetting(Menu m, Player p, int slot, Material material, String key, double value, double step, double big,
+                              double min, double max, String name, String lore) {
+        String where = rail.settingChanged(key) ? rail.t("ui-setting-in-game") : rail.t("ui-setting-from-file");
+        String steps = rail.t("ui-train-step-lore", "step", step >= 1 ? String.valueOf(Math.round(step)) : one(step),
+                "big", big >= 1 ? String.valueOf(Math.round(big)) : one(big));
+        button(m, slot, icon(material, name, lore, steps, where), e -> {
+            double by = e.isShiftClick() ? big : step;
+            double next = Math.max(min, Math.min(max, value + (e.isRightClick() ? -by : by)));
+            rail.changeSetting(key, Math.round(next * 100) / 100.0);
+            settings(p);
+        });
+    }
+
+    private static String one(double v) {
+        return String.format(Locale.ROOT, "%.1f", v);
     }
 
     // ------------------------------------------------------------ the tool
