@@ -470,10 +470,10 @@ public final class RailService {
             y.set(k + "enabled", d.enabled);
             y.set(k + "repeat", d.repeat);
             y.set(k + "new-trains", d.spawn);
+            y.set(k + "routes", new ArrayList<>(d.routes));
         }
         for (Map.Entry<String, Double> e : overrides.entrySet()) {
             y.set("settings." + e.getKey(), e.getValue());
-            y.set(k + "routes", new ArrayList<>(d.routes));
         }
         try {
             y.save(dataFile);
