@@ -110,6 +110,36 @@ public final class TrainSpec {
     public String screenClosing = "";
     public String screenOff = "";
     public int screenClosingFrames = 6;
+    /**
+     * Displays drawn over the screens while the doors close (the door bars and the covers beside
+     * them). The plugin only sends where they should be every quarter second; the client slides
+     * and stretches them in between, so they move smoothly at the player's frame rate.
+     */
+    public final List<Overlay> closingOverlays = new ArrayList<>();
+    /** How far (blocks) the bars move from the warning until the doors are shut. */
+    public double closingTravel;
+    /** How far along that travel (0-1) they are, at equal steps over that time. */
+    public double[] closingCurve = {0, 1};
+
+    /** One display over the screens: slid along the screen (move), or stretched from an edge (pivot). */
+    public static final class Overlay {
+        public String model = "";
+        /** +1 or -1: slides that way along the screen (the model's z), by the travel. */
+        public double move;
+        /** Model z (blocks) of the screen edge it is stretched from; NaN = it slides instead. */
+        public double pivot = Double.NaN;
+        /** Its width (blocks) from that edge at the start. */
+        public double width = 1;
+    }
+
+    /** How far along (0-1) the closing animation is, at a fraction of the time (0-1). */
+    public double closingAt(double fraction) {
+        double[] c = closingCurve;
+        double x = Math.max(0, Math.min(1, fraction)) * (c.length - 1);
+        int i = Math.min((int) x, c.length - 2);
+        return c[i] + (c[i + 1] - c[i]) * (x - i);
+    }
+
     /** How many places the train arrow has on the route map between two stations ({progress}). */
     public int screenProgressSteps = 10;
     /** Short names of stations for screen models, by station code (LM1: tg). */

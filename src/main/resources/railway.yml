@@ -112,7 +112,7 @@ screen-models:
   - smrt_t251:t251/drmd_map_{bs_bs,bs_cs,tg_cs,tg_tg}_p{0..9}
   - smrt_t251:t251/drmd_arr_{bs_bs,bs_cs,tg_cs,tg_tg}_{left,right}
   - smrt_t251:t251/drmd_open_{bs,tg}_{bs,cs,tg}_{left,right}
-  - smrt_t251:t251/drmd_close_{bs,tg}_f{0..119}
+  - smrt_t251:t251/drmd_close_{bs,tg}_base
 
 # Train kinds. Positions are in a car's frame: from the middle of the car at rail level, x to the
 # left, y up, z to the front. "cars": all / front / back / ends / middle. Roles make parts move or
@@ -140,16 +140,29 @@ trains:
     door-warn-seconds: 3
     gangways: true
     # The DRMD screens: {dest} and {next}/{here} are station short names (below), {side} left or
-    # right (the doors), {frame} the step of the "Doors Closing" animation (closing-frames steps
-    # from the warning until the doors are shut), {progress} where the train arrow is on the route
-    # map between two stations (0 just left, 9 nearly there). Both need pack v24.12k.
+    # right (the doors), {progress} where the train arrow is on the route map between two stations
+    # (0 just left, 9 nearly there). Needs pack v24.12l.
     screens:
       running: "smrt_t251:t251/drmd_map_{dest}_{next}_p{progress}"
       arriving: "smrt_t251:t251/drmd_arr_{dest}_{next}_{side}"
       open: "smrt_t251:t251/drmd_open_{dest}_{here}_{side}"
-      closing: "smrt_t251:t251/drmd_close_{dest}_f{frame}"
+      closing: "smrt_t251:t251/drmd_close_{dest}_base"
       idle: "smrt_t251:t251/drmd_idle"
-      closing-frames: 120
+      # "Doors Closing": the door bars slide in from the warning until the doors are shut. They
+      # are separate displays over the screens that your client slides smoothly (at your frame
+      # rate); travel = how far each bar moves (blocks), curve = how far along it is (0-1) at
+      # equal steps over that time. move: slides along the screen; pivot/width: a white cover
+      # that stretches from that screen edge up to the bar.
+      closing-animation:
+        travel: 0.60247
+        curve: [0.0, 0.0353, 0.0693, 0.1042, 0.1419, 0.1846, 0.2348, 0.2912, 0.3509, 0.4111, 0.4697, 0.5304, 0.5922, 0.6524, 0.7085, 0.76, 0.8125, 0.8623, 0.9047, 0.9352, 0.9534, 0.9671, 0.9782, 0.9885, 1.0]
+        parts:
+          - {model: "smrt_t251:t251/drmd_closing_bars_low", move: 1}
+          - {model: "smrt_t251:t251/drmd_closing_bars_high", move: -1}
+          - {model: "smrt_t251:t251/drmd_closing_mask_1_low", pivot: -3.2, width: 0.04922}
+          - {model: "smrt_t251:t251/drmd_closing_mask_1_high", pivot: -1.8, width: 0.04922}
+          - {model: "smrt_t251:t251/drmd_closing_mask_2_low", pivot: 1.8, width: 0.04922}
+          - {model: "smrt_t251:t251/drmd_closing_mask_2_high", pivot: 3.2, width: 0.04922}
       progress-steps: 10
       codes: {LM1: tg, LM2: cs, LM3: bs}
     parts:

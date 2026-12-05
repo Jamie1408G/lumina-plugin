@@ -193,6 +193,24 @@ public final class RailService {
                     s.screenOff = screens.getString("idle", "");
                     s.screenClosingFrames = Math.max(1, screens.getInt("closing-frames", 6));
                     s.screenProgressSteps = Math.max(1, screens.getInt("progress-steps", 10));
+                    ConfigurationSection anim = screens.getConfigurationSection("closing-animation");
+                    if (anim != null) {
+                        s.closingTravel = anim.getDouble("travel", 0);
+                        List<Double> curve = anim.getDoubleList("curve");
+                        if (curve.size() >= 2) {
+                            s.closingCurve = curve.stream().mapToDouble(Double::doubleValue).toArray();
+                        }
+                        for (Map<?, ?> m : anim.getMapList("parts")) {
+                            TrainSpec.Overlay o = new TrainSpec.Overlay();
+                            o.model = m.get("model") == null ? "" : String.valueOf(m.get("model"));
+                            o.move = num(m.get("move"), 0);
+                            o.pivot = num(m.get("pivot"), Double.NaN);
+                            o.width = Math.max(1e-4, num(m.get("width"), 1));
+                            if (!o.model.isEmpty()) {
+                                s.closingOverlays.add(o);
+                            }
+                        }
+                    }
                     ConfigurationSection codes = screens.getConfigurationSection("codes");
                     if (codes != null) {
                         for (String k : codes.getKeys(false)) {

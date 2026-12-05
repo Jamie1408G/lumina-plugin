@@ -44,14 +44,26 @@ public final class TrainRenderer implements Listener {
     private static final class PartView {
         final Fake fake;
         final Part part;
+        /** For a display drawn over a screen while the doors close; null for a normal part. */
+        final TrainSpec.Overlay overlay;
         String model;
+        /** The quarter second of the closing animation it was last sent for. */
+        int segment = Integer.MIN_VALUE;
 
         PartView(Fake fake, Part part) {
+            this(fake, part, null);
+        }
+
+        PartView(Fake fake, Part part, TrainSpec.Overlay overlay) {
             this.fake = fake;
             this.part = part;
-            this.model = part.model;
+            this.overlay = overlay;
+            this.model = overlay == null ? part.model : overlay.model;
         }
     }
+
+    /** Ticks between the places sent for the closing animation; the client glides in between. */
+    private static final int SEGMENT_TICKS = 5;
 
     private static final class CarView {
         final Fake carrier = Fake.carrier();
@@ -78,6 +90,16 @@ public final class TrainRenderer implements Listener {
                     Fake f = make(part);
                     if (f != null) {
                         cv.parts.add(new PartView(f, part));
+                    }
+                    if ("screen".equals(part.role)) {
+                        for (TrainSpec.Overlay o : spec.closingOverlays) {
+                            Material m = Material.matchMaterial(part.value);
+                            Fake of = Fake.item(Fake.modelItem(m == null ? Material.STRUCTURE_VOID : m, o.model, -1), context(part.display));
+                            of.setBrightness(part.brightness);
+                            of.setViewRange(4f);
+                            of.setVisible(false);
+                            cv.parts.add(new PartView(of, part, o));
+                        }
                     }
                 }
                 cv.ids = new int[cv.parts.size()];
@@ -318,6 +340,11 @@ public final class TrainRenderer implements Listener {
         boolean flashing = phase == DoorPhase.WARNING ? (now / 500) % 2 == 0
                 : phase == DoorPhase.CLOSING && (now / 125) % 2 == 0;
         String screen = screenModel(t);
+        // the door bars on the screens while the doors close (from the warning until they're shut)
+        boolean closingShown = !spec.closingOverlays.isEmpty() && t.state() == Train.State.STOPPED
+                && (phase == DoorPhase.WARNING || phase == DoorPhase.CLOSING) && screen != null && !screen.equals(spec.screenOff);
+        double window = Math.max(0.5, spec.doorWarnSeconds + spec.doorMoveSeconds);
+        double elapsed = Math.max(0, t.secondsSinceWarning());
         for (int car = 0; car < n; car++) {
             CarView cv = v.cars[car];
             CarPose pose = pose(t, car);
@@ -327,6 +354,10 @@ public final class TrainRenderer implements Listener {
             boolean leading = (car == 0 && !t.flipped()) || (car == n - 1 && t.flipped());
             boolean trailing = (car == n - 1 && !t.flipped()) || (car == 0 && t.flipped());
             for (PartView pv : cv.parts) {
+                if (pv.overlay != null) {
+                    overlay(pv, frame, spec, closingShown, elapsed, window);
+                    continue;
+                }
                 Part part = pv.part;
                 double dz = 0;
                 boolean visible = true;
@@ -372,6 +403,53 @@ public final class TrainRenderer implements Listener {
                 }
             }
         }
+    }
+
+    /**
+     * A display over the screens while the doors close. It is sent where it has to be at the end of
+     * each quarter second, with the time to get there, and the client slides it there smoothly.
+     */
+    private static void overlay(PartView pv, Quat frame, TrainSpec spec, boolean shown, double elapsed, double window) {
+        if (!shown) {
+            // waits, hidden, where the animation starts
+            pv.segment = Integer.MIN_VALUE;
+            pv.fake.setVisible(false);
+            pv.fake.setTransformTicks(0);
+            placeOverlay(pv, frame, spec, 0);
+            return;
+        }
+        int segment = (int) Math.floor(elapsed * 20 / SEGMENT_TICKS);
+        if (segment == pv.segment) {
+            return;
+        }
+        pv.segment = segment;
+        double target = Math.min(window, (segment + 1) * SEGMENT_TICKS / 20.0);
+        int ticks = (int) Math.max(1, Math.round((target - elapsed) * 20));
+        placeOverlay(pv, frame, spec, spec.closingAt(target / window));
+        pv.fake.setTransformTicks(ticks);
+        pv.fake.setVisible(true);
+    }
+
+    /**
+     * Places an overlay {@code along} (0-1) of the way: slid along the screen, or stretched from a
+     * screen edge. Item models are drawn turned round, so the model's z is the display's -z.
+     */
+    private static void placeOverlay(PartView pv, Quat frame, TrainSpec spec, double along) {
+        Part part = pv.part;
+        TrainSpec.Overlay o = pv.overlay;
+        Quat rot = frame.mul(Quat.euler(part.yaw, part.pitch, part.roll));
+        Vec3 t = frame.rotate(new Vec3(part.x, part.y, part.z));
+        double travel = spec.closingTravel * along;
+        Vec3 scale = new Vec3(part.sx, part.sy, part.sz);
+        if (Double.isNaN(o.pivot)) {
+            t = t.add(rot.rotate(new Vec3(0, 0, -o.move * travel * part.sz)));
+        } else {
+            double s = (o.width + travel) / o.width;
+            double pivot = -o.pivot * part.sz;
+            t = t.add(rot.rotate(new Vec3(0, 0, pivot * (1 - s))));
+            scale = new Vec3(part.sx, part.sy, part.sz * s);
+        }
+        pv.fake.setTransform(t, rot, scale);
     }
 
     /** The screen model a train shows now, or null for none. */
