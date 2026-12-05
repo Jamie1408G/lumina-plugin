@@ -122,6 +122,8 @@ public final class TrainSpec {
     public double[] closingCurve = {0, 1};
     /** How many times the bars close in that time (each run as long as the others). */
     public int closingRepeat = 1;
+    /** Seconds the bars wait at the start of each run before they move. */
+    public double closingPause;
 
     /** One display over the screens: slid along the screen (move), or stretched from an edge (pivot). */
     public static final class Overlay {

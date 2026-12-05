@@ -440,7 +440,10 @@ public final class TrainRenderer implements Listener {
         pv.segment = segment;
         double target = Math.min(cycle, (segment + 1) * SEGMENT_TICKS / 20.0);
         int ticks = (int) Math.max(1, Math.round((target - local) * 20));
-        placeOverlay(pv, frame, spec, spec.closingAt(target / cycle));
+        // each run waits a moment (pause) with the bars open, then they close in the rest of it
+        double pause = Math.min(spec.closingPause, cycle * 0.9);
+        double moving = Math.max(0, target - pause) / (cycle - pause);
+        placeOverlay(pv, frame, spec, spec.closingAt(moving));
         pv.fake.setTransformTicks(ticks);
         pv.fake.setVisible(true);
     }

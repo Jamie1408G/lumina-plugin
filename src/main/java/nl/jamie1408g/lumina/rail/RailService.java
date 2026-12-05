@@ -65,6 +65,16 @@ public final class RailService {
     private int defaultSpeed = 80;
     private double nodeSnap = 22.5;
     private double viewDistance = 160;
+    /** Settings changed in the game (dashboard → Settings), on top of railway.yml; kept in railway-data.yml. */
+    private final Map<String, Double> overrides = new LinkedHashMap<>();
+    private boolean overridesLoaded;
+    /** The settings that can be changed in the game: railway.yml key, default, smallest, largest. */
+    public static final String[][] GAME_SETTINGS = {
+            {"view-distance", "160", "16", "512"},
+            {"rails.draw.view-distance", "96", "16", "512"},
+            {"psd.view-distance", "96", "16", "512"},
+            {"pids.view-distance", "48", "8", "256"},
+    };
 
     public RailService(LuminaPlugin plugin) {
         this.plugin = plugin;
@@ -102,6 +112,18 @@ public final class RailService {
                 }
             }
         }
+        if (!overridesLoaded && dataFile.exists()) {
+            ConfigurationSection set = YamlConfiguration.loadConfiguration(dataFile).getConfigurationSection("settings");
+            if (set != null) {
+                for (String k : set.getKeys(true)) {
+                    if (!set.isConfigurationSection(k)) {
+                        overrides.put(k, set.getDouble(k));
+                    }
+                }
+            }
+        }
+        overridesLoaded = true;
+        overrides.forEach(config::set);
         enabled = config.getBoolean("enabled", true);
         defaultSpeed = config.getInt("rails.default-speed", 80);
         nodeSnap = config.getDouble("rails.node-angle-step", 22.5);
@@ -197,6 +219,7 @@ public final class RailService {
                     if (anim != null) {
                         s.closingTravel = anim.getDouble("travel", 0);
                         s.closingRepeat = Math.max(1, Math.min(10, anim.getInt("repeat", 1)));
+                        s.closingPause = Math.max(0, anim.getDouble("pause", 0));
                         List<Double> curve = anim.getDoubleList("curve");
                         if (curve.size() >= 2) {
                             s.closingCurve = curve.stream().mapToDouble(Double::doubleValue).toArray();
@@ -447,6 +470,9 @@ public final class RailService {
             y.set(k + "enabled", d.enabled);
             y.set(k + "repeat", d.repeat);
             y.set(k + "new-trains", d.spawn);
+        }
+        for (Map.Entry<String, Double> e : overrides.entrySet()) {
+            y.set("settings." + e.getKey(), e.getValue());
             y.set(k + "routes", new ArrayList<>(d.routes));
         }
         try {
@@ -595,6 +621,42 @@ public final class RailService {
 
     public double nodeSnap() {
         return nodeSnap;
+    }
+
+    /** A setting as it is now (railway.yml, or what was set in the game). */
+    public double setting(String key, double def) {
+        return config.getDouble(key, def);
+    }
+
+    /** Whether a setting was changed in the game. */
+    public boolean settingChanged(String key) {
+        return overrides.containsKey(key);
+    }
+
+    /** Changes a setting from the game: used straight away and kept (railway.yml stays as it is). */
+    public void changeSetting(String key, double value) {
+        overrides.put(key, value);
+        config.set(key, value);
+        applySettings();
+        dirty = true;
+    }
+
+    /** Back to the values in railway.yml. */
+    public void resetSettings() {
+        YamlConfiguration file = YamlConfiguration.loadConfiguration(configFile);
+        for (String key : overrides.keySet()) {
+            config.set(key, file.get(key));
+        }
+        overrides.clear();
+        applySettings();
+        dirty = true;
+    }
+
+    private void applySettings() {
+        viewDistance = config.getDouble("view-distance", 160);
+        track.load(config);
+        psds.loadSettings(config);
+        pids.loadSettings(config);
     }
 
     public double viewDistance() {

@@ -166,6 +166,7 @@ public final class Dashboard implements Listener {
                 e -> depots(p, 0));
         button(m, 13, icon(Material.CLOCK, rail.t("ui-trains"), rail.t("ui-trains-lore", "count", running,
                 "parked", rail.simulator().trains().size() - running)), e -> trains(p, 0));
+        button(m, 14, icon(Material.COMPARATOR, rail.t("ui-settings"), rail.t("ui-settings-lore")), e -> settings(p));
         button(m, 15, icon(Material.BLAZE_ROD, rail.t("ui-get-tool"), rail.t("ui-get-tool-lore")), e -> {
             rail.tool().give(p);
             p.closeInventory();
@@ -174,6 +175,38 @@ public final class Dashboard implements Listener {
             p.closeInventory();
             rail.plugin().msg().line(p, "rail.help");
         });
+        p.openInventory(m.inventory);
+    }
+
+    // ------------------------------------------------------------ settings
+
+    /** Settings that can be changed in the game: how far trains, rails, PSDs and PIDS are drawn. */
+    public void settings(Player p) {
+        if (!allowed(p)) {
+            return;
+        }
+        Menu m = menu(rail.t("ui-settings-title"), 3);
+        Material[] icons = {Material.MINECART, Material.RAIL, Material.GLASS_PANE, Material.OAK_SIGN};
+        String[] names = {"trains", "rails", "psds", "pids"};
+        for (int i = 0; i < RailService.GAME_SETTINGS.length; i++) {
+            String[] s = RailService.GAME_SETTINGS[i];
+            String key = s[0];
+            double def = Double.parseDouble(s[1]), min = Double.parseDouble(s[2]), max = Double.parseDouble(s[3]);
+            int value = (int) Math.round(rail.setting(key, def));
+            String where = rail.settingChanged(key) ? rail.t("ui-setting-in-game") : rail.t("ui-setting-from-file");
+            button(m, 10 + i, icon(icons[i], rail.t("ui-view-" + names[i], "blocks", value),
+                    rail.t("ui-view-" + names[i] + "-lore"), rail.t("ui-view-step-lore"), where), e -> {
+                int step = e.isShiftClick() ? 64 : 16;
+                double next = Math.max(min, Math.min(max, value + (e.isRightClick() ? -step : step)));
+                rail.changeSetting(key, next);
+                settings(p);
+            });
+        }
+        button(m, 16, icon(Material.WATER_BUCKET, rail.t("ui-settings-reset"), rail.t("ui-settings-reset-lore")), e -> {
+            rail.resetSettings();
+            settings(p);
+        });
+        back(m, 22, this::open);
         p.openInventory(m.inventory);
     }
 
