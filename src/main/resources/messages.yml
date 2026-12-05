@@ -5,7 +5,7 @@
 
 # Goes up when the texts change: an older messages.yml on the server is then put aside as
 # messages-old.yml and replaced by the new texts. Leave it as it is.
-version: 7
+version: 8
 
 prefix: "&8[&bLumina&8] &7"
 
@@ -978,6 +978,11 @@ rail:
   ui-train-brake-lore: "How hard {train} trains brake for a stop:\n{top} km/h to standing in {seconds} s ({metres} m)."
   ui-train-top: "&bTop speed: &f{value} km/h"
   ui-train-top-lore: "The fastest {train} trains go (a rail's own\nspeed limit, set with the Rail Connector, can\nbe lower)."
+  ui-train-blend: "&bBrake blending: &f{value} m/s³"
+  ui-train-blend-lore: "How smoothly {train} trains change between\npower and brakes: full braking builds up\nover {seconds} s instead of at once. Lower = smoother."
+  ui-train-flare: "&bFlare-out below &f{value} km/h"
+  ui-train-flare-off: "&bFlare-out: &foff"
+  ui-train-flare-lore: "Below this speed {train} trains ease off the\nbrakes (to {brake} m/s² as they stop), so they\nsettle on the mark instead of jolting. 0 = off."
   ui-train-step-lore: "&7Click: +{step} · right-click: -{step} · shift: ±{big}"
   # --- texts on the live door screens (DRMDs) of the trains
   drmd-next-station: "Next station"

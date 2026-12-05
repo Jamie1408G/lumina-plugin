@@ -195,6 +195,7 @@ public final class Simulator {
         t.state = Train.State.PARKED;
         t.parkedForward = forward;
         t.v = 0;
+            t.a = 0;
         t.doors = 0;
         t.run = 0;
         t.nextStop = 0;
@@ -285,6 +286,7 @@ public final class Simulator {
             t.nextStop = 0;
             t.s = it.runs.get(0).startAt;
             t.v = 0;
+            t.a = 0;
             t.announcedArrival = false;
             t.state = Train.State.RUNNING;
             nextDeparture.put(depot.id, nowMillis + Math.max(10, depot.headwaySeconds) * 1000L);
@@ -374,6 +376,7 @@ public final class Simulator {
         t.nextStop = 0;
         t.s = start.plan.runs.get(0).startAt;
         t.v = 0;
+            t.a = 0;
         t.announcedArrival = false;
         t.state = Train.State.RUNNING;
         trains.put(t.id, t);
@@ -514,8 +517,12 @@ public final class Simulator {
         }
         TrainSpec spec = t.spec;
         double acc = spec.acceleration, dec = spec.deceleration;
+        double jerk = Math.max(0.05, spec.jerk);
         double len = spec.totalLength();
-        double reach = t.v * t.v / (2 * dec) + SAFETY_MARGIN * 3 + 30;
+        // brake blending: the brakes take a moment to build up (from what it does now to what a stop
+        // asks for), so braking starts that much earlier
+        double lead = t.v * Math.max(0, t.a + spec.brakeAt(t.v)) / (2 * jerk);
+        double reach = spec.stopDistance(t.v) + lead + SAFETY_MARGIN * 3 + 30;
         double limitPoint = stop.at;
         // --- moving block and reservations
         double obstacle = authority(t, run, reach, occupied);
@@ -524,27 +531,53 @@ public final class Simulator {
         if (t.held) {
             limitPoint = Math.min(limitPoint, t.s);
         }
-        // --- speed allowed here and for what's coming
-        double allowed = spec.maxSpeedBps();
+        // --- speed allowed here, and the braking curves for what's coming
+        double here = spec.maxSpeedBps();
         for (Piece p : run.slice(t.s - len, t.s + 0.01)) {
-            allowed = Math.min(allowed, p.rail.speedBps());
+            here = Math.min(here, p.rail.speedBps());
         }
+        double target = here;
+        double curve = 0; // the braking the lowest curve asks for at this speed (0: not braking for one)
         for (Piece p : run.slice(t.s, t.s + reach)) {
             double ahead = p.start - t.s;
-            if (ahead > 0) {
-                allowed = Math.min(allowed, Math.sqrt(p.rail.speedBps() * p.rail.speedBps() + 2 * dec * ahead));
+            double limit = p.rail.speedBps();
+            if (ahead > 0 && limit < here) {
+                double v = Math.sqrt(limit * limit + 2 * dec * Math.max(0, ahead - lead));
+                if (v < target) {
+                    target = v;
+                    curve = dec;
+                }
             }
         }
         double gap = Math.max(0, limitPoint - t.s);
-        allowed = Math.min(allowed, Math.sqrt(2 * dec * gap));
-        if (t.v < allowed) {
-            t.v = Math.min(allowed, t.v + acc * dt);
-        } else {
-            t.v = Math.max(allowed, t.v - dec * 1.5 * dt);
+        // stopping: full brake, easing off below the flare speed so the train settles softly
+        double stopAt = spec.stopSpeed(Math.max(0, gap - lead));
+        if (stopAt < target) {
+            target = stopAt;
+            curve = spec.brakeAt(t.v);
         }
-        // creep the last bit into the stop so it ends exactly on the mark
-        if (limitPoint == stop.at && gap < 0.6 && gap > 1e-4) {
-            t.v = Math.max(t.v, Math.min(0.6, gap / dt));
+        double err = target - t.v;
+        double want;
+        if (curve > 0 && err < 0.5) {
+            want = -curve + 1.2 * err;  // on a braking curve: brake as it does, a bit more or less to stay on it
+        } else {
+            want = 0.6 * err;           // ease up to the speed allowed, and ease off reaching it
+        }
+        want = Math.max(-1.5 * dec, Math.min(acc, want));
+        // power and brakes change smoothly; faster when it has to brake harder than planned
+        double rate = jerk * (want < t.a && t.v > target + 1.0 ? 3 : 1) * dt;
+        t.a += Math.max(-rate, Math.min(rate, want - t.a));
+        t.v = Math.max(0, t.v + t.a * dt);
+        if (t.v > here) {
+            t.v = here;
+            t.a = Math.min(t.a, 0);
+        }
+        if (t.v == 0 && t.a < 0) {
+            t.a = 0;
+        }
+        // creep the last few centimetres into the stop so it ends exactly on the mark
+        if (limitPoint == stop.at && gap < 0.1 && gap > 1e-4) {
+            t.v = Math.max(t.v, Math.min(0.1, gap / dt));
         }
         t.s = Math.min(t.s + t.v * dt, limitPoint);
         if (stop.isDestroy()) {
@@ -565,6 +598,7 @@ public final class Simulator {
         if (stop.at - t.s < 1e-3) {
             t.s = stop.at;
             t.v = 0;
+            t.a = 0;
             arrive(t, stop);
         }
     }
@@ -743,7 +777,7 @@ public final class Simulator {
             cruiseTime += p.length() / Math.max(0.5, lim);
             vc = Math.max(vc, lim);
         }
-        double plain = driveTime(to - from, v0, vc, spec.acceleration, spec.deceleration);
+        double plain = driveTime(to - from, v0, vc, spec.acceleration, spec.deceleration) + spec.smoothingSeconds();
         // the slowest of the two: limits along the way, or speeding up and slowing down
         return Math.max(plain, cruiseTime + Math.max(0, vc - v0) / (2 * spec.acceleration) + vc / (2 * spec.deceleration));
     }

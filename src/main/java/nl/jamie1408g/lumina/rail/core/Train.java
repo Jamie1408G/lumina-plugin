@@ -32,6 +32,8 @@ public final class Train {
     double s;
     /** Speed in blocks per second. */
     double v;
+    /** Acceleration now (m/s², negative = braking): power and brakes change smoothly (brake blending). */
+    double a;
     State state = State.PARKED;
     int nextStop;
     /** Seconds since it stopped at the current stop. */
@@ -61,6 +63,11 @@ public final class Train {
 
     public State state() {
         return state;
+    }
+
+    /** Acceleration now, m/s² (negative while braking). */
+    public double acceleration() {
+        return a;
     }
 
     public double speed() {

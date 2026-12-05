@@ -317,6 +317,14 @@ public final class Dashboard implements Listener {
                         "metres", Math.round(topMs * topMs / (2 * dec))));
         trainSetting(m, p, 21, Material.FEATHER, k + "max-speed", top, 10, 50, 20, 200,
                 rail.t("ui-train-top", "value", Math.round(top)), rail.t("ui-train-top-lore", "train", spec.name));
+        double blend = spec.jerk;
+        trainSetting(m, p, 23, Material.HONEY_BOTTLE, k + "brake-blending", blend, 0.1, 0.5, 0.2, 3.0,
+                rail.t("ui-train-blend", "value", one(blend)),
+                rail.t("ui-train-blend-lore", "train", spec.name, "seconds", one(dec / blend)));
+        double flare = spec.flareSpeedKmh;
+        trainSetting(m, p, 24, Material.SLIME_BALL, k + "flare-speed", flare, 1, 5, 0, 30,
+                rail.t(flare > 0 ? "ui-train-flare" : "ui-train-flare-off", "value", Math.round(flare)),
+                rail.t("ui-train-flare-lore", "train", spec.name, "brake", one(spec.flareBrake)));
         back(m, 31, this::open);
         p.openInventory(m.inventory);
     }
