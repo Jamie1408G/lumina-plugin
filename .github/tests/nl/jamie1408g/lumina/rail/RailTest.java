@@ -21,6 +21,7 @@ public class RailTest {
         newTrains();
         screens();
         marking();
+        doorSides();
         System.out.println("all railway tests passed");
     }
 
@@ -83,6 +84,39 @@ public class RailTest {
         Rail ra = net4.connect(v, va, RailType.NORMAL, 80);
         Rail rb = net4.connect(v, vb, RailType.NORMAL, 80);
         check(net4.stretch(ra, rb, 64) == null, "a V is not one line of track");
+    }
+
+    /**
+     * Every T251 door leaf and door lamp in railway.yml has the role of the side it ends up on in the
+     * train: the side of its model (25111-25114 are on the model's left, 25115-25116 on its right),
+     * the other side when the part is turned round (yaw 180), as the back car is.
+     */
+    static void doorSides() {
+        String yml;
+        try {
+            yml = new String(java.nio.file.Files.readAllBytes(java.nio.file.Path.of("src/main/resources/railway.yml")));
+        } catch (java.io.IOException e) {
+            check(false, "read railway.yml: " + e);
+            return;
+        }
+        java.util.regex.Pattern line = java.util.regex.Pattern.compile("cmd: (2511[1-6]),[^}]*?role: (door|lamp|closing)-(left|right)");
+        Map<String, Integer> checked = new HashMap<>();
+        for (String l : yml.split("\n")) {
+            java.util.regex.Matcher m = line.matcher(l);
+            if (!m.find()) {
+                continue;
+            }
+            int cmd = Integer.parseInt(m.group(1));
+            boolean modelLeft = cmd <= 25114;
+            boolean turned = l.contains("yaw: 180");
+            boolean left = modelLeft != turned;
+            String cars = l.replaceAll(".*cars: (\\w+).*", "$1");
+            check(m.group(3).equals(left ? "left" : "right"), cars + " car, cmd " + cmd + (turned ? " turned round" : "")
+                    + " is on the train's " + (left ? "left" : "right") + ": " + l.trim().replaceAll("\\s*#.*", ""));
+            checked.merge(cars, 1, Integer::sum);
+        }
+        check(checked.getOrDefault("front", 0) == 16 && checked.getOrDefault("middle", 0) == 16 && checked.getOrDefault("back", 0) == 16,
+                "door leaves and lamps of every car checked " + checked);
     }
 
     static boolean near(Vec3 a, Vec3 b) {
