@@ -95,7 +95,7 @@ psd:
   barriers: true
   barrier-distance: 48
   view-distance: 96
-  # The Audia PSD / APG models in Lumina_MLRT_aero (custom model data on structure_void).
+  # The Audia PSD / APG models in Lumina_MLRT_frutigeraero (custom model data on structure_void).
   models:
     psd: {module: 25175, door-right: 25176, door-left: 25177, strip-white: 25178, strip-green: 25179, strip-red: 25180, end-pos: 25181, end-neg: 25182}
     apg: {module: 25183, door-right: 25184, door-left: 25185, strip-white: 25186, strip-green: 25187, strip-red: 25188, end-pos: 25189, end-neg: 25190, light-off: 25191, light-on: 25192}
