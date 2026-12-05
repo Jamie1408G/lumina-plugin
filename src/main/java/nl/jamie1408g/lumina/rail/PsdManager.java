@@ -488,6 +488,10 @@ public final class PsdManager implements Listener {
         builtVersion = -1;
     }
 
+    public int barrierCount() {
+        return placed.size();
+    }
+
     /** Takes every barrier this plugin placed away (when PSDs are switched off everywhere). */
     public int removeAllBarriers() {
         int n = 0;

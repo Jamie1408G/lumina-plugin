@@ -9,6 +9,7 @@ Eén plugin voor Minecraft Lumina (Spigot/Paper/Purpur 1.21.x, getest tegen de 1
 - **Stadsbanen**: LUPA Builder, Lumina Authority en MRT Staff. Spelers kiezen zelf een baan, melden zich aan of af (beschikbaarheid) en krijgen salaris.
 - **Quests**: spelers verdienen LumiCoins met ritten, bezochte stations, afstand en werktijd.
 - **Woningen**: appartementen kopen en verkopen met LumiCoins, met optionele bescherming.
+- **Lumina Railway**: eigen treinen in plaats van TrainCarts, gebouwd zoals de MTR mod (rails tussen nodes met vloeiende bochten, perrons, opstelsporen, depots en routes, treinen die zelf rijden), met extra's zoals de Joban Client Mod (PIDS, omroepberichten, perrondeuren). Zie *Lumina Railway*.
 
 ## Installeren
 
@@ -34,6 +35,47 @@ Eén plugin voor Minecraft Lumina (Spigot/Paper/Purpur 1.21.x, getest tegen de 1
 
    **Steeds poortjes overslaan:** de boete voor een reis zonder in- of uitchecken (6 LC) wordt na 10 keer **200 LC** per keer (`fares.abuse` in `config.yml`). `/lumina trips <speler>` toont hoe vaak iemand beboet is, `/lumina trips <speler> forgive` zet het terug op 0.
 4. **Woningen:** ga in de ene hoek staan en doe `/lumina pos1`, dan in de andere hoek `/lumina pos2`. Doe daarna `/lumina property create LM-A01 250 Virelia` (id, prijs, wijk).
+
+## Lumina Railway (treinen zoals de MTR mod)
+
+Lumina rijdt zijn eigen treinen, zonder TrainCarts. Het werkt zoals de MTR mod, maar spelers hebben **geen mod nodig**:
+
+- **Rijden op echte tijd.** Treinen zijn gegevens (route, plek, snelheid) die op de klok rijden, zoals de Transport Simulation Core van MTR 4. Op 10 TPS rijden ze dus even snel als op 20 TPS.
+- **Alleen op het scherm.** Treinen, perrondeuren en PIDS worden met pakketjes getekend voor spelers in de buurt (PacketEvents zit in `Lumina.jar`, je hoeft niets te installeren). Ze bestaan niet in de wereld: niet in chunks, niet in de entity-telling van de lagzoeker. Alle modellen van een rijtuig rijden mee op één onzichtbare drager, dus op recht spoor kost een rijtuig één pakketje per tick.
+- **Instappen zoals in MTR.** Loop door de open deuren naar binnen en je bent aan boord. Met WASD loop je door de trein (ook door de loopbrug naar het volgende rijtuig), en je stapt uit door via de open deuren naar buiten te lopen (of: bukken ingedrukt houden op een station). Geen commando's, geen stoelen. Onder water zit je op een onzichtbare zitplaats die met de trein en met je stappen meebeweegt; andere spelers zien je daardoor zittend.
+- **Afstand houden (CBTC).** Een trein rijdt nooit verder dan de achterkant van de trein voor hem min een marge, en wissels worden gereserveerd zodat twee treinen elkaar daar niet kunnen raken.
+
+### Inrichten
+
+1. **Rail Connector** (`/railway tool`): rechtsklik twee plekken en er komt een rail tussen, die zelf buigt naar de richting waarin je keek bij elke plek (zoals de rail nodes van MTR). Blijf klikken om de lijn door te trekken. Bukken + rechtsklik: modus en snelheid. Linksklik: opnieuw beginnen. Met de connector in je hand zie je de rails als deeltjes (wit spoor, blauw perron, oranje opstelspoor).
+2. **Bestaand TrainCarts-spoor overnemen:** modus *Trace existing rails*, klik op een gewone rail. Het hele spoor wordt railway-spoor; de zigzag van diagonalen wordt recht getrokken en elke bocht wordt een vloeiende boog.
+3. **Perrons:** modus *Platform*, klik op beide uiteinden van het perron op het spoor. Kies het station (de codes uit `network.yml`); de kant van het perron wordt vanzelf herkend. Treinen stoppen precies in het midden van het perron. **Opstelsporen:** modus *Siding*, hetzelfde, en kies het depot.
+4. **Routes:** `/railway` → *Routes* → *New route*: kies de lijn en *Fill in from the line* (rechtsklik voor de andere richting). Maak er twee, één per richting.
+5. **Depots:** *Depots* → *New depot*: voeg de routes en opstelsporen toe, stel in hoe vaak er een trein gaat, en klik *Put trains in the sidings*. Klaar: de treinen rijden vanzelf. Met *Keep running the routes* aan rijden ze rond zoals in MTR; uit gaan ze na elke ronde terug naar het depot.
+6. **Perrondeuren (PSD):** *Platforms* → een perron → *Platform screen doors* aan (rechtsklik wisselt naar de halfhoge APG-poortjes). De Audia-modellen uit Lumina_MLRT_aero komen precies bij elke treindeur te staan en gaan open en dicht met de deuren van de trein; de lichtstrips worden groen als ze open zijn en knipperen rood bij het sluiten. Onzichtbare barrières (2 hoog, alleen op plekken waar lucht was) houden mensen van het spoor: in de glazen delen altijd, in de deuropeningen zolang ze dicht zijn. `/railway barriers remove` haalt ze allemaal weer weg. De oude PSD-karren van TrainCarts kun je weghalen.
+7. **PIDS:** kijk naar een muur en doe `/railway pids add` (of `/railway pids add LM2 4` voor 4 regels). Het bord toont de volgende treinen met lijn, bestemming en minuten, live. Weghalen: `/railway pids remove` (dichtstbijzijnde).
+
+### Wat spelers zien en horen
+
+- In de trein: een balk bovenin met het volgende station ("Next station", "Arriving at", "This train terminates here"). Wie door de reisplanner wordt begeleid, houdt alleen de balk van de begeleiding.
+- De omroepberichten uit het resourcepack, op het juiste moment: `lumina:next{n}` na vertrek, `lumina:arrive{n}` vlak voor een station, `lumina:end{n}` vlak voor het eindpunt, `lumina:doors` als de deuren gaan sluiten (3 s waarschuwing, dan 3 s sluiten, zoals de T251-animaties). Te horen in de trein en tot 16 blokken eromheen. Instellen per lijn in `railway.yml` onder `announcements`.
+- De T251 is overgenomen uit `smrt_t251_5car` (5 rijtuigen van 9,5 blok, draaistellen 5,5 uit elkaar, de achterste cabine omgedraaid): koplampen voorop en achterlichten achterop (ook na kopmaken), deuren die 0,8125 schuiven, deurlampjes die knipperen bij het sluiten, de deurindicatoren en de DRMD-schermen (volgend station, aankomst, deuren open aan welke kant, deuren sluiten, niet in dienst). Draaistellen draaien mee met het spoor onder ze.
+- `/route` toont per stuk van de reis wanneer de volgende trein gaat ("Next train: 3 min").
+
+### Commando's (staff, `lumina.admin.rail`)
+
+| Commando | Wat het doet |
+|---|---|
+| `/railway` | Het Railway Dashboard (perrons, routes, depots, treinen) |
+| `/railway tool` | De Rail Connector |
+| `/railway status` | Hoeveel spoor, perrons, routes en treinen er zijn, en of depots een probleem hebben |
+| `/railway pids add [station] [regels] [grootte]` / `remove` / `list` | PIDS-borden |
+| `/railway rename depot\|route <id> <naam>` | Eigen naam geven |
+| `/railway destination <route-id> [tekst]` | Wat PIDS en de trein als bestemming tonen (leeg = laatste station) |
+| `/railway deploy\|clear <depot-id\|all>` | Treinen in de opstelsporen zetten of weghalen |
+| `/railway reload` / `save` | `railway.yml` opnieuw lezen / alles nu opslaan |
+
+Bestanden: `railway.yml` (instellingen en treintypes, met de T251), `railway-data.yml` (wat er gebouwd is), `railway-pids.yml` en `railway-psd.yml`.
 
 ## Commando's
 

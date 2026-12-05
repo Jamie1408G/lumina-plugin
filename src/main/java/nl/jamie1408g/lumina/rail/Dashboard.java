@@ -363,7 +363,10 @@ public final class Dashboard implements Listener {
         p.openInventory(m.inventory);
     }
 
-    /** Fills a route with a platform for every station of its line, in order (or the other way). */
+    /**
+     * Fills a route with a platform for every station of its line, in order (or the other way). Where
+     * a station has a platform per direction, the one a train can reach without turning round is used.
+     */
     private void fill(Route r, boolean forward) {
         Line line = rail.line(r);
         if (line == null) {
@@ -373,18 +376,23 @@ public final class Dashboard implements Listener {
         if (!forward) {
             java.util.Collections.reverse(stations);
         }
-        r.platforms.clear();
+        List<List<Platform>> options = new ArrayList<>();
         for (Station s : stations) {
             String code = s.codeOn(line.code());
-            if (code == null) {
-                continue;
+            List<Platform> list = code == null ? List.of() : rail.network().platformsOf(code);
+            if (!list.isEmpty()) {
+                options.add(list);
             }
-            List<Platform> options = rail.network().platformsOf(code);
-            if (options.isEmpty()) {
-                continue;
-            }
-            // with two platforms (one per direction), the second one for the way back
-            r.platforms.add(options.get(!forward && options.size() > 1 ? 1 : 0).railId);
+        }
+        List<Long> chosen = new nl.jamie1408g.lumina.rail.core.PathFinder(rail.network())
+                .choosePlatforms(options, rail.spec(rail.defaultSpecId()).totalLength());
+        r.platforms.clear();
+        if (chosen != null) {
+            r.platforms.addAll(chosen);
+            return;
+        }
+        for (List<Platform> list : options) {
+            r.platforms.add(list.get(!forward && list.size() > 1 ? 1 : 0).railId);
         }
     }
 

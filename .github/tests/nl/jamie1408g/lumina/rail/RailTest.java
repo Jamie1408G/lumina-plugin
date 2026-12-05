@@ -14,10 +14,27 @@ public class RailTest {
     }
 
     public static void main(String[] a) {
+        rotations();
         curves();
         shuttle();
         loop();
         System.out.println("all railway tests passed");
+    }
+
+    static boolean near(Vec3 a, Vec3 b) {
+        return a.distance(b) < 1e-6;
+    }
+
+    /** Models turn the same way entities do: yaw 90 faces west (-x), positive pitch tips the front down. */
+    static void rotations() {
+        check(near(Quat.euler(90, 0, 0).rotate(new Vec3(0, 0, 1)), new Vec3(-1, 0, 0)), "yaw 90 turns the front to -x");
+        check(near(Quat.euler(0, 0, 0).rotate(new Vec3(1, 2, 3)), new Vec3(1, 2, 3)), "no turn keeps a point");
+        Vec3 down = Quat.euler(0, 30, 0).rotate(new Vec3(0, 0, 1));
+        check(Math.abs(down.y() + 0.5) < 1e-6 && Math.abs(down.z() - Math.sqrt(0.75)) < 1e-6, "pitch 30 tips the front down");
+        Vec3 both = Quat.euler(90, 0, 0).mul(Quat.euler(180, 0, 0)).rotate(new Vec3(0, 0, 1));
+        check(near(both, Quat.euler(270, 0, 0).rotate(new Vec3(0, 0, 1))), "turning twice adds up");
+        check(near(Vec3.ofYaw(90), new Vec3(-1, 0, 0)) && Math.abs(new Vec3(-1, 0, 0).yaw() - 90) < 1e-9, "yaw of a direction and back");
+        check(near(new Vec3(0, 0, 1).right(), new Vec3(-1, 0, 0)), "facing south, right is west");
     }
 
     static void curves() {

@@ -49,6 +49,8 @@ public final class RailCommand implements TabExecutor {
                 }
             }
             case "status" -> status(sender);
+            case "trains" -> trains(sender);
+            case "selftest" -> selftest(sender, args);
             case "pids" -> pids(sender, args);
             case "rename" -> rename(sender, args);
             case "destination" -> destination(sender, args);
@@ -74,12 +76,89 @@ public final class RailCommand implements TabExecutor {
         return true;
     }
 
+    private void trains(CommandSender s) {
+        for (Train t : rail.simulator().trains()) {
+            var stop = t.stop();
+            rail.plugin().msg().line(s, "rail.train-entry", "id", t.id, "state", t.state().name().toLowerCase(Locale.ROOT),
+                    "next", stop == null || stop.platform == null ? "-" : stop.platform.station,
+                    "speed", Math.round(t.speed() * 3.6), "doors", Math.round(t.doors() * 100));
+        }
+    }
+
+    /**
+     * Builds a small test line (two platforms 220 blocks apart, a siding, a depot, PSDs on the first
+     * platform) at a spot, and puts a train on it. For trying things out on a test server.
+     */
+    private void selftest(CommandSender s, String[] args) {
+        org.bukkit.World w = sender(s);
+        if (w == null) {
+            return;
+        }
+        double x = args.length > 1 ? parseD(args[1], 0) : 0;
+        double y = args.length > 2 ? parseD(args[2], 64) : 64;
+        double z = args.length > 3 ? parseD(args[3], 0) : 0;
+        var net = rail.network();
+        String world = w.getName();
+        java.util.function.Function<Double, nl.jamie1408g.lumina.rail.core.RailNetwork.Node> node =
+                dx -> net.addNode(world, new nl.jamie1408g.lumina.rail.core.Vec3(x + dx + 0.5, y, z + 0.5), 90);
+        var s0 = node.apply(-100.0);
+        var s1 = node.apply(-20.0);
+        var p1a = node.apply(0.0);
+        var p1b = node.apply(80.0);
+        var p2a = node.apply(300.0);
+        var p2b = node.apply(380.0);
+        var siding = net.connect(s0, s1, nl.jamie1408g.lumina.rail.core.RailNetwork.RailType.SIDING, 40);
+        net.connect(s1, p1a, nl.jamie1408g.lumina.rail.core.RailNetwork.RailType.NORMAL, 60);
+        var plat1 = net.connect(p1a, p1b, nl.jamie1408g.lumina.rail.core.RailNetwork.RailType.PLATFORM, 60);
+        net.connect(p1b, p2a, nl.jamie1408g.lumina.rail.core.RailNetwork.RailType.NORMAL, 80);
+        var plat2 = net.connect(p2a, p2b, nl.jamie1408g.lumina.rail.core.RailNetwork.RailType.PLATFORM, 60);
+        if (siding == null || plat1 == null || plat2 == null) {
+            rail.plugin().msg().send(s, "rail.not-found");
+            return;
+        }
+        var a = net.platform(plat1.id);
+        a.station = "LM1";
+        a.side = nl.jamie1408g.lumina.rail.core.RailNetwork.Side.RIGHT;
+        a.psd = true;
+        var b = net.platform(plat2.id);
+        b.station = "LM3";
+        b.side = nl.jamie1408g.lumina.rail.core.RailNetwork.Side.RIGHT;
+        Route there = net.addRoute("test there");
+        there.line = "LML";
+        there.platforms.add(plat1.id);
+        there.platforms.add(plat2.id);
+        Route back = net.addRoute("test back");
+        back.line = "LML";
+        back.platforms.add(plat2.id);
+        back.platforms.add(plat1.id);
+        Depot d = net.addDepot("Test depot");
+        d.routes.add(there.id);
+        d.routes.add(back.id);
+        d.trainType = rail.defaultSpecId();
+        d.headwaySeconds = 120;
+        net.siding(siding.id).depotId = d.id;
+        rail.changed();
+        String problem = rail.simulator().check(d);
+        int n = rail.simulator().deploy(d, System.currentTimeMillis());
+        rail.simulator().dispatchNow(d, System.currentTimeMillis());
+        rail.plugin().msg().send(s, "rail.selftest", "count", n, "problem", problem == null ? "none" : problem,
+                "length", Math.round(rail.simulator().spec(d).totalLength()));
+    }
+
+    private static org.bukkit.World sender(CommandSender s) {
+        if (s instanceof Player p) {
+            return p.getWorld();
+        }
+        return org.bukkit.Bukkit.getWorlds().isEmpty() ? null : org.bukkit.Bukkit.getWorlds().get(0);
+    }
+
     private void status(CommandSender s) {
         long running = rail.simulator().trains().stream().filter(t -> t.state() != Train.State.PARKED).count();
         rail.plugin().msg().send(s, "rail.status", "nodes", rail.network().nodes().size(), "rails", rail.network().rails().size(),
                 "platforms", rail.network().platforms().size(), "routes", rail.network().routes().size(),
                 "depots", rail.network().depots().size(), "running", running,
-                "parked", rail.simulator().trains().size() - running, "riders", rail.rides().all().size());
+                "parked", rail.simulator().trains().size() - running, "riders", rail.rides().all().size(),
+                "barriers", rail.psds().barrierCount());
         for (Depot d : rail.network().depots()) {
             String problem = rail.simulator().problem(d);
             rail.plugin().msg().line(s, "rail.status-depot", "id", d.id, "depot", d.name,
@@ -227,7 +306,7 @@ public final class RailCommand implements TabExecutor {
             return List.of();
         }
         List<String> options = switch (args.length) {
-            case 1 -> List.of("tool", "status", "pids", "rename", "destination", "deploy", "clear", "save", "reload", "barriers");
+            case 1 -> List.of("tool", "status", "trains", "pids", "rename", "destination", "deploy", "clear", "save", "reload", "barriers");
             case 2 -> switch (args[0].toLowerCase(Locale.ROOT)) {
                 case "pids" -> List.of("add", "remove", "list");
                 case "rename" -> List.of("depot", "route");

@@ -173,7 +173,8 @@ jobs:
                      "lumina trips Tester" "lumicoins top" "travel" "lumina card" "route" "lumina planner" \
                      "lumina lag" "lumina lag scan" "lumina lag history" "lumina lag datapacks" \
                      "luminajob list" "luminajob who" "luminajob requests" "lumina gate list" "lulaws" "lulaws griefing" "lumina city" "lumina district list" "lumina shop" "lumina fares" "lumina walkthrough" "lumina version" "property list" "lquests" "lumina reload" "lumina help" \
-                     "railway status" "railway" "railway reload" "railway deploy all" "railway pids list"; do
+                     "railway status" "railway" "railway reload" "railway deploy all" "railway pids list" \
+                     "forceload add -110 30 400 50" "railway selftest 0 -60 40" "railway trains"; do
             echo "$cmd" >&3
             sleep 1
           done
@@ -211,7 +212,8 @@ jobs:
             sleep 1
           done
           sleep 17
-          for cmd in "lumina lag datapacks" "lumina lag" "lumina lag guard" "lumina lag datapacks normal luminatest" "lumina lag datapacks"; do
+          for cmd in "lumina lag datapacks" "lumina lag" "lumina lag guard" "lumina lag datapacks normal luminatest" "lumina lag datapacks" \
+                     "railway trains" "railway status" "route LM1 LM3"; do
             echo "$cmd" >&3
             sleep 1
           done
@@ -319,6 +321,12 @@ jobs:
           grep -q 'Railway: 0 nodes' lumina.log || { echo "::error::Lumina Railway did not start or /railway status did not answer"; exit 1; }
           grep -q 'railway.yml reloaded' lumina.log || { echo "::error::/railway reload did not answer"; exit 1; }
           test -f plugins/Lumina/railway.yml || { echo "::error::railway.yml was not written"; exit 1; }
+          # The test line: built, planned without a problem, the train left the siding and the PSDs put barriers up.
+          grep -q 'Test line built: 1 train(s) of 50 blocks, problem: none' lumina.log || { echo "::error::Railway self test: the test line was not built or its trip could not be planned"; exit 1; }
+          grep -qE 'Train 1: (running|stopped)' lumina.log || { echo "::error::Railway self test: the train did not leave the siding"; exit 1; }
+          grep -qE '1 trains running, 0 in depots, 0 riding · [1-9][0-9]* PSD barriers' lumina.log || { echo "::error::Railway self test: no PSD barriers"; exit 1; }
+          grep -q 'next stop LM3\|next stop LM1' lumina.log || { echo "::error::Railway self test: no stops"; exit 1; }
+          grep -q 'railway-data.yml' <(ls plugins/Lumina) || { echo "::error::railway-data.yml was not saved"; exit 1; }
           # Lumina no longer touches TrainCarts' realtime physics.
           grep -qiE '\[Lumina\].*realtime' lumina.log && { echo "::error::Lumina still mentions realtime trains"; exit 1; }
           # Datapack timing: hooked into the server, measured the test datapack, and the guard slowed it down.

@@ -358,6 +358,78 @@ public final class PathFinder {
         return p.rail().type == RailType.SIDING ? "the siding" : p.rail().type == RailType.PLATFORM ? "a platform" : "the track";
     }
 
+    /**
+     * Picks one platform per station so a train can run through them in order without turning round
+     * (with two platforms at a station, one per direction, this picks the right one for the way the
+     * route goes). Returns the platform rail ids, or null when there is no way through.
+     */
+    public List<Long> choosePlatforms(List<List<Platform>> stations, double trainLength) {
+        int n = stations.size();
+        if (n == 0) {
+            return List.of();
+        }
+        // best cost to stand at a platform (going one way), and where we came from
+        List<Map<String, Double>> cost = new ArrayList<>();
+        List<Map<String, String>> from = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            cost.add(new HashMap<>());
+            from.add(new HashMap<>());
+        }
+        for (Platform p : stations.get(0)) {
+            for (boolean fwd : new boolean[]{true, false}) {
+                cost.get(0).put(p.railId + ":" + fwd, 0.0);
+            }
+        }
+        for (int i = 0; i + 1 < n; i++) {
+            for (Map.Entry<String, Double> e : cost.get(i).entrySet()) {
+                String[] k = e.getKey().split(":");
+                Rail r = net.rail(Long.parseLong(k[0]));
+                if (r == null) {
+                    continue;
+                }
+                boolean fwd = Boolean.parseBoolean(k[1]);
+                Position at = new Position(r, fwd, stopPoint(r, fwd, trainLength));
+                for (Platform next : stations.get(i + 1)) {
+                    Rail nr = net.rail(next.railId);
+                    if (nr == null) {
+                        continue;
+                    }
+                    List<Piece> way = find(at, List.of(nr), trainLength);
+                    if (way == null || way.isEmpty()) {
+                        continue;
+                    }
+                    Piece last = way.get(way.size() - 1);
+                    String key = next.railId + ":" + last.forward;
+                    double c = e.getValue() + total(way);
+                    Double old = cost.get(i + 1).get(key);
+                    if (old == null || c < old) {
+                        cost.get(i + 1).put(key, c);
+                        from.get(i + 1).put(key, e.getKey());
+                    }
+                }
+            }
+        }
+        String best = null;
+        double bestCost = Double.MAX_VALUE;
+        for (Map.Entry<String, Double> e : cost.get(n - 1).entrySet()) {
+            if (e.getValue() < bestCost) {
+                bestCost = e.getValue();
+                best = e.getKey();
+            }
+        }
+        if (best == null) {
+            return null;
+        }
+        List<Long> out = new ArrayList<>();
+        String key = best;
+        for (int i = n - 1; i >= 0 && key != null; i--) {
+            out.add(Long.parseLong(key.split(":")[0]));
+            key = from.get(i).get(key);
+        }
+        Collections.reverse(out);
+        return out.size() == n ? out : null;
+    }
+
     /** Where a train parks in a siding: head at the far end, facing that way. */
     public static Position parkedIn(Rail siding, boolean forward, double trainLength) {
         return new Position(siding, forward, stopPoint(siding, forward, trainLength));
