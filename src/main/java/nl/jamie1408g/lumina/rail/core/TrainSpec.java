@@ -175,7 +175,7 @@ public final class TrainSpec {
     /** Width of a screen in blocks (its 768 pixels). */
     public double liveScreenWidth = 1.4;
     /** How close a player has to be to a car to see its screen texts. */
-    public double liveScreenDistance = 24;
+    public double liveScreenDistance = 8;
     /** Screen colours of lines, by line code ("#7B00B5"); others come from network.yml. */
     public final Map<String, String> lineColors = new HashMap<>();
 
