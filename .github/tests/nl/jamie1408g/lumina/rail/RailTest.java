@@ -288,8 +288,9 @@ public class RailTest {
                     List<DrmdLayout.El> els = DrmdLayout.layout(d);
                     most = Math.max(most, els.size());
                     for (DrmdLayout.El e : els) {
-                        double w = e.rect ? e.w : DrmdLayout.width(e.text, e.bold) * e.cap / 7;
-                        if (e.x < -0.5 || e.x + w > DrmdLayout.W + 0.5 || e.y < -0.5 || e.y > DrmdLayout.H) {
+                        double w = e.rect ? e.w : e.k * e.u;
+                        double y = e.rect ? e.y : e.base;
+                        if (e.x < -0.5 || e.x + w > DrmdLayout.W + 0.5 || y < -0.5 || y > DrmdLayout.H) {
                             fits = false;
                             System.out.println("     off the screen: " + state + " " + e);
                         }
@@ -298,7 +299,12 @@ public class RailTest {
             }
         }
         check(fits, "every screen layout stays on the screen");
-        check(most <= 24, "a screen needs at most 24 displays (" + most + ")");
+        check(most <= 20, "a screen needs at most 20 displays (" + most + ")");
+        int w = 0;
+        for (char ch : "Civic Skyline".toCharArray()) {
+            w += DrmdFont.advance(ch, true);
+        }
+        check(w == DrmdFont.width("Civic Skyline", true) && w > 200, "text widths in the DRMD font (" + w + " units)");
     }
 
     /** A circle with two platforms and three trains going round: they must keep their distance. */

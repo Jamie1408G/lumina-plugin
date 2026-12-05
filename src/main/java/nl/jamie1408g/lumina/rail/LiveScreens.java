@@ -1,8 +1,10 @@
 package nl.jamie1408g.lumina.rail;
 
+import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.format.TextColor;
-import net.kyori.adventure.text.format.TextDecoration;
+import nl.jamie1408g.lumina.rail.core.DrmdFont;
 import nl.jamie1408g.lumina.rail.core.DrmdLayout;
 import nl.jamie1408g.lumina.rail.core.DrmdLayout.El;
 import nl.jamie1408g.lumina.rail.core.DrmdLayout.Stn;
@@ -23,19 +25,22 @@ import java.util.Map;
 
 /**
  * Live door screens (DRMDs): what {@link DrmdLayout} works out from the stations in network.yml,
- * drawn on each screen of a car with text displays (texts, and coloured boxes made of a space with
- * a background). They only exist for players close to the car. The arrow and the grey line on the
- * route map are slid by the client between updates, so they move smoothly.
+ * drawn on each screen of a car with text displays: lines of glyphs in the pack's DRMD fonts (Noto
+ * Sans text, rounded pills and boxes, door icons, arrows) and plain coloured rectangles (a space
+ * with a background). They only exist for players close to the car. The arrow and the grey line on
+ * the route map are slid by the client between updates, so they move smoothly.
  */
 final class LiveScreens {
 
     /** Text displays per screen (the most a screen needs, with room to spare). */
-    static final int POOL = 24;
+    static final int POOL = 20;
     /** Distance from the screen surface per depth layer (blocks). */
     private static final double BASE = 0.0003, LAYER = 0.0005;
     /** Ticks between the places sent for the moving arrow; the client glides in between. */
     static final int MOVE_TICKS = 10;
     private static final Component SPACE = Component.text(" ");
+    private static final Key REGULAR = Key.key(DrmdFont.REGULAR);
+    private static final Key BOLD = Key.key(DrmdFont.BOLD);
 
     /** One screen on a car: where it is (in the screen part's display, turned like item models) and its displays. */
     static final class Screen {
@@ -323,24 +328,30 @@ final class LiveScreens {
                 f.setTextStyle(0xFF000000 | e.bg, 10000, false, 0);
                 place(f, sc, base, rot, x + 2 * w / 5, e.y + e.h, e.layer, new Vec3(sx, sy, 1), px);
             } else {
-                double u = e.cap / 7.0;
-                int k = DrmdLayout.width(e.text, e.bold);
+                double u = e.u;
                 double x = e.x;
                 if (e.moving.equals("arrow")) {
-                    x = e.from + (e.to - e.from) * progress - k * u / 2;
+                    x = e.from + (e.to - e.from) * progress - DrmdFont.ARROW_W * u / 2;
                 }
                 double s = u * px / 0.025;
-                Component text = Component.text(e.text, TextColor.color(e.color));
-                if (e.bold) {
-                    text = text.decorate(TextDecoration.BOLD);
-                }
-                f.setText(text);
-                f.setTextStyle(e.bg == 0 ? 0 : 0xFF000000 | e.bg, 10000, false, 0);
-                place(f, sc, base, rot, x - (1 - k / 2.0) * u, e.y + 10 * u, e.layer, new Vec3(s, s, s), px);
+                f.setText(component(e));
+                f.setTextStyle(0, 10000, false, 0);
+                // the display centres its line: the pen starts at (1 - k/2) units, the baseline is
+                // 7 units under the top of the 10 unit high line, whose bottom is the origin
+                place(f, sc, base, rot, x - (1 - e.k / 2.0) * u, e.base + 3 * u, e.layer, new Vec3(s, s, s), px);
             }
             f.setTransformTicks(moving ? moveTicks : ticks);
             f.setVisible(true);
         }
+    }
+
+    /** The glyph runs of an element as one text, each run in its colour and font. */
+    private static Component component(El e) {
+        TextComponent.Builder b = Component.text();
+        for (DrmdLayout.Run r : e.runs) {
+            b.append(Component.text(r.text(), TextColor.color(r.color())).font(r.bold() ? BOLD : REGULAR));
+        }
+        return b.build();
     }
 
     /** A display's origin at a canvas point (pixels from the top left), on its layer. */
