@@ -137,7 +137,11 @@ public final class JourneyGuide implements Listener {
         guidingMillis = Math.max(1, c.getLong("guide.guiding-minutes", 10)) * 60_000L;
         xaeroColor = Math.max(0, Math.min(15, c.getInt("guide.xaero-color", 11)));
         if (task == null) {
-            task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 10L, 10L);
+            task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            long t = nl.jamie1408g.lumina.lag.LuminaTimings.start();
+            tick();
+            nl.jamie1408g.lumina.lag.LuminaTimings.stop("journey guide", t);
+        }, 10L, 10L);
         }
     }
 

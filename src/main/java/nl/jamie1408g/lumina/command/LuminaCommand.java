@@ -986,6 +986,11 @@ public final class LuminaCommand implements TabExecutor {
                     plugin.msg().line(sender, "lag.dp-status", "ms", DatapackGuard.ms(datapackMs),
                             "slowed", slowed > 0 ? plugin.msg().get("lag.dp-status-slowed", "count", slowed) : "");
                 }
+                double own = nl.jamie1408g.lumina.lag.LuminaTimings.totalMsPerTick();
+                if (own > 0) {
+                    plugin.msg().line(sender, "lag.lumina-status", "ms", nl.jamie1408g.lumina.lag.LuminaTimings.ms(own),
+                            "parts", nl.jamie1408g.lumina.lag.LuminaTimings.summary(4));
+                }
                 plugin.msg().line(sender, "lag.top-header");
                 suspects(sender, lag.lastSuspects(), 5);
             }

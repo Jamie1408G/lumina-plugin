@@ -428,6 +428,15 @@ public final class ModelGateManager implements Listener {
      */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onWalkUp(PlayerMoveEvent event) {
+        long started = nl.jamie1408g.lumina.lag.LuminaTimings.start();
+        try {
+            onWalkUpTimed(event);
+        } finally {
+            nl.jamie1408g.lumina.lag.LuminaTimings.stop("faregates: walking up", started);
+        }
+    }
+
+    private void onWalkUpTimed(PlayerMoveEvent event) {
         if (!walkUp || approaches.isEmpty()) {
             return;
         }
@@ -674,6 +683,15 @@ public final class ModelGateManager implements Listener {
      */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onCross(PlayerMoveEvent event) {
+        long started = nl.jamie1408g.lumina.lag.LuminaTimings.start();
+        try {
+            onCrossTimed(event);
+        } finally {
+            nl.jamie1408g.lumina.lag.LuminaTimings.stop("faregates: walking through", started);
+        }
+    }
+
+    private void onCrossTimed(PlayerMoveEvent event) {
         Location from = event.getFrom();
         Location to = event.getTo();
         if (to == null || gates.isEmpty() || from.getWorld() == null || !from.getWorld().equals(to.getWorld())

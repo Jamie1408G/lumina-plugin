@@ -355,6 +355,15 @@ public final class CityManager implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onMove(PlayerMoveEvent event) {
+        long started = nl.jamie1408g.lumina.lag.LuminaTimings.start();
+        try {
+            onMoveTimed(event);
+        } finally {
+            nl.jamie1408g.lumina.lag.LuminaTimings.stop("city: walking", started);
+        }
+    }
+
+    private void onMoveTimed(PlayerMoveEvent event) {
         Location to = event.getTo();
         if (to == null) {
             return;

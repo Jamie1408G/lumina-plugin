@@ -153,7 +153,11 @@ public final class BuildManager implements Listener {
         if (previewTask != null) {
             previewTask.cancel();
         }
-        previewTask = Bukkit.getScheduler().runTaskTimer(plugin, this::previewAll, 2L, 2L);
+        previewTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            long t = nl.jamie1408g.lumina.lag.LuminaTimings.start();
+            previewAll();
+            nl.jamie1408g.lumina.lag.LuminaTimings.stop("build tool: previews", t);
+        }, 2L, 2L);
         QuickActions.remove(plugin); // the old Quick Actions key shortcut
         for (Player p : Bukkit.getOnlinePlayers()) {
             syncReach(p, existing(p));

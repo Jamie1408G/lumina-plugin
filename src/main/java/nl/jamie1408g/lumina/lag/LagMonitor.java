@@ -324,6 +324,8 @@ public final class LagMonitor implements Listener {
     // ------------------------------------------------------------ every window
 
     private void endWindow() {
+        long started = LuminaTimings.start();
+        LuminaTimings.roll(windowSeconds * 20);
         Map<String, Map<Long, Suspect>> counted = activity;
         activity = new HashMap<>();
         long worst = worstInWindow;
@@ -351,6 +353,7 @@ public final class LagMonitor implements Listener {
             }
             log(event); // no chat alert: reports are in lag.log and /lumina lag history
         }
+        LuminaTimings.stop("lag finder: counting", started);
     }
 
     /** Counts entities per chunk, in every world, into these suspects. */
@@ -515,6 +518,10 @@ public final class LagMonitor implements Listener {
                 }
                 out.println("   datapack tick functions: " + DatapackGuard.ms(dp.totalMs()) + " ms per tick"
                         + (top.length() == 0 ? "" : " (" + top + ")"));
+            }
+            if (LuminaTimings.totalMsPerTick() > 0) {
+                out.println("   Lumina itself: " + LuminaTimings.ms(LuminaTimings.totalMsPerTick()) + " ms per tick ("
+                        + LuminaTimings.summary(6) + ")");
             }
             int i = 1;
             for (Suspect s : event.suspects()) {

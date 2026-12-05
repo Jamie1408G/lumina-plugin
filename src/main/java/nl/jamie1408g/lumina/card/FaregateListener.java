@@ -521,6 +521,15 @@ public final class FaregateListener implements Listener {
      */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onCrossSignGate(PlayerMoveEvent event) {
+        long started = nl.jamie1408g.lumina.lag.LuminaTimings.start();
+        try {
+            onCrossSignGateTimed(event);
+        } finally {
+            nl.jamie1408g.lumina.lag.LuminaTimings.stop("sign faregates: walking through", started);
+        }
+    }
+
+    private void onCrossSignGateTimed(PlayerMoveEvent event) {
         if (passages.isEmpty()) {
             return;
         }
