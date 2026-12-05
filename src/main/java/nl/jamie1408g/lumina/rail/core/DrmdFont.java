@@ -25,10 +25,10 @@ public final class DrmdFont {
     public static final char BOX_LEFT = '\uE040', BOX_RIGHT = '\uE041', BOX_FILL = '\uE050';
     public static final char TRI_LEFT = '\uE080', TRI_RIGHT = '\uE081', ARROW_LEFT = '\uE082', ARROW_RIGHT = '\uE083';
     public static final char DOOR_SMALL_HERE = '\uE090', DOOR_SMALL_OTHER = '\uE091', DOOR_BIG_HERE = '\uE092', DOOR_BIG_OTHER = '\uE093';
-    public static final int PILL_R = 20, PILL_H = 40, PILL_A = 33;
-    public static final int RING_R = 26, RING_H = 52, RING_A = 39;
+    public static final int PILL_R = 24, PILL_H = 48, PILL_A = 37;
+    public static final int RING_R = 30, RING_H = 60, RING_A = 43;
     public static final int BOX_R = 8, BOX_H = 80, BOX_A = 70;
-    public static final int TRI_W = 22, TRI_W_RIGHT = 24, TRI_A = 26;
+    public static final int TRI_W = 22, TRI_W_RIGHT = 24, TRI_A = 24;
     public static final int ARROW_W = 22, ARROW_W_RIGHT = 22;
     public static final int DOOR_SMALL_W = 44, DOOR_SMALL_H = 48, DOOR_SMALL_A = 42;
     public static final int DOOR_BIG_W = 108, DOOR_BIG_H = 114, DOOR_BIG_A = 100;

@@ -214,7 +214,8 @@ public final class DrmdLayout {
         }
     }
 
-    private static final int PAD = 10;
+    /** Room (units) between the text and the ends of a pill, so the round ends have space. */
+    private static final int PAD = 15;
 
     private static int pillWidth(List<Seg> segs) {
         int total = 0;
@@ -307,7 +308,7 @@ public final class DrmdLayout {
     private void panel(Data d, Stn s, String label) {
         rect(0, 0, 235, H, d.line, SHAPE);
         if (s != null) {
-            pill(List.of(Seg.of(s.code, d.line, true, WHITE)), 10, 18.5, 11, -1, -1);
+            pill(List.of(Seg.of(s.code, d.line, true, WHITE)), 10, 18.5, 9.5, -1, -1);
             text(label, 11, 37, 8, WHITE, false, -1, 214);
             text(s.name, 10, 58, 21, WHITE, true, -1, 215);
         }
@@ -317,7 +318,7 @@ public final class DrmdLayout {
     private void header(Data d) {
         double x = text(d.label("to", "to"), 14, 11, 9, DARK, false, -1, 0) + 7;
         if (d.dest != null) {
-            double[] p = pill(List.of(Seg.of(d.dest.code, WHITE, true, d.line)), x, 15.5, 9, -1, -1);
+            double[] p = pill(List.of(Seg.of(d.dest.code, WHITE, true, d.line)), x, 15.5, 7.5, -1, -1);
             text(d.dest.name, p[1] + 7, 10.5, 10, DARK, true, -1, 754 - p[1] - 7);
         }
         rect(10, 29, 748, 2, d.line, SHAPE);
@@ -393,7 +394,7 @@ public final class DrmdLayout {
         text(s.name, nameX, highlight ? 38 : 39, highlight ? 10 : 9, nameColor, highlight, align, 165);
         // its own code sits on the spot; the lines you can change to follow it (kept on the screen)
         List<Seg> segs = codes(d, s, passed);
-        double cap = 9;
+        double cap = 7.5;
         double u = cap / DrmdFont.CAP;
         double left = x - segs.get(0).size() * u / 2;
         left = Math.max(250, Math.min(left, 758 - pillWidth(segs) * u));
@@ -408,7 +409,7 @@ public final class DrmdLayout {
             return;
         }
         text(d.label("arriving-at", "Arriving at"), 20, 40, 8, MID, false, -1, 0);
-        double[] p = pill(codes(d, s, false), 20, 67, 12, -1, -1);
+        double[] p = pill(codes(d, s, false), 20, 67, 10.5, -1, -1);
         text(s.name, p[1] + 10, 57, 20, DARK, true, -1, 515 - p[1]);
         if (!s.places.isBlank()) {
             String a = d.label("alight-for", "Alight here for") + "  ";
@@ -431,7 +432,7 @@ public final class DrmdLayout {
             String[] c = s.changes.get(0);
             List<Run> runs = List.of(new Run(d.label("change-for", "Change for") + "  ", WHITE, true), new Run(c[0], WHITE, true),
                     new Run("  " + c[1], WHITE, true));
-            pill(List.of(new Seg(runs, parse(c[2]))), 753, 91, 7, 1, -1);
+            pill(List.of(new Seg(runs, parse(c[2]))), 753, 91, 6, 1, -1);
         }
     }
 
@@ -453,7 +454,7 @@ public final class DrmdLayout {
             y += 17;
             for (String[] c : s.changes) {
                 List<Run> runs = List.of(new Run(c[0], WHITE, true), new Run("  " + c[1], WHITE, true));
-                pill(List.of(new Seg(runs, parse(c[2]))), 528, y + 5, 8, -1, -1);
+                pill(List.of(new Seg(runs, parse(c[2]))), 528, y + 5, 7, -1, -1);
                 y += 18;
                 if (y > 60) {
                     break;
