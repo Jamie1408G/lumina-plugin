@@ -299,10 +299,19 @@ public final class Fake {
     // ------------------------------------------------------------ packets
 
     private List<EntityData<?>> metadata() {
+        return metadata(false);
+    }
+
+    /**
+     * Everything about it. On spawn without interpolation: the client would otherwise glide it from
+     * where a new display starts (no turn, size 1, at the middle of what carries it) to its place,
+     * so it would fly in from somewhere else when it comes into view.
+     */
+    private List<EntityData<?>> metadata(boolean spawn) {
         List<EntityData<?>> d = new ArrayList<>();
         d.add(new EntityData<>(8, EntityDataTypes.INT, 0)); // interpolation delay
-        d.add(new EntityData<>(9, EntityDataTypes.INT, transformTicks));
-        d.add(new EntityData<>(10, EntityDataTypes.INT, teleportTicks));
+        d.add(new EntityData<>(9, EntityDataTypes.INT, spawn ? 0 : transformTicks));
+        d.add(new EntityData<>(10, EntityDataTypes.INT, spawn ? 0 : teleportTicks));
         d.add(new EntityData<>(11, EntityDataTypes.VECTOR3F, translation));
         d.add(new EntityData<>(12, EntityDataTypes.VECTOR3F, scale));
         d.add(new EntityData<>(13, EntityDataTypes.QUATERNION, rotation));
@@ -354,7 +363,7 @@ public final class Fake {
         }
         send(player, new WrapperPlayServerSpawnEntity(id, Optional.of(uuid), type(),
                 new Vector3d(pos.x(), pos.y(), pos.z()), pitch, yaw, yaw, 0, Optional.empty()));
-        send(player, new WrapperPlayServerEntityMetadata(id, metadata()));
+        send(player, new WrapperPlayServerEntityMetadata(id, metadata(true)));
     }
 
     public void hide(Player player) {

@@ -236,27 +236,31 @@ public final class DrmdLayout {
         double u = cap / DrmdFont.CAP;
         int total = pillWidth(segs);
         int grow = ring == -1 ? 0 : DrmdFont.RING_R - DrmdFont.PILL_R;
-        List<Run> runs = new ArrayList<>();
-        if (ring != -1) {
-            int rw = total + 2 * grow;
-            runs.add(new Run(shape(DrmdFont.RING_LEFT) + fill(DrmdFont.RING_FILL, rw - 2 * DrmdFont.RING_R)
-                    + shape(DrmdFont.RING_RIGHT) + move(-(rw - grow)), ring, false));
-        }
-        pillRuns(segs, runs);
         double width = total * u;
         double left = align < 0 ? x : align == 0 ? x - width / 2 : x - width;
         // the pill reaches PILL_A units above the baseline and PILL_H - PILL_A below it
         double base = centreY + (DrmdFont.PILL_A - DrmdFont.PILL_H / 2.0) * u;
-        glyphs(runs, left - grow * u, base, u, PILL);
+        // ring, pill and its text each on their own display and depth: glyphs that overlap in one
+        // display flicker through each other (the game draws them a font page at a time)
+        if (ring != -1) {
+            int rw = total + 2 * grow;
+            glyphs(List.of(new Run(shape(DrmdFont.RING_LEFT) + fill(DrmdFont.RING_FILL, rw - 2 * DrmdFont.RING_R)
+                    + shape(DrmdFont.RING_RIGHT), ring, false)), left - grow * u, base, u, SHAPE);
+        }
+        List<Run> shapes = new ArrayList<>(), texts = new ArrayList<>();
+        pillRuns(segs, shapes, texts);
+        glyphs(shapes, left, base, u, PILL);
+        glyphs(texts, left, base, u, TEXT);
         return new double[]{left, left + width};
     }
 
     /**
-     * The glyphs of a pill (its shapes, then its texts over them) added to runs, from the pen; the
-     * pen ends at its right end. Returns its width in units. The text sits on the baseline the pill
-     * is drawn for, which is CAP / 2 units under its middle, as for a line of text.
+     * The glyphs of a pill: its shapes added to runs and its texts to texts, each from the same pen
+     * start to the pill's right end (to be drawn as two displays, the text in front). Returns its
+     * width in units. The text sits on the baseline the pill is drawn for, which is CAP / 2 units
+     * under its middle, as for a line of text.
      */
-    private static int pillRuns(List<Seg> segs, List<Run> runs) {
+    private static int pillRuns(List<Seg> segs, List<Run> runs, List<Run> texts) {
         int total = pillWidth(segs);
         for (int i = 0; i < segs.size(); i++) {
             int middle = segs.get(i).size();
@@ -274,12 +278,11 @@ public final class DrmdLayout {
             }
             runs.add(new Run(sb.toString(), segs.get(i).bg, false));
         }
-        runs.add(new Run(move(-total), WHITE, false));
         for (Seg s : segs) {
             int spare = s.size() - s.textWidth();
-            runs.add(new Run(move(spare / 2), WHITE, false));
-            runs.addAll(s.runs);
-            runs.add(new Run(move(spare - spare / 2), WHITE, false));
+            texts.add(new Run(move(spare / 2), WHITE, false));
+            texts.addAll(s.runs);
+            texts.add(new Run(move(spare - spare / 2), WHITE, false));
         }
         return total;
     }
@@ -601,8 +604,11 @@ public final class DrmdLayout {
     private void departure(Departure d, double cy) {
         double cap = 15, u = cap / DrmdFont.CAP;
         double left = 18;
-        List<Run> runs = new ArrayList<>();
-        int pen = d.line.isBlank() ? 0 : pillRuns(List.of(Seg.of(d.line, WHITE, true, d.color)), runs);
+        List<Run> shapes = new ArrayList<>(), runs = new ArrayList<>();
+        int pen = d.line.isBlank() ? 0 : pillRuns(List.of(Seg.of(d.line, WHITE, true, d.color)), shapes, runs);
+        if (!shapes.isEmpty()) {
+            glyphs(shapes, left, cy + cap / 2, u, PILL);
+        }
         int destAt = (int) Math.round(Math.max(130 - left, pen * u + 16) / u);
         boolean destBold = !d.terminates;
         String when = d.when == null ? "" : d.when;

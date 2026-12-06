@@ -41,8 +41,8 @@ import java.util.UUID;
  */
 public final class PidsManager implements Listener {
 
-    /** Text displays a board may use (8 rows need 15). */
-    private static final int POOL = 20;
+    /** Text displays a board may use (8 rows need 27). */
+    private static final int POOL = 32;
     /** Distance from the wall per depth layer (blocks). */
     private static final double BASE = 0.004, LAYER = 0.004;
     private static final Component SPACE = Component.text(" ");

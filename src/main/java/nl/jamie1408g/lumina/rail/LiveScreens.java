@@ -33,7 +33,7 @@ import java.util.Map;
 final class LiveScreens {
 
     /** Text displays per screen (the most a screen needs, with room to spare). */
-    static final int POOL = 20;
+    static final int POOL = 24;
     /** Distance from the screen surface per depth layer (blocks). */
     private static final double BASE = 0.0003, LAYER = 0.0005;
     /** Ticks between the places sent for the moving arrow; the client glides in between. */

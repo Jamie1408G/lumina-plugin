@@ -121,6 +121,23 @@ public class RailTest {
                 "door leaves and lamps of every car checked " + checked);
     }
 
+    /** Text displays per train screen (LiveScreens.POOL). */
+    static final int LIVE_POOL = 24;
+
+    /** A board of 8 rows, all with a train, a subtitle and a station pill: the most it draws. */
+    static DrmdLayout.Board fullBoard() {
+        DrmdLayout.Board b = new DrmdLayout.Board();
+        b.code = "LM2";
+        b.name = "Civic Skyline";
+        b.subtitle = "Platform A";
+        b.clock = "12:00";
+        b.rows = 8;
+        for (int i = 0; i < 8; i++) {
+            b.departures.add(new DrmdLayout.Departure("LML", 0x7B00B5, "Bukit Simei", false, i + " min", false));
+        }
+        return b;
+    }
+
     /** Departure boards: everything on the board, few displays, long names cut short. */
     static void boards() {
         DrmdLayout.Board b = new DrmdLayout.Board();
@@ -135,7 +152,9 @@ public class RailTest {
         b.departures.add(new DrmdLayout.Departure("LML", 0x7B00B5, "Terminates here", true, "4 min", false));
         List<DrmdLayout.El> els = DrmdLayout.board(b);
         int h = DrmdLayout.boardHeight(4);
-        check(els.size() <= 14, "a board of 4 rows is at most 14 displays (" + els.size() + ")");
+        check(els.size() <= 18, "a board of 4 rows is at most 18 displays (" + els.size() + ")");
+        int max = DrmdLayout.board(fullBoard()).size();
+        check(max <= 32, "a full board (8 rows) fits its 32 displays (" + max + ")");
         boolean inside = true, cut = false;
         for (DrmdLayout.El e : els) {
             double right = e.rect ? e.x + e.w : e.x + e.k * e.u;
@@ -515,7 +534,7 @@ public class RailTest {
             }
         }
         check(fits, "every screen layout stays on the screen");
-        check(most <= 20, "a screen needs at most 20 displays (" + most + ")");
+        check(most <= LIVE_POOL, "a screen needs at most " + LIVE_POOL + " displays (" + most + ")");
         int w = 0;
         for (char ch : "Civic Skyline".toCharArray()) {
             w += DrmdFont.advance(ch, true);
