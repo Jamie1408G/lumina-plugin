@@ -32,7 +32,7 @@ public final class Updater implements Listener {
 
     public static final String PERMISSION = "lumina.admin.update";
 
-    private record Config(String github, int everyHours, boolean autoDownload, boolean requireChecksum) {
+    private record Config(String github, int everyMinutes, boolean autoDownload, boolean requireChecksum) {
     }
 
     private final LuminaPlugin plugin;
@@ -41,7 +41,7 @@ public final class Updater implements Listener {
             .followRedirects(HttpClient.Redirect.NORMAL)
             .connectTimeout(Duration.ofSeconds(10))
             .build();
-    private Config config = new Config("", 6, true, true);
+    private Config config = new Config("", 15, true, true);
     private BukkitTask task;
     private volatile String pending;   // version waiting in the update folder
     private volatile String available; // newer version seen but not downloaded (auto-download off)
@@ -61,17 +61,20 @@ public final class Updater implements Listener {
         return lastResult;
     }
 
-    /** Reads updater: from config.yml and checks a minute after start-up, then every few hours. */
+    /**
+     * Reads updater: from config.yml and checks a minute after start-up, then every 15 minutes
+     * (updater.check-every-minutes; the old check-every-hours is no longer used).
+     */
     public void load() {
         FileConfiguration c = plugin.getConfig();
-        config = new Config(c.getString("updater.github", "").trim(), Math.max(1, c.getInt("updater.check-every-hours", 6)),
+        config = new Config(c.getString("updater.github", "").trim(), Math.max(5, c.getInt("updater.check-every-minutes", 15)),
                 c.getBoolean("updater.auto-download", true), c.getBoolean("updater.require-checksum", true));
         if (task != null) {
             task.cancel();
             task = null;
         }
         if (!config.github().isEmpty()) {
-            long every = config.everyHours() * 72_000L;
+            long every = config.everyMinutes() * 1_200L;
             task = Bukkit.getScheduler().runTaskTimer(plugin, () -> check(null, false), 1200L, every);
         }
     }
@@ -97,6 +100,7 @@ public final class Updater implements Listener {
         checking = true;
         File updateFolder = Bukkit.getUpdateFolderFile(); // read on the main thread
         Path work = plugin.getDataFolder().toPath();
+        String before = lastResult;
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             String result;
             try {
@@ -108,7 +112,9 @@ public final class Updater implements Listener {
             checking = false;
             String text = result;
             Bukkit.getScheduler().runTask(plugin, () -> {
-                plugin.getLogger().info(text);
+                if (who != null || !text.equals(before)) {
+                    plugin.getLogger().info(text); // the checks on their own only log what's new
+                }
                 if (who != null) {
                     who.sendMessage(plugin.msg().get("prefix") + Msg.color("&7") + text);
                 } else if (pending != null && text.contains("downloaded")) {
