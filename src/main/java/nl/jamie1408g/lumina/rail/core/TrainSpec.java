@@ -88,6 +88,8 @@ public final class TrainSpec {
     /** How far the bottom of the wheels is above the train's own rail line (blocks): the train is
      *  raised or lowered so its wheels stand on the heads of the drawn rails. */
     public double wheelHeight;
+    /** The light inside the cars (0-15): the parts that take the light where they are are never darker than this. */
+    public int interiorLight = 12;
     /** Distance from each car end to its bogie. */
     public double bogieInset = 3;
     public double maxSpeedKmh = 90;

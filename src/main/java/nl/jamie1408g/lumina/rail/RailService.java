@@ -60,6 +60,10 @@ public final class RailService {
     private BukkitTask task;
     private long lastNanos;
     private double tickSeconds = 0.05;
+    /** Time that has passed but the trains haven't driven yet (seconds; normally about two ticks). */
+    private double behind;
+    /** The usual time between ticks, slowly followed. */
+    private double usualTick = 0.05;
     private int ticks;
     private boolean dirty;
     private long savedVersion = -1;
@@ -189,6 +193,7 @@ public final class RailService {
                 s.height = c.getDouble("height", 3.6);
                 s.floorHeight = c.getDouble("floor-height", 1.0);
                 s.wheelHeight = c.getDouble("wheel-height", 0);
+                s.interiorLight = Math.max(0, Math.min(15, c.getInt("interior-light", 12)));
                 s.bogieInset = c.getDouble("bogie-inset", 3);
                 s.maxSpeedKmh = c.getDouble("max-speed", 90);
                 s.acceleration = Math.max(0.1, c.getDouble("acceleration", 1.0));
@@ -569,6 +574,8 @@ public final class RailService {
             task.cancel();
         }
         lastNanos = System.nanoTime();
+        behind = 0;
+        usualTick = 0.05;
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1, 1);
     }
 
@@ -577,16 +584,17 @@ public final class RailService {
         double dt = (nanos - lastNanos) / 1e9;
         lastNanos = nanos;
         tickSeconds = tickSeconds * 0.9 + Math.min(1, dt) * 0.1;
+        double step = evenStep(dt);
         // each part is timed, for /lumina lag (Lumina's own share of every tick)
         long t = LuminaTimings.start();
         if (enabled) {
-            sim.tick(dt, System.currentTimeMillis());
+            sim.tick(step, System.currentTimeMillis());
         }
         t = lap("railway: trains running", t);
         int interp = interpolationTicks();
         renderer.update(interp);
         t = lap("railway: trains drawn", t);
-        rides.update(dt, interp);
+        rides.update(step, interp);
         t = lap("railway: riding", t);
         psds.update(interp);
         t = lap("railway: platform doors", t);
@@ -609,6 +617,25 @@ public final class RailService {
             save(true);
             lap("railway: saving", t);
         }
+    }
+
+    /**
+     * How far to move the trains on this tick: about the same every tick. Players' games show one
+     * step per tick, so when the server's ticks come unevenly (a slow tick, then a quick one) trains
+     * moved by the real time between ticks lurch forward and hold back on screen. A late tick is
+     * made up over the next ticks instead; the trains run about two ticks behind the clock.
+     */
+    private double evenStep(double dt) {
+        dt = Math.max(0, dt);
+        usualTick = usualTick * 0.95 + Math.min(1, dt) * 0.05;
+        behind += dt;
+        if (behind > 2) {
+            behind = usualTick; // the server stood still for a while: don't race to catch up
+        }
+        double step = usualTick + 0.1 * (behind - usualTick - 0.1);
+        step = Math.max(0, Math.min(behind, step));
+        behind -= step;
+        return step;
     }
 
     private static long lap(String name, long started) {

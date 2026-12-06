@@ -153,6 +153,9 @@ trains:
     # bottom of the wheels above the train's rail line (the train is raised or lowered by the
     # difference to stand on the drawn rail heads)
     wheel-height: 0.031
+    # The lights inside: the cars are never darker than this light level (0-15), also in a dark
+    # tunnel; the lamps and screens are always fully lit.
+    interior-light: 12
     bogie-inset: 2.0
     max-speed: 80
     acceleration: 1.0

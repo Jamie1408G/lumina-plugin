@@ -60,6 +60,8 @@ public final class Fake {
     private int transformTicks = 0;
     private int brightness = -1;
     private float viewRange = 2.5f;
+    /** Culling box (blocks): width around it and height up from it; 0 = the game never culls it. */
+    private float cullWidth = 0, cullHeight = 0;
     private byte billboard = 0;
     private Object content; // block state id (Integer), item (ItemStack) or text (Component)
     private int background = 0x40000000;
@@ -277,9 +279,32 @@ public final class Fake {
         }
     }
 
+    /** Draws it with these light levels (0-15) for light from lamps and from the sky. */
+    public void setLight(int block, int sky) {
+        int packed = (Math.max(0, Math.min(15, block)) << 4) | (Math.max(0, Math.min(15, sky)) << 20);
+        if (packed != brightness) {
+            brightness = packed;
+            metaDirty = true;
+        }
+    }
+
     public void setViewRange(float range) {
         viewRange = range;
         metaDirty = true;
+    }
+
+    /**
+     * The box the game (and mods like Sodium or Entity Culling) checks to decide whether it can be
+     * seen: {@code width} around where it is, {@code height} up from there. It must hold everything
+     * it draws, or that is skipped when the box is out of sight.
+     */
+    public void setCulling(double width, double height) {
+        float w = (float) width, h = (float) height;
+        if (w != cullWidth || h != cullHeight) {
+            cullWidth = w;
+            cullHeight = h;
+            metaDirty = true;
+        }
     }
 
     /** 0 fixed, 1 vertical, 2 horizontal, 3 center (turns to face the player). */
@@ -338,6 +363,8 @@ public final class Fake {
         d.add(new EntityData<>(15, EntityDataTypes.BYTE, billboard));
         d.add(new EntityData<>(16, EntityDataTypes.INT, brightness));
         d.add(new EntityData<>(17, EntityDataTypes.FLOAT, viewRange));
+        d.add(new EntityData<>(20, EntityDataTypes.FLOAT, cullWidth));
+        d.add(new EntityData<>(21, EntityDataTypes.FLOAT, cullHeight));
         switch (kind) {
             case BLOCK -> d.add(new EntityData<>(23, EntityDataTypes.BLOCK_STATE, hidden ? 0 : (Integer) content));
             case ITEM -> {

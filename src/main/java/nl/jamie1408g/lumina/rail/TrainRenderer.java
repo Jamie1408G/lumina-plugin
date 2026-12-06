@@ -64,6 +64,14 @@ public final class TrainRenderer implements Listener {
         }
     }
 
+    /**
+     * How far above the rail line a car's carrier is (and so every model of the car, as far as the
+     * game is concerned): inside the car, never in the blocks under the track, which made clients
+     * and mods like Sodium or Entity Culling skip whole cars. The models are drawn that much lower.
+     */
+    static final double RISE = 0.5;
+    private static final Vec3 DOWN = new Vec3(0, -RISE, 0);
+
     /** Ticks between the places sent for the closing animation; the client glides in between. */
     private static final int SEGMENT_TICKS = 5;
 
@@ -77,6 +85,9 @@ public final class TrainRenderer implements Listener {
         final Set<UUID> liveViewers = new HashSet<>();
         int[] allIds;
         Quat lastFrame;
+        /** The light where the car is (lamps, sky), looked up now and then; -1 = not yet. */
+        int lightBlock = -1, lightSky = -1;
+        long lightAt;
 
         Iterable<Fake> liveFakes() {
             List<Fake> all = new ArrayList<>();
@@ -147,6 +158,15 @@ public final class TrainRenderer implements Listener {
                         all.add(f.id);
                     }
                     cv.allIds = all.stream().mapToInt(Integer::intValue).toArray();
+                }
+                // the box the game checks to see whether a car is in sight holds the whole car
+                double cullWidth = Math.max(spec.carLength, spec.width) + 3, cullHeight = spec.height + 1.5;
+                cv.carrier.setCulling(cullWidth, cullHeight);
+                for (PartView pv : cv.parts) {
+                    pv.fake.setCulling(cullWidth, cullHeight);
+                }
+                for (Fake f : cv.liveFakes()) {
+                    f.setCulling(cullWidth, cullHeight);
                 }
                 cars[car] = cv;
             }
@@ -468,15 +488,20 @@ public final class TrainRenderer implements Listener {
         for (int car = 0; car < n; car++) {
             CarView cv = v.cars[car];
             CarPose pose = pose(t, car);
-            cv.carrier.moveTo(pose.center(), 0, 0);
+            cv.carrier.moveTo(pose.center().sub(DOWN), 0, 0);
             cv.carrier.setTeleportTicks(interp);
             Quat frame = Quat.euler(pose.yaw(), pose.pitch(), 0);
             boolean leading = (car == 0 && !t.flipped()) || (car == n - 1 && t.flipped());
             boolean trailing = (car == n - 1 && !t.flipped()) || (car == 0 && t.flipped());
+            boolean relit = light(cv, t, pose, now);
             for (PartView pv : cv.parts) {
                 if (pv.overlay != null) {
                     overlay(pv, frame, spec, overlaysShown, elapsed, window);
                     continue;
+                }
+                if (relit && pv.part.brightness < 0) {
+                    // the car's own lights: never darker inside than the interior light
+                    pv.fake.setLight(Math.max(cv.lightBlock, spec.interiorLight), cv.lightSky);
                 }
                 Part part = pv.part;
                 double dz = 0;
@@ -507,7 +532,7 @@ public final class TrainRenderer implements Listener {
                 pv.fake.setVisible(visible);
                 pv.fake.setTransformTicks(interp);
                 if (part.anchor.isEmpty()) {
-                    place(pv.fake, part, Vec3.ZERO, frame, dz);
+                    place(pv.fake, part, DOWN, frame, dz);
                 } else {
                     // a bogie: at its own point of the track, turning with it
                     boolean front = part.anchor.startsWith("front");
@@ -519,7 +544,7 @@ public final class TrainRenderer implements Listener {
                     if (t.flipped()) {
                         dir = dir.mul(-1);
                     }
-                    place(pv.fake, part, point.sub(pose.center()), Quat.euler(dir.yaw(), dir.pitch(), 0), dz);
+                    place(pv.fake, part, point.sub(pose.center()).add(DOWN), Quat.euler(dir.yaw(), dir.pitch(), 0), dz);
                 }
             }
             if (!cv.screens.isEmpty() && !cv.liveViewers.isEmpty()) {
@@ -531,7 +556,35 @@ public final class TrainRenderer implements Listener {
         }
     }
 
-    /** The live screens of a car: laid out again when what they show changes, the arrow every half second. */
+    /**
+     * Looks up the light inside a car (twice a second): the parts that take the light where they are
+     * would otherwise take it from where the car is fixed to the track, which can be in the ground,
+     * so whole cars went dark. Returns whether it changed.
+     */
+    private static boolean light(CarView cv, Train t, CarPose pose, long now) {
+        if (cv.lightBlock >= 0 && now - cv.lightAt < 500) {
+            return false;
+        }
+        cv.lightAt = now;
+        org.bukkit.World w = Bukkit.getWorld(t.world());
+        if (w == null) {
+            return false;
+        }
+        Vec3 in = pose.at(0, t.spec.floorHeight + 1, 0);
+        int x = (int) Math.floor(in.x()), y = (int) Math.floor(in.y()), z = (int) Math.floor(in.z());
+        if (y < w.getMinHeight() || y >= w.getMaxHeight() || !w.isChunkLoaded(x >> 4, z >> 4)) {
+            return false;
+        }
+        org.bukkit.block.Block b = w.getBlockAt(x, y, z);
+        int block = b.getLightFromBlocks(), sky = b.getLightFromSky();
+        if (block == cv.lightBlock && sky == cv.lightSky) {
+            return false;
+        }
+        cv.lightBlock = block;
+        cv.lightSky = sky;
+        return true;
+    }
+
     /**
      * Where the closing bars on the live screens go, sent each quarter second with the time to get
      * there (the client glides): the same runs, pause and easing as the pictures' bars. Returns
@@ -588,7 +641,7 @@ public final class TrainRenderer implements Listener {
         Part sp = cv.screenPart;
         Quat partTurn = Quat.euler(sp.yaw, sp.pitch, sp.roll);
         Quat rot = frame.mul(partTurn);
-        Vec3 base = frame.rotate(new Vec3(sp.x, sp.y, sp.z));
+        Vec3 base = frame.rotate(new Vec3(sp.x, sp.y, sp.z)).add(DOWN);
         boolean turned = cv.lastFrame == null || !cv.lastFrame.near(frame, 1e-12);
         cv.lastFrame = frame;
         long step = now / (LiveScreens.MOVE_TICKS * 50L);
@@ -684,7 +737,7 @@ public final class TrainRenderer implements Listener {
         Part part = pv.part;
         TrainSpec.Overlay o = pv.overlay;
         Quat rot = frame.mul(Quat.euler(part.yaw, part.pitch, part.roll));
-        Vec3 t = frame.rotate(new Vec3(part.x, part.y, part.z));
+        Vec3 t = frame.rotate(new Vec3(part.x, part.y, part.z)).add(DOWN);
         double travel = spec.closingTravel * along;
         Vec3 scale = new Vec3(part.sx, part.sy, part.sz);
         if (Double.isNaN(o.pivot)) {
