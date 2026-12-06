@@ -90,8 +90,9 @@ public class RailTest {
 
     /**
      * Every T251 door leaf and door lamp in railway.yml has the role of the side it ends up on in the
-     * train: the side of its model (its name ends in _left or _right, before _solid or _glass), the
-     * other side when the part is turned round (yaw 180), as the back car is.
+     * train: the side in its model's name (door_<front|rear>_<left|right>_<a|b>, lamps_..._left), the
+     * other side when the part is turned round (yaw 180); and a door leaf slides the way its name says
+     * (a: to the front, +; b: to the back, -).
      */
     static void doorSides() {
         String yml;
@@ -102,7 +103,7 @@ public class RailTest {
             return;
         }
         java.util.regex.Pattern line = java.util.regex.Pattern.compile(
-                "model: \"smrt_t251:t251/split/(doors_door_(?:leaf_[ab]|lamps_closing|lamps_lit)_(left|right))_(?:solid|glass|flat)\",[^}]*?role: (door|lamp|closing)-(left|right)");
+                "model: \"smrt_t251:t251/mtr/(door_(?:front|rear)_(left|right)_([ab])|lamps_(?:closing|lit)_(left))\",[^}]*?role: (door|lamp|closing)-(left|right)([+-]?)");
         Map<String, Integer> checked = new HashMap<>();
         for (String l : yml.split("\n")) {
             java.util.regex.Matcher m = line.matcher(l);
@@ -110,15 +111,20 @@ public class RailTest {
                 continue;
             }
             String model = m.group(1);
-            boolean modelLeft = m.group(2).equals("left");
+            boolean door = m.group(2) != null;
+            boolean modelLeft = (door ? m.group(2) : m.group(4)).equals("left");
             boolean turned = l.contains("yaw: 180");
             boolean left = modelLeft != turned;
             String cars = l.replaceAll(".*cars: (\\w+).*", "$1");
-            check(m.group(4).equals(left ? "left" : "right"), cars + " car, " + model + (turned ? " turned round" : "")
-                    + " is on the train's " + (left ? "left" : "right") + ": " + l.trim().replaceAll("\\s*#.*", ""));
+            String where = cars + " car, " + model + (turned ? " turned round" : "") + ": " + l.trim().replaceAll("\\s*#.*", "");
+            check(m.group(6).equals(left ? "left" : "right"), where + " is on the train's " + (left ? "left" : "right"));
+            check(door == m.group(5).equals("door"), where + ": a door leaf's role is door-..., a lamp's is not");
+            if (door) {
+                check(m.group(7).equals(m.group(3).equals("a") != turned ? "+" : "-"), where + " slides the way its name says");
+            }
             checked.merge(cars, 1, Integer::sum);
         }
-        // 8 door leaves (flat: a box with pictures of the leaf) and 8 lamps per car
+        // 8 door leaves and 8 lamps (lit, flashing) per car
         check(checked.getOrDefault("front", 0) == 16 && checked.getOrDefault("middle", 0) == 16 && checked.getOrDefault("back", 0) == 16,
                 "door leaves and lamps of every car checked " + checked);
     }
