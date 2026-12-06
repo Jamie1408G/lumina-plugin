@@ -205,7 +205,8 @@ jobs:
 updater:
   # owner/name on GitHub. Must be a public repository. Empty = no updates.
   github: "Jamie1408G/lumina-plugin"
-  check-every-hours: 6
+  # How often to check (minutes, at least 5).
+  check-every-minutes: 15
   # true: download new versions automatically. false: only tell staff an update is available.
   auto-download: true
   # Only install a download whose SHA-256 matches the .sha256 file published with it.
