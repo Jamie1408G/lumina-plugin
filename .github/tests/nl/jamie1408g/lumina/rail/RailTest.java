@@ -183,7 +183,28 @@ public class RailTest {
         check(Math.abs(spec.stopDistance(spec.stopSpeed(37.5)) - 37.5) < 0.01, "stopping speed and distance match");
         check(spec.stopDistance(2.5) > 2.5 * 2.5 / (2 * spec.deceleration), "flaring takes a bit longer to stop");
         check(Math.abs(spec.brakeAt(0) - spec.flareBrake) < 1e-9 && spec.brakeAt(20) == spec.deceleration, "brakes ease off when slow");
+        boolean shorter = true;
+        for (double level = 0.2; level < 6; level += 0.1) {
+            for (double v = 0.5; v < 25; v += 0.5) {
+                shorter &= spec.stopDistance(v, level + 0.1) <= spec.stopDistance(v, level) + 1e-9;
+            }
+        }
+        check(shorter, "braking harder always stops sooner");
+        smoothRun(spec, true);
+        // whatever speeds are set in the menu: no stopping short and crawling, no jolts
+        double[][] rates = {{1.1, 1.2, 0.8}, {1.5, 1.5, 0.8}, {1.2, 2.0, 0.8}, {2.0, 1.0, 0.8}, {1.0, 3.0, 0.8},
+                {3.0, 3.0, 0.8}, {0.5, 0.4, 0.2}, {1.0, 1.0, 0.3}, {2.0, 2.0, 0.3}, {1.0, 1.0, 3.0}, {3.0, 3.0, 3.0}};
+        for (double[] r : rates) {
+            TrainSpec other = spec();
+            other.acceleration = r[0];
+            other.deceleration = r[1];
+            other.jerk = r[2];
+            smoothRun(other, false);
+        }
+    }
 
+    /** A train from the depot to two platforms: how smoothly it drives and stops. */
+    static void smoothRun(TrainSpec spec, boolean verbose) {
         RailNetwork net = new RailNetwork();
         Node s0 = net.addNode("w", new Vec3(-160, 64, 0), 90);
         Node s1 = net.addNode("w", new Vec3(-80, 64, 0), 90);
@@ -217,8 +238,8 @@ public class RailTest {
         });
         sim.deploy(depot, 0);
         long now = 0;
-        double lastA = 0, lastV = 0, worstJerk = 0, hardest = 0, lastBrake = 0, top = 0;
-        int over = 0, steps = 0;
+        double lastA = 0, lastV = 0, worstJerk = 0, hardest = 0, lastBrake = 0, top = 0, slow = 0, slowest = 0;
+        int over = 0, steps = 0, halts = 0;
         boolean wasRunning = false;
         for (int i = 0; i < 20 * 150; i++) {
             now += 50;
@@ -236,26 +257,33 @@ public class RailTest {
                 if (t.speed() < 0.4 && t.speed() < lastV && t.acceleration() < 0) {
                     lastBrake = t.acceleration();
                 }
+                if (t.speed() == 0 && lastV > 0) {
+                    halts++;
+                }
             }
+            slow = running && t.speed() < 1 ? slow + 0.05 : 0;
+            slowest = Math.max(slowest, slow);
             top = Math.max(top, t.speed());
             lastA = t.acceleration();
             lastV = t.speed();
             wasRunning = running;
         }
-        check(stopsAt.size() >= 2, "the train stops at both platforms (" + stopsAt.size() + ")");
+        String rates = verbose ? "" : String.format(" [%.1f up, %.1f down, jerk %.1f]", spec.acceleration, spec.deceleration, spec.jerk);
+        check(stopsAt.size() >= 2, "the train stops at both platforms (" + stopsAt.size() + ")" + rates);
         boolean exact = true;
         for (double[] a : stopsAt) {
             exact &= Math.abs(a[0] - a[1]) < 1e-3;
         }
-        check(exact, "and exactly on its marks");
-        check(top > 70 / 3.6, "it gets up to speed on the long stretch (" + Math.round(top * 3.6) + " km/h)");
+        check(exact && halts == 0, "and exactly on its marks, without standing still before them" + rates);
+        check(slowest < 4, "no crawling up to the mark (" + String.format("%.1f", slowest) + " s below 1 m/s)" + rates);
+        check(top > (spec.acceleration >= 1 ? 70 : 55) / 3.6, "it gets up to speed on the long stretch (" + Math.round(top * 3.6) + " km/h)" + rates);
         check(worstJerk <= spec.jerk * 3 + 0.01, "power and brakes never change faster than 3x the jerk limit ("
-                + String.format("%.2f", worstJerk) + " m/s3)");
-        check(over <= steps / 50, "and nearly always within it (" + over + " of " + steps + " steps over)");
+                + String.format("%.2f", worstJerk) + " m/s3)" + rates);
+        check(over <= steps / 50, "and nearly always within it (" + over + " of " + steps + " steps over)" + rates);
         check(hardest >= -1.1 * spec.deceleration, "brakes no harder than the service brake, give or take 10% ("
-                + String.format("%.2f", hardest) + ")");
+                + String.format("%.2f", hardest) + ")" + rates);
         check(lastBrake > -(spec.flareBrake + 0.15), "the brakes have eased off when it stops ("
-                + String.format("%.2f", lastBrake) + " m/s2)");
+                + String.format("%.2f", lastBrake) + " m/s2)" + rates);
     }
 
     static boolean near(Vec3 a, Vec3 b) {
@@ -488,7 +516,7 @@ public class RailTest {
         check(seen.size() >= 34 && seen.size() <= 38, "a new train every 50 s at each end (" + seen.size() + " in 900 s)");
         check(removedOk[0] >= 26 && removedOk[1] == 0, "trains are removed once fully on the destroy track");
         check(most <= 14, "trains don't pile up (" + most + " at most)");
-        check(closest > 15, "trains never touch (closest " + Math.round(closest * 10) / 10.0 + " blocks, tracks 20 apart)");
+        check(closest > 5, "trains never touch (closest " + Math.round(closest * 10) / 10.0 + " blocks; 4 blocks kept behind a train)");
         check(predicted, "PIDS also shows trains that haven't been made yet");
     }
 

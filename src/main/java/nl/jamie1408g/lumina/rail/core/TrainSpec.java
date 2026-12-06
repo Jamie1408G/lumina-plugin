@@ -204,35 +204,80 @@ public final class TrainSpec {
 
     // ------------------------------------------------------------ braking curve (flare-out)
 
-    private double flareMin() {
-        return Math.max(0.05, Math.min(flareBrake, deceleration));
+    private double flareMin(double level) {
+        return Math.max(0.05, Math.min(flareBrake, level));
     }
 
-    private boolean flares() {
-        return flareSpeedKmh > 0 && flareMin() < deceleration - 1e-6;
+    private boolean flares(double level) {
+        return flareSpeedKmh > 0 && flareMin(level) < level - 1e-6;
+    }
+
+    /** The last bit of speed (m/s) it sheds on the flare brake alone, so it settles onto the mark. */
+    private double settleSpeed() {
+        return Math.min(0.3, 0.2 * flareSpeedKmh / 3.6);
+    }
+
+    /**
+     * The speed (m/s) below which the brakes ease off, for a brake level: the flare speed, or higher
+     * when easing off from a strong brake would be quicker than the brake blending (jerk) allows.
+     */
+    public double flareSpeedFor(double level) {
+        double vf = flareSpeedKmh / 3.6;
+        if (vf <= 0) {
+            return 0;
+        }
+        double dmin = flareMin(level);
+        return Math.max(vf, (level * level - dmin * dmin) / (2 * 0.9 * Math.max(0.05, jerk)) + settleSpeed());
+    }
+
+    /** How fast the brakes ease off while flaring out (m/s³): steadily, from the level down to the flare brake. */
+    private double flareRate(double level) {
+        double dmin = flareMin(level);
+        return (level * level - dmin * dmin) / (2 * (flareSpeedFor(level) - settleSpeed()));
     }
 
     /** The braking a stop asks for at a speed: the full service brake, easing off below the flare speed. */
     public double brakeAt(double v) {
-        double vf = flareSpeedKmh / 3.6;
-        if (!flares() || v >= vf) {
-            return deceleration;
+        return brakeAt(v, deceleration);
+    }
+
+    /**
+     * The same for a stop braked at another level: that level, easing off steadily below the flare
+     * speed down to the flare brake, which brings it to a stand. A stronger level never brakes softer
+     * at any speed, so the stopping distance only gets shorter.
+     */
+    public double brakeAt(double v, double level) {
+        if (!flares(level)) {
+            return level;
         }
-        double dmin = flareMin();
-        return dmin + (deceleration - dmin) * Math.max(0, v) / vf;
+        double dmin = flareMin(level);
+        double over = Math.max(0, v - settleSpeed());
+        return Math.min(level, Math.sqrt(dmin * dmin + 2 * flareRate(level) * over));
     }
 
     /** How far it takes to stop from a speed, braking that way. */
     public double stopDistance(double v) {
-        double d = deceleration;
-        if (!flares()) {
-            return v * v / (2 * d);
+        return stopDistance(v, deceleration);
+    }
+
+    /** How far it takes to stop from a speed, braking at a level (and flaring out). */
+    public double stopDistance(double v, double level) {
+        if (level <= 0) {
+            return v > 0 ? Double.MAX_VALUE : 0;
         }
-        double vf = flareSpeedKmh / 3.6, dmin = flareMin(), k = (d - dmin) / vf;
-        double u = Math.min(Math.max(0, v), vf);
-        double s = u / k - dmin / (k * k) * Math.log(1 + k * u / dmin);
+        if (!flares(level)) {
+            return v * v / (2 * level);
+        }
+        double vf = flareSpeedFor(level), dmin = flareMin(level), v0 = settleSpeed();
+        double u = Math.min(Math.max(0, v), v0);
+        double s = u * u / (2 * dmin);
+        if (v > v0) {
+            double y = Math.min(v, vf) - v0;
+            double w = Math.sqrt(dmin * dmin + 2 * flareRate(level) * y);
+            s += 2 * y * y * (w + 2 * dmin) / (3 * (w + dmin) * (w + dmin)) + 2 * v0 * y / (w + dmin);
+        }
         if (v > vf) {
-            s += (v * v - vf * vf) / (2 * d);
+            s += (v * v - vf * vf) / (2 * level);
         }
         return s;
     }
@@ -242,10 +287,10 @@ public final class TrainSpec {
         if (gap <= 0) {
             return 0;
         }
-        if (!flares()) {
+        if (!flares(deceleration)) {
             return Math.sqrt(2 * deceleration * gap);
         }
-        double vf = flareSpeedKmh / 3.6;
+        double vf = flareSpeedFor(deceleration);
         double sf = stopDistance(vf);
         if (gap >= sf) {
             return Math.sqrt(vf * vf + 2 * deceleration * (gap - sf));
@@ -266,9 +311,9 @@ public final class TrainSpec {
     public double smoothingSeconds() {
         double j = Math.max(0.05, jerk);
         double extra = acceleration / (2 * j) + deceleration / (2 * j);
-        if (flares()) {
-            double vf = flareSpeedKmh / 3.6, dmin = flareMin(), k = (deceleration - dmin) / vf;
-            extra += Math.log(deceleration / dmin) / k - vf / deceleration;
+        if (flares(deceleration)) {
+            double vf = flareSpeedFor(deceleration), dmin = flareMin(deceleration), v0 = settleSpeed();
+            extra += 2 * (vf - v0) / (deceleration + dmin) + v0 / dmin - vf / deceleration;
         }
         return extra;
     }
