@@ -15,8 +15,12 @@ public final class DrmdLayout {
     public static final int W = 768;
     public static final int H = 103;
 
-    /** Depth layers, from the screen outwards. */
-    public static final int BACK = 0, SHAPE = 1, PILL = 2, TEXT = 3, COVER = 4, TOP = 5;
+    /**
+     * Depth layers, from the screen outwards. Things that overlap are never on the same layer: two
+     * displays at the same depth flicker through each other (the grey over the line, a ring under the
+     * line's pills). OVER: the grey of the line where the train has been; ARROW: the train's arrow.
+     */
+    public static final int BACK = 0, SHAPE = 1, OVER = 2, RING = 3, PILL = 4, ARROW = 5, TEXT = 6, COVER = 7, TOP = 8;
 
     private static final int WHITE = 0xFFFFFF, DARK = 0x222222, MID = 0x515151, GREY = 0x8A8A8A, PASSED = 0xBDBDBD;
     private static final int GREEN = 0x009E49, BOX_GREY = 0xECECEC, OTHER_TEXT = 0x666666;
@@ -245,7 +249,7 @@ public final class DrmdLayout {
         if (ring != -1) {
             int rw = total + 2 * grow;
             glyphs(List.of(new Run(shape(DrmdFont.RING_LEFT) + fill(DrmdFont.RING_FILL, rw - 2 * DrmdFont.RING_R)
-                    + shape(DrmdFont.RING_RIGHT), ring, false)), left - grow * u, base, u, SHAPE);
+                    + shape(DrmdFont.RING_RIGHT), ring, false)), left - grow * u, base, u, RING);
         }
         List<Run> shapes = new ArrayList<>(), texts = new ArrayList<>();
         pillRuns(segs, shapes, texts);
@@ -381,17 +385,17 @@ public final class DrmdLayout {
         double lastX = end ? middle : behindX;  // the station it left
         double nextX = end ? aheadX : middle;   // the station it goes to
         if (end && atBehind != null) {
-            rect(Math.min(behindX, middle), 59, Math.abs(middle - behindX), 10, PASSED, SHAPE);
+            rect(Math.min(behindX, middle), 59, Math.abs(middle - behindX), 10, PASSED, OVER);
         }
         if (d.prev != null) {
             // the plugin stretches this grey line and slides the arrow as the train runs
-            El grey = rect(Math.min(lastX, nextX), 59, 0, 10, PASSED, SHAPE);
+            El grey = rect(Math.min(lastX, nextX), 59, 0, 10, PASSED, OVER);
             grey.moving = "grey";
             grey.from = lastX;
             grey.to = nextX;
             double au = 18.0 / DrmdFont.PILL_H;
             El arrow = icon(d.aheadLeft ? DrmdFont.ARROW_LEFT : DrmdFont.ARROW_RIGHT, lastX, 55, 18, DrmdFont.PILL_H, DrmdFont.PILL_A, WHITE);
-            arrow.layer = PILL;
+            arrow.layer = ARROW;
             arrow.moving = "arrow";
             arrow.from = lastX;
             arrow.to = nextX;
@@ -493,11 +497,15 @@ public final class DrmdLayout {
         // the doors closing: the original animation's strips (a dark bar with its red arrow on white)
         // come in from the edges to meet in the middle, white over everything outside them, as the
         // pictures' masks did. moving: "close-strip" x goes from -> to (and it flashes pink),
-        // "close-w" the width, "close-r" the left edge with the right edge at the side of the screen
+        // "cover-w" the width of a white cover from its left edge, "cover-r" its left edge with the
+        // right edge (in w) staying put. The covers are text (white glyphs stretched sideways), not
+        // display backgrounds: the game draws text pulled towards the viewer, so text under a
+        // background showed through it; text over text keeps its order. Everything stays 4 pixels
+        // inside the screen's edges, or (standing out from the screen) it showed over its frame.
         double top = DrmdFont.CLOSE_TOP, h = DrmdFont.CLOSE_BOTTOM - top, sw = DrmdFont.CLOSE_W / 2.0;
         double l0 = CLOSE_L0 - STRIP_BAR, l1 = CLOSE_L1 - STRIP_BAR;
-        moving(rect(0, top, l0 + 1, h, WHITE, COVER), "close-w", l0 + 1, l1 + 1);
-        moving(rect(CLOSE_R0 + sw - 1, top, W - CLOSE_R0 - sw + 1, h, WHITE, COVER), "close-r", CLOSE_R0 + sw - 1, CLOSE_R1 + sw - 1);
+        cover(4, top, h, "cover-w", l0 + 1 - 4, l1 + 1 - 4, 0);
+        cover(CLOSE_R0 + sw - 1, top, h, "cover-r", CLOSE_R0 + sw - 1, CLOSE_R1 + sw - 1, W - 4);
         double u = 0.5; // the strips are drawn at twice the size: CLOSE_H units for CLOSE_H / 2 pixels
         moving(glyphs(List.of(new Run(shape(DrmdFont.CLOSE_LEFT), WHITE, false)), l0, DrmdFont.CLOSE_BOTTOM, u, TOP),
                 "close-strip", l0, l1);
@@ -511,6 +519,16 @@ public final class DrmdLayout {
      */
     public static final double CLOSE_L0 = 52, CLOSE_L1 = 381, CLOSE_R0 = 713, CLOSE_R1 = 384;
     private static final double STRIP_BAR = 27;
+
+    /** Glyph units of a cover's white fill (stretched sideways to the width needed). */
+    public static final int COVER_UNITS = 128;
+
+    private void cover(double x, double top, double h, String how, double from, double to, double right) {
+        double u = h / DrmdFont.BOX_H;
+        El e = glyphs(List.of(new Run(fill(DrmdFont.BOX_FILL, COVER_UNITS), WHITE, false)), x, top + DrmdFont.BOX_A * u, u, COVER);
+        e.w = right;
+        moving(e, how, from, to);
+    }
 
     private static void moving(El e, String how, double from, double to) {
         e.moving = how;

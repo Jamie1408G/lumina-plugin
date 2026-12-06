@@ -35,7 +35,9 @@ final class LiveScreens {
     /** Text displays per screen (the most a screen needs, with room to spare). */
     static final int POOL = 24;
     /** Distance from the screen surface per depth layer (blocks). */
-    private static final double BASE = 0.0003, LAYER = 0.0005;
+    /** How far the layers stand out from the screen (blocks): enough to keep their order up close, little
+     *  enough that nothing stands out over the screen's frame. */
+    private static final double BASE = 0.0003, LAYER = 0.0002;
     /** Ticks between the places sent for the moving arrow; the client glides in between. */
     static final int MOVE_TICKS = 10;
     private static final Component SPACE = Component.text(" ");
@@ -321,7 +323,7 @@ final class LiveScreens {
             }
             El e = sc.els.get(i);
             boolean moving = !e.moving.isEmpty();
-            boolean closing = e.moving.startsWith("close");
+            boolean closing = e.moving.startsWith("close") || e.moving.startsWith("cover");
             double at = e.from + (e.to - e.from) * close; // where a closing part is now
             if (e.rect) {
                 double x = e.x, w = e.w;
@@ -352,6 +354,16 @@ final class LiveScreens {
                 double s = u * px / 0.025;
                 f.setText(e.moving.equals("close-strip") ? strip(e, red) : component(e));
                 f.setTextStyle(0, 10000, false, 0);
+                if (e.moving.startsWith("cover")) {
+                    // a white cover: its fill stretched sideways from its left edge to the width needed
+                    boolean fromLeft = e.moving.equals("cover-w");
+                    double left = fromLeft ? e.x : at, width = fromLeft ? at : e.w - at;
+                    double fx = Math.max(1e-4, width / (DrmdLayout.COVER_UNITS * u));
+                    place(f, sc, base, rot, left - (1 - e.k / 2.0) * u * fx, e.base + 3 * u, e.layer, new Vec3(s * fx, s, s), px);
+                    f.setTransformTicks(closeTicks);
+                    f.setVisible(true);
+                    continue;
+                }
                 // the display centres its line: the pen starts at (1 - k/2) units, the baseline is
                 // 7 units under the top of the 10 unit high line, whose bottom is the origin
                 place(f, sc, base, rot, x - (1 - e.k / 2.0) * u, e.base + 3 * u, e.layer, new Vec3(s, s, s), px);

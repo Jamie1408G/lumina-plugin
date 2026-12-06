@@ -551,9 +551,15 @@ public class RailTest {
                     List<DrmdLayout.El> els = DrmdLayout.layout(d);
                     most = Math.max(most, els.size());
                     for (DrmdLayout.El e : els) {
-                        double w = e.rect ? e.w : e.k * e.u;
+                        double l0 = e.x, r0 = e.x + (e.rect ? e.w : e.k * e.u);
                         double y = e.rect ? e.y : e.base;
-                        if (e.x < -0.5 || e.x + w > DrmdLayout.W + 0.5 || y < -0.5 || y > DrmdLayout.H) {
+                        if (e.moving.equals("cover-w")) {
+                            r0 = e.x + Math.max(e.from, e.to);     // stretched from its left edge
+                        } else if (e.moving.equals("cover-r")) {
+                            l0 = Math.min(e.from, e.to);            // its left edge moves, the right stays
+                            r0 = e.w;
+                        }
+                        if (l0 < -0.5 || r0 > DrmdLayout.W + 0.5 || y < -0.5 || y > DrmdLayout.H) {
                             fits = false;
                             System.out.println("     off the screen: " + state + " " + e);
                         }

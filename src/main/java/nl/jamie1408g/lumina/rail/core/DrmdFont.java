@@ -40,7 +40,7 @@ public final class DrmdFont {
     public static final int DOOR_SMALL_W = 44, DOOR_SMALL_H = 48, DOOR_SMALL_A = 42;
     public static final int DOOR_BIG_W = 108, DOOR_BIG_H = 114, DOOR_BIG_A = 100;
     public static final int WARNING_W = 62, WARNING_H = 56, WARNING_A = 46;
-    public static final int CLOSE_W = 60, CLOSE_H = 138, CLOSE_TOP = 34, CLOSE_BOTTOM = 103;
+    public static final int CLOSE_W = 60, CLOSE_H = 130, CLOSE_TOP = 34, CLOSE_BOTTOM = 99;
     /** Fill widths at PILL_FILL + i (and the same for rings and boxes); write each followed by two steps back. */
     static final int[] FILLS = {1, 2, 4, 8, 16, 32, 64, 128};
     /** Spaces: back by 2^i at BACK + i, on by 2^i at ON + i. */
