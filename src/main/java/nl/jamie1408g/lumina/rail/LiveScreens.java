@@ -350,7 +350,7 @@ final class LiveScreens {
                     x = at;
                 }
                 double s = u * px / 0.025;
-                f.setText(e.moving.equals("close-chev") ? component(e, red ? DrmdLayout.CLOSE_RED : DrmdLayout.CLOSE_PINK) : component(e));
+                f.setText(e.moving.equals("close-strip") ? strip(e, red) : component(e));
                 f.setTextStyle(0, 10000, false, 0);
                 // the display centres its line: the pen starts at (1 - k/2) units, the baseline is
                 // 7 units under the top of the 10 unit high line, whose bottom is the origin
@@ -366,13 +366,19 @@ final class LiveScreens {
         return component(e, -1);
     }
 
-    /** The same, all in one colour (-1: each run its own). */
     static Component component(El e, int color) {
         TextComponent.Builder b = Component.text();
         for (DrmdLayout.Run r : e.runs) {
             b.append(Component.text(r.text(), TextColor.color(color < 0 ? r.color() : color)).font(r.bold() ? BOLD : REGULAR));
         }
         return b.build();
+    }
+
+    /** A doors-closing strip, red or (the glyph after it) pink. */
+    static Component strip(El e, boolean red) {
+        DrmdLayout.Run r = e.runs.get(0);
+        String text = red ? r.text() : (char) (r.text().charAt(0) + 1) + r.text().substring(1);
+        return Component.text(text, TextColor.color(0xFFFFFF)).font(REGULAR);
     }
 
     /** A display's origin at a canvas point (pixels from the top left), on its layer. */

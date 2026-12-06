@@ -34,14 +34,14 @@ rails:
     # What a piece looks like: an item model from the pack (item + model or cmd), made for pieces
     # piece-length long (each is stretched a little to fit its rail exactly); or, with item: "",
     # a block (block:, e.g. the vanilla rail "minecraft:rail[shape=north_south]"), any angle.
-    # lumina:track/concrete = steel rails on concrete sleepers (pack v24.12s), its rail heads
+    # lumina:track/concrete = steel rails on concrete sleepers (pack v24.12t), its rail heads
     # 0.125 above its rail line (rail-top). Trains always stand with their wheels on the rail heads.
     block: "minecraft:rail[shape=north_south]"
     item: "structure_void"
     model: "lumina:track/concrete"
     cmd: -1
     # On straight track: longer pieces (fewer things for the game to draw), with short ones at the
-    # ends. lumina:track/concrete_long is 4.8 blocks (pack v24.12s). "" = short pieces only.
+    # ends. lumina:track/concrete_long is 4.8 blocks (pack v24.12t). "" = short pieces only.
     straight-model: "lumina:track/concrete_long"
     straight-piece-length: 4.8
     # Width of the track (1 = as made; for the vanilla rail block: 1 block wide).
@@ -99,7 +99,7 @@ announcements:
   sounds: [lumina:next1, lumina:next2, lumina:next3, lumina:arrive2, lumina:end1, lumina:end3, lumina:doors]
 
 pids:
-  # Departure boards, in the style of the train screens (pack v24.12s): the station and the clock
+  # Departure boards, in the style of the train screens (pack v24.12t): the station and the clock
   # in a bar of the line's colour, then the next trains. A board shows one platform (one direction,
   # the default when it's put up) or the whole station: /railway -> PIDS boards. rows = trains shown
   # on a new board, width = its width in blocks. background = the bar of a board with several lines
@@ -172,7 +172,7 @@ trains:
     gangways: true
     # The DRMD screens: {dest} and {next}/{here} are station short names (below), {side} left or
     # right (the doors), {progress} where the train arrow is on the route map between two stations
-    # (0 just left, 9 nearly there). Needs pack v24.12s.
+    # (0 just left, 9 nearly there). Needs pack v24.12t.
     screens:
       running: "smrt_t251:t251/drmd_map_{dest}_{next}_p{progress}"
       arriving: "smrt_t251:t251/drmd_arr_{dest}_{next}_{side}"
@@ -181,7 +181,7 @@ trains:
       idle: "smrt_t251:t251/drmd_idle"
       # Live screens: the stations, codes, lines you can change to and "alight here for" come
       # from network.yml, drawn with text displays in the pack's DRMD font (Noto Sans, with rounded
-      # pills and boxes, door icons and arrows; pack v24.12s) on the screens, so they are always
+      # pills and boxes, door icons and arrows; pack v24.12t) on the screens, so they are always
       # right. Off (enabled: false) = the pictures in the pack, which only know the three Lumina
       # Line stations. distance = how close (blocks) a player must be to the middle of a car to
       # see its screen texts (8: the car you're in and the next one; a car's 4 screens are about 60
