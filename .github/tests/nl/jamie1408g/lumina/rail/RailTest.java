@@ -22,9 +22,43 @@ public class RailTest {
         screens();
         marking();
         doorSides();
+        sight();
         boards();
         smoothStops();
         System.out.println("all railway tests passed");
+    }
+
+    /**
+     * Lines of sight through blocks (cars behind walls aren't drawn): a wall in between hides, a gap
+     * in it doesn't, the blocks the eye and the car are in don't count, and lines that just pass a
+     * corner aren't blocked by the blocks beside them.
+     */
+    static void sight() {
+        // a wall at x = 5 (y 0-9, z -10 to 10) with a 1-block hole at y 2, z 0
+        Sight.Blocks wall = (x, y, z) -> x == 5 && y >= 0 && y < 10 && z >= -10 && z <= 10 && !(y == 2 && z == 0);
+        Vec3 eye = new Vec3(0.5, 2.5, 0.5);
+        check(!Sight.clear(eye, new Vec3(10.5, 4.5, 3.5), wall), "a wall between the eye and a car hides it");
+        check(Sight.clear(eye, new Vec3(10.5, 2.5, 0.5), wall), "a line through the hole in the wall sees it");
+        check(Sight.clear(eye, new Vec3(-10.5, 6.5, -8.5), wall), "nothing in the way the other side");
+        check(Sight.clear(eye, new Vec3(10.5, 30.5, 0.5), wall), "over the top of the wall (a line rising past it)");
+        check(Sight.clear(new Vec3(5.5, 5.5, 5.5), new Vec3(5.5, 6.5, 5.5), wall), "the blocks the ends are in don't count");
+        check(!Sight.clear(new Vec3(4.5, 5.5, 5.5), new Vec3(6.5, 5.5, 5.5), wall), "one solid block in between hides");
+        // a line along a row of blocks just beside it (y 3 solid; line at y 2.9) isn't blocked
+        Sight.Blocks floor = (x, y, z) -> y == 3;
+        check(Sight.clear(new Vec3(0.2, 2.9, 0.2), new Vec3(30.7, 2.9, 7.3), floor), "a line just under a ceiling isn't blocked by it");
+        check(!Sight.clear(new Vec3(0.2, 2.5, 0.2), new Vec3(30.7, 4.5, 7.3), floor), "a line through the ceiling is");
+        // the same answer both ways
+        java.util.Random rnd = new java.util.Random(7);
+        Sight.Blocks noise = (x, y, z) -> ((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) % 11 == 0;
+        int same = 0;
+        for (int i = 0; i < 2000; i++) {
+            Vec3 a = new Vec3(rnd.nextDouble() * 40 - 20, rnd.nextDouble() * 20, rnd.nextDouble() * 40 - 20);
+            Vec3 b = new Vec3(rnd.nextDouble() * 40 - 20, rnd.nextDouble() * 20, rnd.nextDouble() * 40 - 20);
+            if (Sight.clear(a, b, noise) == Sight.clear(b, a, noise)) {
+                same++;
+            }
+        }
+        check(same >= 1990, "a line is seen the same both ways (" + same + " of 2000)");
     }
 
     /** Marking a platform across pieces of track: one line of track is joined into one rail first. */

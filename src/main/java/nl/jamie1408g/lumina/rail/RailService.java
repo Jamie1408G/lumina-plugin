@@ -73,6 +73,8 @@ public final class RailService {
     private double viewDistance = 160;
     /** Trains further away than this (blocks) are drawn simply (their far look), 0 = always in full. */
     private double detailDistance = 32;
+    /** Cars behind solid blocks (walls, tunnels, the ground) aren't drawn for a player (like the MTR mod). */
+    private boolean hideUnseenTrains = true;
     /** Settings changed in the game (dashboard → Settings), on top of railway.yml; kept in railway-data.yml. */
     private final Map<String, Double> overrides = new LinkedHashMap<>();
     private boolean overridesLoaded;
@@ -138,6 +140,7 @@ public final class RailService {
         nodeSnap = config.getDouble("rails.node-angle-step", 22.5);
         viewDistance = config.getDouble("view-distance", 160);
         detailDistance = config.getDouble("detail-distance", 32);
+        hideUnseenTrains = flag("hide-unseen-trains", true);
         loadSpecs();
 
         if (sim == null) {
@@ -769,6 +772,7 @@ public final class RailService {
     private void applySettings() {
         viewDistance = config.getDouble("view-distance", 160);
         detailDistance = config.getDouble("detail-distance", 32);
+        hideUnseenTrains = flag("hide-unseen-trains", true);
         // how the trains drive: the same train types the running trains use, changed in place
         for (TrainSpec s : specs.values()) {
             String k = "trains." + s.id + ".";
@@ -791,6 +795,22 @@ public final class RailService {
     /** Within this many blocks trains are drawn in full; further away their far look (0: always in full). */
     public double detailDistance() {
         return detailDistance;
+    }
+
+    public boolean hideUnseenTrains() {
+        return hideUnseenTrains;
+    }
+
+    /** An on/off setting: true/false in railway.yml, or 1/0 when changed in the game. */
+    public boolean flag(String key, boolean def) {
+        Object o = config.get(key);
+        if (o instanceof Boolean b) {
+            return b;
+        }
+        if (o instanceof Number n) {
+            return n.doubleValue() > 0;
+        }
+        return def;
     }
 
     public double viewDistance() {

@@ -37,9 +37,17 @@ import java.util.UUID;
  */
 public final class TrainRenderer implements Listener {
 
+    /** Within this many blocks of a car's middle it is always drawn (no sight lines checked). */
+    static final double ALWAYS_SEEN = 7;
+    /** Ticks between sight checks of a car (each car on its own tick). */
+    static final int SIGHT_TICKS = 2;
+    /** Checks in a row that find a car hidden before it is taken away (not on the first look). */
+    static final int HIDDEN_CHECKS = 3;
+
     private final RailService rail;
     private final LiveScreens live;
     private final Map<Long, View> views = new HashMap<>();
+    private long tick;
     private Set<String> screenModels = new HashSet<>();
 
     private static final class PartView {
@@ -97,6 +105,12 @@ public final class TrainRenderer implements Listener {
         final Set<UUID> liveViewers = new HashSet<>();
         int[] allIds;
         Quat lastFrame;
+        /** Where the car is now (set each tick). */
+        CarPose pose;
+        /** The players who can't see this car (solid blocks in every line to it): nothing is drawn for them. */
+        final Set<UUID> unseen = new HashSet<>();
+        /** How many checks in a row found the car hidden from a player. */
+        final Map<UUID, Integer> blocked = new HashMap<>();
         /** The light where the car is (lamps, sky), looked up now and then; -1 = not yet. */
         int lightBlock = -1, lightSky = -1;
         long lightAt;
@@ -188,13 +202,45 @@ public final class TrainRenderer implements Listener {
          * ride), further away their far look (a box with pictures of the car: a few faces instead of
          * thousands). A car switches back a little closer than it switched away, so it doesn't flicker.
          */
-        void show(Player p, boolean riding, double detail) {
+        void show(Player p, boolean riding, double detail, boolean hideUnseen, long tick) {
             UUID id = p.getUniqueId();
-            for (CarView cv : cars) {
+            Occlusion sight = null;
+            Vec3 eye = null;
+            for (int ci = 0; ci < cars.length; ci++) {
+                CarView cv = cars[ci];
                 boolean seen = cv.carrier.seenBy(p);
                 boolean wasFar = cv.farViewers.contains(id);
                 double limit = seen && wasFar ? detail - 4 : detail;
                 boolean far = cv.farIds != null && !riding && detail > 0 && !TrainRenderer.near(p, cv.carrier.pos(), limit);
+                // Like the MTR mod: a car with solid blocks in every line from the player's eyes to it
+                // (behind a wall, in a tunnel, under the ground) isn't drawn at all. Checked every few
+                // ticks; hidden after a few checks in a row, shown again as soon as one line is clear.
+                if (hideUnseen && !riding && !far && cv.pose != null && !TrainRenderer.near(p, cv.pose.center(), ALWAYS_SEEN)) {
+                    boolean wasUnseen = cv.unseen.contains(id);
+                    boolean firstLook = !seen && !wasUnseen;
+                    if (firstLook || (tick + ci) % SIGHT_TICKS == 0) {
+                        if (sight == null) {
+                            sight = new Occlusion(p.getWorld());
+                            org.bukkit.Location e = p.getEyeLocation();
+                            eye = new Vec3(e.getX(), e.getY(), e.getZ());
+                        }
+                        if (sight.anyVisible(eye, lookAt(cv))) {
+                            cv.unseen.remove(id);
+                            cv.blocked.remove(id);
+                        } else if (cv.blocked.merge(id, 1, Integer::sum) >= (firstLook ? 1 : HIDDEN_CHECKS)) {
+                            cv.unseen.add(id);
+                        }
+                    }
+                    if (cv.unseen.contains(id)) {
+                        if (seen) {
+                            hideCar(cv, p);
+                        }
+                        continue;
+                    }
+                } else {
+                    cv.unseen.remove(id);
+                    cv.blocked.remove(id);
+                }
                 if (seen && far == wasFar) {
                     continue;
                 }
@@ -226,17 +272,48 @@ public final class TrainRenderer implements Listener {
 
         void hide(Player p) {
             for (CarView cv : cars) {
-                cv.farViewers.remove(p.getUniqueId());
-                cv.carrier.hide(p);
-                for (PartView pv : cv.parts) {
-                    pv.fake.hide(p);
+                hideCar(cv, p);
+                cv.unseen.remove(p.getUniqueId());
+                cv.blocked.remove(p.getUniqueId());
+            }
+        }
+
+        /** Takes a car (all its parts and screen texts) away for a player. */
+        void hideCar(CarView cv, Player p) {
+            cv.farViewers.remove(p.getUniqueId());
+            cv.carrier.hide(p);
+            for (PartView pv : cv.parts) {
+                pv.fake.hide(p);
+            }
+            if (cv.liveViewers.remove(p.getUniqueId())) {
+                for (Fake f : cv.liveFakes()) {
+                    f.hide(p);
                 }
-                if (cv.liveViewers.remove(p.getUniqueId())) {
-                    for (Fake f : cv.liveFakes()) {
-                        f.hide(p);
+            }
+        }
+
+        /** The points of a car the sight lines go to: its middle, and the corners and middles of its sides. */
+        List<Vec3> lookAt(CarView cv) {
+            TrainSpec spec = train.spec;
+            double hw = spec.width / 2 + 0.2, hl = spec.carLength / 2 + 0.2;
+            double low = Math.max(0.3, spec.floorHeight - 0.5), high = spec.height + 0.2, mid = (low + high) / 2;
+            CarPose c = cv.pose;
+            List<Vec3> out = new ArrayList<>(13);
+            out.add(c.at(0, mid, 0));
+            for (double x : new double[]{hw, -hw}) {
+                out.add(c.at(x, mid, 0));
+            }
+            for (double z : new double[]{hl, -hl, 0}) {
+                for (double x : new double[]{hw, -hw}) {
+                    for (double y : new double[]{high, low}) {
+                        if (z == 0 && y == low) {
+                            continue;
+                        }
+                        out.add(c.at(x, y, z));
                     }
                 }
             }
+            return out;
         }
 
         void flush(Collection<? extends Player> online) {
@@ -289,7 +366,8 @@ public final class TrainRenderer implements Listener {
                 }
                 double distance = train.spec.liveScreenDistance;
                 for (Player p : near) {
-                    boolean close = !cv.farViewers.contains(p.getUniqueId()) && TrainRenderer.near(p, cv.carrier.pos(), distance);
+                    boolean close = !cv.farViewers.contains(p.getUniqueId()) && !cv.unseen.contains(p.getUniqueId())
+                            && TrainRenderer.near(p, cv.carrier.pos(), distance);
                     boolean has = cv.liveViewers.contains(p.getUniqueId());
                     if (close && !has) {
                         for (Fake f : cv.liveFakes()) {
@@ -459,6 +537,7 @@ public final class TrainRenderer implements Listener {
     }
 
     public void update(int interp) {
+        tick++;
         Collection<? extends Player> online = Bukkit.getOnlinePlayers();
         Set<Long> alive = new HashSet<>();
         long now = System.currentTimeMillis();
@@ -488,8 +567,9 @@ public final class TrainRenderer implements Listener {
             }
             animate(v, interp, now);
             double detail = rail.detailDistance();
+            boolean hideUnseen = rail.hideUnseenTrains();
             for (Player p : near) {
-                v.show(p, rail.rides().trainOf(p) == t, detail);
+                v.show(p, rail.rides().trainOf(p) == t, detail, hideUnseen, tick);
             }
             v.liveVisibility(near);
             v.flush(online);
@@ -530,6 +610,7 @@ public final class TrainRenderer implements Listener {
         for (int car = 0; car < n; car++) {
             CarView cv = v.cars[car];
             CarPose pose = pose(t, car);
+            cv.pose = pose;
             cv.carrier.moveTo(pose.center().sub(DOWN), 0, 0);
             cv.carrier.setTeleportTicks(interp);
             Quat frame = Quat.euler(pose.yaw(), pose.pitch(), 0);

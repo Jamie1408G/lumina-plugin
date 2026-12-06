@@ -299,6 +299,14 @@ public final class Dashboard implements Listener {
             rail.changeSetting("rails.draw.lift", next / 16.0 - track.railTop());
             settings(p);
         });
+        // trains behind walls, in tunnels or under the ground not drawn (like the MTR mod)
+        boolean hideUnseen = rail.hideUnseenTrains();
+        String hideWhere = rail.settingChanged("hide-unseen-trains") ? rail.t("ui-setting-in-game") : rail.t("ui-setting-from-file");
+        button(m, 25, icon(hideUnseen ? Material.ENDER_EYE : Material.ENDER_PEARL,
+                rail.t(hideUnseen ? "ui-hide-unseen-on" : "ui-hide-unseen-off"), rail.t("ui-hide-unseen-lore"), hideWhere), e -> {
+            rail.changeSetting("hide-unseen-trains", hideUnseen ? 0 : 1);
+            settings(p);
+        });
         button(m, 16, icon(Material.WATER_BUCKET, rail.t("ui-settings-reset"), rail.t("ui-settings-reset-lore")), e -> {
             rail.resetSettings();
             settings(p);
