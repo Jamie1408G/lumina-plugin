@@ -33,7 +33,7 @@ import java.util.Map;
 final class LiveScreens {
 
     /** Text displays per screen (the most a screen needs, with room to spare). */
-    static final int POOL = 20;
+    static final int POOL = 24;
     /** Distance from the screen surface per depth layer (blocks). */
     private static final double BASE = 0.0003, LAYER = 0.0005;
     /** Ticks between the places sent for the moving arrow; the client glides in between. */
@@ -51,6 +51,8 @@ final class LiveScreens {
         List<El> els = List.of();
         long moveStep = Long.MIN_VALUE;
         double progress;
+        /** Whether the closing arrows were last drawn red (or pink). */
+        boolean red = true;
 
         Screen(double[] g) {
             // item models are drawn turned round (180 degrees about y): x and z change sign
@@ -308,7 +310,8 @@ final class LiveScreens {
      * part is in the car (from the carrier). Moving parts get the train's progress, glided over
      * {@code moveTicks}; everything else uses {@code ticks} like the other parts of the car.
      */
-    void apply(Screen sc, TrainSpec spec, Vec3 base, Quat rot, double progress, int ticks, int moveTicks) {
+    void apply(Screen sc, TrainSpec spec, Vec3 base, Quat rot, double progress, int ticks, int moveTicks,
+               double close, int closeTicks, boolean red) {
         double px = spec.liveScreenWidth / DrmdLayout.W;
         for (int i = 0; i < POOL; i++) {
             Fake f = sc.pool[i];
@@ -318,12 +321,21 @@ final class LiveScreens {
             }
             El e = sc.els.get(i);
             boolean moving = !e.moving.isEmpty();
+            boolean closing = e.moving.startsWith("close");
+            double at = e.from + (e.to - e.from) * close; // where a closing part is now
             if (e.rect) {
                 double x = e.x, w = e.w;
                 if (e.moving.equals("grey")) {
                     double a = e.from, b = e.from + (e.to - e.from) * progress;
                     x = Math.min(a, b);
                     w = Math.abs(b - a);
+                } else if (e.moving.equals("close")) {
+                    x = at;
+                } else if (e.moving.equals("close-w")) {
+                    w = at;
+                } else if (e.moving.equals("close-r")) {
+                    x = at;
+                    w = DrmdLayout.W - at;
                 }
                 double sx = Math.max(1e-4, w * px / 0.125), sy = e.h * px / 0.275;
                 f.setText(SPACE);
@@ -334,26 +346,39 @@ final class LiveScreens {
                 double x = e.x;
                 if (e.moving.equals("arrow")) {
                     x = e.from + (e.to - e.from) * progress - DrmdFont.ARROW_W * u / 2;
+                } else if (closing) {
+                    x = at;
                 }
                 double s = u * px / 0.025;
-                f.setText(component(e));
+                f.setText(e.moving.equals("close-strip") ? strip(e, red) : component(e));
                 f.setTextStyle(0, 10000, false, 0);
                 // the display centres its line: the pen starts at (1 - k/2) units, the baseline is
                 // 7 units under the top of the 10 unit high line, whose bottom is the origin
                 place(f, sc, base, rot, x - (1 - e.k / 2.0) * u, e.base + 3 * u, e.layer, new Vec3(s, s, s), px);
             }
-            f.setTransformTicks(moving ? moveTicks : ticks);
+            f.setTransformTicks(closing ? closeTicks : moving ? moveTicks : ticks);
             f.setVisible(true);
         }
     }
 
     /** The glyph runs of an element as one text, each run in its colour and font. */
     static Component component(El e) {
+        return component(e, -1);
+    }
+
+    static Component component(El e, int color) {
         TextComponent.Builder b = Component.text();
         for (DrmdLayout.Run r : e.runs) {
-            b.append(Component.text(r.text(), TextColor.color(r.color())).font(r.bold() ? BOLD : REGULAR));
+            b.append(Component.text(r.text(), TextColor.color(color < 0 ? r.color() : color)).font(r.bold() ? BOLD : REGULAR));
         }
         return b.build();
+    }
+
+    /** A doors-closing strip, red or (the glyph after it) pink. */
+    static Component strip(El e, boolean red) {
+        DrmdLayout.Run r = e.runs.get(0);
+        String text = red ? r.text() : (char) (r.text().charAt(0) + 1) + r.text().substring(1);
+        return Component.text(text, TextColor.color(0xFFFFFF)).font(REGULAR);
     }
 
     /** A display's origin at a canvas point (pixels from the top left), on its layer. */

@@ -60,6 +60,8 @@ public final class Fake {
     private int transformTicks = 0;
     private int brightness = -1;
     private float viewRange = 2.5f;
+    /** Culling box (blocks): width around it and height up from it; 0 = the game never culls it. */
+    private float cullWidth = 0, cullHeight = 0;
     private byte billboard = 0;
     private Object content; // block state id (Integer), item (ItemStack) or text (Component)
     private int background = 0x40000000;
@@ -67,6 +69,12 @@ public final class Fake {
     private byte textFlags = 0;
     private byte itemContext = 0; // NONE
     private boolean metaDirty = true;
+    /**
+     * Whether the place, turn or size (or how long the client takes to get there) changed: only
+     * then is the interpolation sent again, which makes the client start a new glide. A change of
+     * text or colour alone doesn't interrupt a glide.
+     */
+    private boolean transformDirty = true;
     private boolean moved;
     private boolean hidden;
     private static final com.github.retrooper.packetevents.protocol.item.ItemStack EMPTY_ITEM =
@@ -195,6 +203,7 @@ public final class Fake {
             this.scale = s;
             this.rotation = q;
             metaDirty = true;
+            transformDirty = true;
         }
     }
 
@@ -208,6 +217,7 @@ public final class Fake {
             this.scale = s;
             this.rotation = r;
             metaDirty = true;
+            transformDirty = true;
         }
     }
 
@@ -248,6 +258,7 @@ public final class Fake {
         if (ticks != teleportTicks) {
             teleportTicks = ticks;
             metaDirty = true;
+            transformDirty = true;
         }
     }
 
@@ -255,6 +266,7 @@ public final class Fake {
         if (ticks != transformTicks) {
             transformTicks = ticks;
             metaDirty = true;
+            transformDirty = true;
         }
     }
 
@@ -267,9 +279,32 @@ public final class Fake {
         }
     }
 
+    /** Draws it with these light levels (0-15) for light from lamps and from the sky. */
+    public void setLight(int block, int sky) {
+        int packed = (Math.max(0, Math.min(15, block)) << 4) | (Math.max(0, Math.min(15, sky)) << 20);
+        if (packed != brightness) {
+            brightness = packed;
+            metaDirty = true;
+        }
+    }
+
     public void setViewRange(float range) {
         viewRange = range;
         metaDirty = true;
+    }
+
+    /**
+     * The box the game (and mods like Sodium or Entity Culling) checks to decide whether it can be
+     * seen: {@code width} around where it is, {@code height} up from there. It must hold everything
+     * it draws, or that is skipped when the box is out of sight.
+     */
+    public void setCulling(double width, double height) {
+        float w = (float) width, h = (float) height;
+        if (w != cullWidth || h != cullHeight) {
+            cullWidth = w;
+            cullHeight = h;
+            metaDirty = true;
+        }
     }
 
     /** 0 fixed, 1 vertical, 2 horizontal, 3 center (turns to face the player). */
@@ -299,10 +334,28 @@ public final class Fake {
     // ------------------------------------------------------------ packets
 
     private List<EntityData<?>> metadata() {
+        return metadata(false);
+    }
+
+    /** What changed: without the place and its interpolation when only the look changed. */
+    private List<EntityData<?>> changes() {
+        List<EntityData<?>> d = metadata(false);
+        if (!transformDirty) {
+            d.removeIf(e -> e.getIndex() >= 8 && e.getIndex() <= 14);
+        }
+        return d;
+    }
+
+    /**
+     * Everything about it. On spawn without interpolation: the client would otherwise glide it from
+     * where a new display starts (no turn, size 1, at the middle of what carries it) to its place,
+     * so it would fly in from somewhere else when it comes into view.
+     */
+    private List<EntityData<?>> metadata(boolean spawn) {
         List<EntityData<?>> d = new ArrayList<>();
         d.add(new EntityData<>(8, EntityDataTypes.INT, 0)); // interpolation delay
-        d.add(new EntityData<>(9, EntityDataTypes.INT, transformTicks));
-        d.add(new EntityData<>(10, EntityDataTypes.INT, teleportTicks));
+        d.add(new EntityData<>(9, EntityDataTypes.INT, spawn ? 0 : transformTicks));
+        d.add(new EntityData<>(10, EntityDataTypes.INT, spawn ? 0 : teleportTicks));
         d.add(new EntityData<>(11, EntityDataTypes.VECTOR3F, translation));
         d.add(new EntityData<>(12, EntityDataTypes.VECTOR3F, scale));
         d.add(new EntityData<>(13, EntityDataTypes.QUATERNION, rotation));
@@ -310,6 +363,8 @@ public final class Fake {
         d.add(new EntityData<>(15, EntityDataTypes.BYTE, billboard));
         d.add(new EntityData<>(16, EntityDataTypes.INT, brightness));
         d.add(new EntityData<>(17, EntityDataTypes.FLOAT, viewRange));
+        d.add(new EntityData<>(20, EntityDataTypes.FLOAT, cullWidth));
+        d.add(new EntityData<>(21, EntityDataTypes.FLOAT, cullHeight));
         switch (kind) {
             case BLOCK -> d.add(new EntityData<>(23, EntityDataTypes.BLOCK_STATE, hidden ? 0 : (Integer) content));
             case ITEM -> {
@@ -354,7 +409,7 @@ public final class Fake {
         }
         send(player, new WrapperPlayServerSpawnEntity(id, Optional.of(uuid), type(),
                 new Vector3d(pos.x(), pos.y(), pos.z()), pitch, yaw, yaw, 0, Optional.empty()));
-        send(player, new WrapperPlayServerEntityMetadata(id, metadata()));
+        send(player, new WrapperPlayServerEntityMetadata(id, metadata(true)));
     }
 
     public void hide(Player player) {
@@ -373,7 +428,7 @@ public final class Fake {
         if (!metaDirty && !moved) {
             return;
         }
-        WrapperPlayServerEntityMetadata meta = metaDirty ? new WrapperPlayServerEntityMetadata(id, metadata()) : null;
+        WrapperPlayServerEntityMetadata meta = metaDirty ? new WrapperPlayServerEntityMetadata(id, changes()) : null;
         WrapperPlayServerEntityTeleport tp = moved
                 ? new WrapperPlayServerEntityTeleport(id, new Vector3d(pos.x(), pos.y(), pos.z()), yaw, pitch, false) : null;
         for (Player p : online) {
@@ -388,6 +443,7 @@ public final class Fake {
             }
         }
         metaDirty = false;
+        transformDirty = false;
         moved = false;
     }
 

@@ -273,8 +273,8 @@ public final class Dashboard implements Listener {
             return;
         }
         Menu m = menu(rail.t("ui-settings-title"), 4);
-        Material[] icons = {Material.MINECART, Material.RAIL, Material.GLASS_PANE, Material.OAK_SIGN};
-        String[] names = {"trains", "rails", "psds", "pids"};
+        Material[] icons = {Material.MINECART, Material.RAIL, Material.GLASS_PANE, Material.OAK_SIGN, Material.SPYGLASS};
+        String[] names = {"trains", "rails", "psds", "pids", "detail"};
         for (int i = 0; i < RailService.GAME_SETTINGS.length; i++) {
             String[] s = RailService.GAME_SETTINGS[i];
             String key = s[0];

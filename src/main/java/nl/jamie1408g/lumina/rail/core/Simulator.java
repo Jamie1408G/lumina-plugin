@@ -287,6 +287,7 @@ public final class Simulator {
             t.s = it.runs.get(0).startAt;
             t.v = 0;
             t.a = 0;
+            t.braking = false;
             t.announcedArrival = false;
             t.state = Train.State.RUNNING;
             nextDeparture.put(depot.id, nowMillis + Math.max(10, depot.headwaySeconds) * 1000L);
@@ -519,10 +520,9 @@ public final class Simulator {
         double acc = spec.acceleration, dec = spec.deceleration;
         double jerk = Math.max(0.05, spec.jerk);
         double len = spec.totalLength();
-        // brake blending: the brakes take a moment to build up (from what it does now to what a stop
-        // asks for), so braking starts that much earlier
-        double lead = t.v * Math.max(0, t.a + spec.brakeAt(t.v)) / (2 * jerk);
-        double reach = spec.stopDistance(t.v) + lead + SAFETY_MARGIN * 3 + 30;
+        // brake blending: the brakes take a moment to build up from what the train does now
+        double lead = brakingDistance(spec, t.v, t.a, dec, jerk, 0) - spec.stopDistance(t.v);
+        double reach = spec.stopDistance(t.v) + Math.max(0, lead) + SAFETY_MARGIN * 3 + 30;
         double limitPoint = stop.at;
         // --- moving block and reservations
         double obstacle = authority(t, run, reach, occupied);
@@ -536,41 +536,52 @@ public final class Simulator {
         for (Piece p : run.slice(t.s - len, t.s + 0.01)) {
             here = Math.min(here, p.rail.speedBps());
         }
-        double target = here;
-        double curve = 0; // the braking the lowest curve asks for at this speed (0: not braking for one)
+        // --- how hard it has to brake for what's coming (like an automatic train, worked out every
+        // moment): to be down to a lower speed limit where it starts, and to stand exactly on the
+        // mark (the stop, or behind the train ahead), easing off below the flare speed
+        double gap = Math.max(0, limitPoint - t.s);
+        // worked out with the brakes still to build up from what the train does now (brake blending)
+        // (soon: the same a few moments from now, so it never starts braking too late)
+        double soonBy = 3 * t.v * dt;
+        double forLimit = 0, soon = 0;
         for (Piece p : run.slice(t.s, t.s + reach)) {
             double ahead = p.start - t.s;
             double limit = p.rail.speedBps();
-            if (ahead > 0 && limit < here) {
-                double v = Math.sqrt(limit * limit + 2 * dec * Math.max(0, ahead - lead));
-                if (v < target) {
-                    target = v;
-                    curve = dec;
+            if (ahead > 0 && limit < t.v) {
+                forLimit = Math.max(forLimit, brakeLevel(spec, t.v, t.a, jerk, ahead, limit));
+                if (!t.braking) {
+                    soon = Math.max(soon, brakeLevel(spec, t.v, t.a, jerk, ahead - soonBy, limit));
                 }
             }
         }
-        double gap = Math.max(0, limitPoint - t.s);
-        // stopping: full brake, easing off below the flare speed so the train settles softly
-        double stopAt = spec.stopSpeed(Math.max(0, gap - lead));
-        if (stopAt < target) {
-            target = stopAt;
-            curve = spec.brakeAt(t.v);
+        double forStop = brakeLevel(spec, t.v, t.a, jerk, gap, 0);
+        if (!t.braking) {
+            // start braking just in time: when the service brake is about what it takes
+            soon = Math.max(soon, brakeLevel(spec, t.v, t.a, jerk, gap - soonBy, 0));
+            t.braking = soon >= dec * 0.95;
+        } else if (forStop < dec * 0.25 && forLimit < dec * 0.25
+                && (t.v < 0.05 || gap > spec.stopDistance(t.v) + Math.max(0, lead) + 5)) {
+            // the way opened up (the train ahead moved on), it got down to the speed limit, or it
+            // stood still short of the mark (it then just drives on to it)
+            t.braking = false;
         }
-        double err = target - t.v;
         double want;
-        if (curve > 0 && err < 0.5) {
-            want = -curve + 1.2 * err;  // on a braking curve: brake as it does, a bit more or less to stay on it
+        if (t.braking) {
+            // brake exactly as hard as needed: starting a little early just means braking a little softer
+            want = forStop >= forLimit ? -spec.brakeAt(t.v, forStop) : -forLimit;
         } else {
-            want = 0.6 * err;           // ease up to the speed allowed, and ease off reaching it
+            // ease up to the speed allowed, easing off the power in time to reach it without a jolt
+            double room = here - t.v;
+            want = room > 0 ? Math.sqrt(2 * 0.8 * jerk * room) : 0.6 * room;
         }
         want = Math.max(-1.5 * dec, Math.min(acc, want));
-        // power and brakes change smoothly; faster when it has to brake harder than planned
-        double rate = jerk * (want < t.a && t.v > target + 1.0 ? 3 : 1) * dt;
+        // power and brakes change smoothly; faster only when it has to brake harder than planned
+        boolean urgent = t.braking && -want > dec * 1.1 && want < t.a - dec * 0.3;
+        double rate = jerk * (urgent ? 3 : 1) * dt;
         t.a += Math.max(-rate, Math.min(rate, want - t.a));
         t.v = Math.max(0, t.v + t.a * dt);
         if (t.v > here) {
-            t.v = here;
-            t.a = Math.min(t.a, 0);
+            t.v = here;                 // never faster than allowed; the power still eases off smoothly
         }
         if (t.v == 0 && t.a < 0) {
             t.a = 0;
@@ -599,6 +610,7 @@ public final class Simulator {
             t.s = stop.at;
             t.v = 0;
             t.a = 0;
+            t.braking = false;
             arrive(t, stop);
         }
     }
@@ -746,6 +758,54 @@ public final class Simulator {
         t.state = Train.State.RUNNING;
         t.announcedArrival = false;
         listener.departed(t, stop);
+    }
+
+    /**
+     * How far a train goes from now until it is down to vEnd (0: standing on the mark) if it starts
+     * braking at a level now: the brakes build up from acceleration a at the jerk limit, then it
+     * brakes at that level (easing off below the flare speed when it stops).
+     */
+    static double brakingDistance(TrainSpec spec, double v, double a, double level, double jerk, double vEnd) {
+        if (v <= vEnd) {
+            return 0;
+        }
+        double target = vEnd <= 0 ? spec.brakeAt(v, level) : level;
+        double ramp = Math.max(0, (a + target) / jerk);
+        double v1 = v + a * ramp - jerk * ramp * ramp / 2;
+        if (v1 <= vEnd + 1e-9) {
+            // down to that speed before the brakes are fully on
+            double tau = (a + Math.sqrt(Math.max(0, a * a + 2 * jerk * (v - vEnd)))) / jerk;
+            return v * tau + a * tau * tau / 2 - jerk * tau * tau * tau / 6;
+        }
+        double d1 = v * ramp + a * ramp * ramp / 2 - jerk * ramp * ramp * ramp / 6;
+        return d1 + (vEnd <= 0 ? spec.stopDistance(v1, level) : (v1 * v1 - vEnd * vEnd) / (2 * level));
+    }
+
+    /**
+     * How hard to brake (the level, before easing off below the flare speed) to be down to vEnd
+     * exactly within a distance, the brakes building up from acceleration a: what an automatic train
+     * works out every moment. 10 when even that won't do.
+     */
+    static double brakeLevel(TrainSpec spec, double v, double a, double jerk, double distance, double vEnd) {
+        if (v <= vEnd) {
+            return 0;
+        }
+        double lo = 0.01, hi = 10;
+        if (brakingDistance(spec, v, a, hi, jerk, vEnd) > distance) {
+            return hi;
+        }
+        if (brakingDistance(spec, v, a, lo, jerk, vEnd) < distance) {
+            return lo;
+        }
+        for (int i = 0; i < 30; i++) {
+            double mid = Math.sqrt(lo * hi);
+            if (brakingDistance(spec, v, a, mid, jerk, vEnd) > distance) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        return hi;
     }
 
     // ------------------------------------------------------------ arrival times

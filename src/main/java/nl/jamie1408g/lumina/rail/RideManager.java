@@ -1,5 +1,11 @@
 package nl.jamie1408g.lumina.rail;
 
+import com.github.retrooper.packetevents.PacketEvents;
+import com.github.retrooper.packetevents.event.PacketListenerAbstract;
+import com.github.retrooper.packetevents.event.PacketListenerPriority;
+import com.github.retrooper.packetevents.event.PacketSendEvent;
+import com.github.retrooper.packetevents.protocol.packettype.PacketType;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSpawnEntity;
 import nl.jamie1408g.lumina.rail.TrainRenderer.CarPose;
 import nl.jamie1408g.lumina.rail.core.Itinerary.Stop;
 import nl.jamie1408g.lumina.rail.core.Train;
@@ -30,12 +36,16 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Riding like in the MTR mod: walk onto a train through its open doors and you're on board. Walk
  * around inside with WASD (through the gangways into the next car), and walk out through open doors
  * to get off. Underneath, every rider sits on an invisible seat that moves with the train and with
- * their steps; that is how a vanilla client is carried smoothly.
+ * their steps; that is how a vanilla client is carried smoothly. On the rider's own screen that seat
+ * is a display that only exists there, moved in the same moment and the same way as the cars, so
+ * the train and its screens stand perfectly still around them; the server's real seat (which the
+ * server and everyone else go by) is never shown to the rider.
  */
 public final class RideManager implements Listener {
 
@@ -43,6 +53,8 @@ public final class RideManager implements Listener {
 
     private final RailService rail;
     private final Map<UUID, Rider> riders = new HashMap<>();
+    /** The real seats, by entity id, and whose they are: the rider never gets them (see above). */
+    private final Map<Integer, UUID> hiddenSeats = new ConcurrentHashMap<>();
     private double seatHeight = 0.6;
     private double walkSpeed = 4.3;
     private double sprintSpeed = 5.6;
@@ -56,6 +68,8 @@ public final class RideManager implements Listener {
     final class Rider {
         final Player player;
         final ItemDisplay seat;
+        /** The seat as the rider sees it: only on their screen, moved along with the cars. */
+        final Fake view = Fake.carrier();
         final Train train;
         /** Physical car and the spot in it: x to the left, z to the front, from the middle of the car. */
         int car;
@@ -78,6 +92,18 @@ public final class RideManager implements Listener {
     public RideManager(RailService rail) {
         this.rail = rail;
         removeLeftoverSeats();
+        PacketEvents.getAPI().getEventManager().registerListener(new PacketListenerAbstract(PacketListenerPriority.NORMAL) {
+            @Override
+            public void onPacketSend(PacketSendEvent event) {
+                if (event.getPacketType() != PacketType.Play.Server.SPAWN_ENTITY || hiddenSeats.isEmpty()) {
+                    return;
+                }
+                UUID rider = hiddenSeats.get(new WrapperPlayServerSpawnEntity(event).getEntityId());
+                if (rider != null && rider.equals(event.getUser().getUUID())) {
+                    event.setCancelled(true); // the rider rides their own copy of the seat instead
+                }
+            }
+        });
     }
 
     public void load(YamlConfiguration c) {
@@ -223,6 +249,7 @@ public final class RideManager implements Listener {
         World world = p.getWorld();
         Location loc = new Location(world, at.x(), at.y(), at.z());
         ItemDisplay seat = world.spawn(loc, ItemDisplay.class, d -> {
+            hiddenSeats.put(d.getEntityId(), p.getUniqueId()); // before anyone is sent it
             d.setPersistent(false);
             d.setInvulnerable(true);
             d.setSilent(true);
@@ -230,11 +257,16 @@ public final class RideManager implements Listener {
             d.setTeleportDuration(rail.interpolationTicks());
         });
         if (!seat.addPassenger(p)) {
+            hiddenSeats.remove(seat.getEntityId());
             seat.remove();
             return;
         }
         Rider r = new Rider(p, seat, t, car, x, z);
         riders.put(p.getUniqueId(), r);
+        r.view.spawnAt(at);
+        r.view.setTeleportTicks(rail.interpolationTicks());
+        r.view.show(p);
+        Fake.mount(p, r.view.id, new int[]{p.getEntityId()});
         rail.announcer().boarded(p, t);
         p.spigot().sendMessage(net.md_5.bungee.api.ChatMessageType.ACTION_BAR,
                 new net.md_5.bungee.api.chat.TextComponent(rail.t("ride-boarded")));
@@ -255,6 +287,13 @@ public final class RideManager implements Listener {
     void alight(Rider r, Location to, String messageKey) {
         r.leaving = true;
         riders.remove(r.player.getUniqueId());
+        if (r.player.isOnline()) {
+            // off the rider's own seat first, so they stand where they're put
+            Fake.mount(r.player, r.view.id, new int[0]);
+            r.view.hide(r.player);
+        }
+        r.view.forget(r.player.getUniqueId());
+        hiddenSeats.remove(r.seat.getEntityId());
         r.seat.removePassenger(r.player);
         r.seat.remove();
         if (to != null) {
@@ -395,6 +434,10 @@ public final class RideManager implements Listener {
         TrainSpec spec = r.train.spec;
         CarPose pose = TrainRenderer.pose(r.train, r.car);
         Vec3 at = pose.at(r.x, spec.floorHeight + seatHeight, r.z);
+        // the seat on the rider's screen: sent right after the cars, gliding the same way
+        r.view.setTeleportTicks(interp);
+        r.view.moveTo(at, 0, 0);
+        r.view.flush(List.of(r.player));
         Location loc = new Location(r.seat.getWorld(), at.x(), at.y(), at.z());
         if (r.seat.getTeleportDuration() != interp) {
             r.seat.setTeleportDuration(interp);

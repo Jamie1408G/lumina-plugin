@@ -16,7 +16,7 @@ public final class DrmdLayout {
     public static final int H = 103;
 
     /** Depth layers, from the screen outwards. */
-    public static final int BACK = 0, SHAPE = 1, PILL = 2, TEXT = 3;
+    public static final int BACK = 0, SHAPE = 1, PILL = 2, TEXT = 3, COVER = 4, TOP = 5;
 
     private static final int WHITE = 0xFFFFFF, DARK = 0x222222, MID = 0x515151, GREY = 0x8A8A8A, PASSED = 0xBDBDBD;
     private static final int GREEN = 0x009E49, BOX_GREY = 0xECECEC, OTHER_TEXT = 0x666666;
@@ -236,27 +236,31 @@ public final class DrmdLayout {
         double u = cap / DrmdFont.CAP;
         int total = pillWidth(segs);
         int grow = ring == -1 ? 0 : DrmdFont.RING_R - DrmdFont.PILL_R;
-        List<Run> runs = new ArrayList<>();
-        if (ring != -1) {
-            int rw = total + 2 * grow;
-            runs.add(new Run(shape(DrmdFont.RING_LEFT) + fill(DrmdFont.RING_FILL, rw - 2 * DrmdFont.RING_R)
-                    + shape(DrmdFont.RING_RIGHT) + move(-(rw - grow)), ring, false));
-        }
-        pillRuns(segs, runs);
         double width = total * u;
         double left = align < 0 ? x : align == 0 ? x - width / 2 : x - width;
         // the pill reaches PILL_A units above the baseline and PILL_H - PILL_A below it
         double base = centreY + (DrmdFont.PILL_A - DrmdFont.PILL_H / 2.0) * u;
-        glyphs(runs, left - grow * u, base, u, PILL);
+        // ring, pill and its text each on their own display and depth: glyphs that overlap in one
+        // display flicker through each other (the game draws them a font page at a time)
+        if (ring != -1) {
+            int rw = total + 2 * grow;
+            glyphs(List.of(new Run(shape(DrmdFont.RING_LEFT) + fill(DrmdFont.RING_FILL, rw - 2 * DrmdFont.RING_R)
+                    + shape(DrmdFont.RING_RIGHT), ring, false)), left - grow * u, base, u, SHAPE);
+        }
+        List<Run> shapes = new ArrayList<>(), texts = new ArrayList<>();
+        pillRuns(segs, shapes, texts);
+        glyphs(shapes, left, base, u, PILL);
+        glyphs(texts, left, base, u, TEXT);
         return new double[]{left, left + width};
     }
 
     /**
-     * The glyphs of a pill (its shapes, then its texts over them) added to runs, from the pen; the
-     * pen ends at its right end. Returns its width in units. The text sits on the baseline the pill
-     * is drawn for, which is CAP / 2 units under its middle, as for a line of text.
+     * The glyphs of a pill: its shapes added to runs and its texts to texts, each from the same pen
+     * start to the pill's right end (to be drawn as two displays, the text in front). Returns its
+     * width in units. The text sits on the baseline the pill is drawn for, which is CAP / 2 units
+     * under its middle, as for a line of text.
      */
-    private static int pillRuns(List<Seg> segs, List<Run> runs) {
+    private static int pillRuns(List<Seg> segs, List<Run> runs, List<Run> texts) {
         int total = pillWidth(segs);
         for (int i = 0; i < segs.size(); i++) {
             int middle = segs.get(i).size();
@@ -274,12 +278,11 @@ public final class DrmdLayout {
             }
             runs.add(new Run(sb.toString(), segs.get(i).bg, false));
         }
-        runs.add(new Run(move(-total), WHITE, false));
         for (Seg s : segs) {
             int spare = s.size() - s.textWidth();
-            runs.add(new Run(move(spare / 2), WHITE, false));
-            runs.addAll(s.runs);
-            runs.add(new Run(move(spare - spare / 2), WHITE, false));
+            texts.add(new Run(move(spare / 2), WHITE, false));
+            texts.addAll(s.runs);
+            texts.add(new Run(move(spare - spare / 2), WHITE, false));
         }
         return total;
     }
@@ -487,6 +490,32 @@ public final class DrmdLayout {
         header(d);
         text(d.label("doors-closing", "Doors Closing"), 384, 44, 21, DARK, true, 0, 560);
         text(d.label("stand-clear", "Please stand clear of the doors"), 384, 76, 8, GREY, false, 0, 560);
+        // the doors closing: the original animation's strips (a dark bar with its red arrow on white)
+        // come in from the edges to meet in the middle, white over everything outside them, as the
+        // pictures' masks did. moving: "close-strip" x goes from -> to (and it flashes pink),
+        // "close-w" the width, "close-r" the left edge with the right edge at the side of the screen
+        double top = DrmdFont.CLOSE_TOP, h = DrmdFont.CLOSE_BOTTOM - top, sw = DrmdFont.CLOSE_W / 2.0;
+        double l0 = CLOSE_L0 - STRIP_BAR, l1 = CLOSE_L1 - STRIP_BAR;
+        moving(rect(0, top, l0 + 1, h, WHITE, COVER), "close-w", l0 + 1, l1 + 1);
+        moving(rect(CLOSE_R0 + sw - 1, top, W - CLOSE_R0 - sw + 1, h, WHITE, COVER), "close-r", CLOSE_R0 + sw - 1, CLOSE_R1 + sw - 1);
+        double u = 0.5; // the strips are drawn at twice the size: CLOSE_H units for CLOSE_H / 2 pixels
+        moving(glyphs(List.of(new Run(shape(DrmdFont.CLOSE_LEFT), WHITE, false)), l0, DrmdFont.CLOSE_BOTTOM, u, TOP),
+                "close-strip", l0, l1);
+        moving(glyphs(List.of(new Run(shape(DrmdFont.CLOSE_RIGHT), WHITE, false)), CLOSE_R0, DrmdFont.CLOSE_BOTTOM, u, TOP),
+                "close-strip", CLOSE_R0, CLOSE_R1);
+    }
+
+    /**
+     * Where the closing bars are: the left one from x 52 to 381, the right one from 713 to 384 (3
+     * wide); the left strip's bar is its last 3 columns, the right strip's its first 3.
+     */
+    public static final double CLOSE_L0 = 52, CLOSE_L1 = 381, CLOSE_R0 = 713, CLOSE_R1 = 384;
+    private static final double STRIP_BAR = 27;
+
+    private static void moving(El e, String how, double from, double to) {
+        e.moving = how;
+        e.from = from;
+        e.to = to;
     }
 
     /** Before the doors move: a flashing warning to stand clear. */
@@ -601,8 +630,11 @@ public final class DrmdLayout {
     private void departure(Departure d, double cy) {
         double cap = 15, u = cap / DrmdFont.CAP;
         double left = 18;
-        List<Run> runs = new ArrayList<>();
-        int pen = d.line.isBlank() ? 0 : pillRuns(List.of(Seg.of(d.line, WHITE, true, d.color)), runs);
+        List<Run> shapes = new ArrayList<>(), runs = new ArrayList<>();
+        int pen = d.line.isBlank() ? 0 : pillRuns(List.of(Seg.of(d.line, WHITE, true, d.color)), shapes, runs);
+        if (!shapes.isEmpty()) {
+            glyphs(shapes, left, cy + cap / 2, u, PILL);
+        }
         int destAt = (int) Math.round(Math.max(130 - left, pen * u + 16) / u);
         boolean destBold = !d.terminates;
         String when = d.when == null ? "" : d.when;

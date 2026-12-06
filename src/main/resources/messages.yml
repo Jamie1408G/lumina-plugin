@@ -5,7 +5,7 @@
 
 # Goes up when the texts change: an older messages.yml on the server is then put aside as
 # messages-old.yml and replaced by the new texts. Leave it as it is.
-version: 8
+version: 9
 
 prefix: "&8[&bLumina&8] &7"
 
@@ -964,6 +964,8 @@ rail:
   ui-view-psds-lore: "PSDs and platform gates."
   ui-view-pids: "&bPIDS boards within &f{blocks} blocks"
   ui-view-pids-lore: "The departure boards at stations."
+  ui-view-detail: "&bTrains in full detail within &f{blocks} blocks"
+  ui-view-detail-lore: "Further away a car is drawn as a simple box\nwith pictures of the train: a lot more FPS.\n0 = always in full detail."
   ui-view-step-lore: "&7Click: +16 · right-click: -16 · shift: 64"
   ui-track-height: "&bRails stick out &f{px} px"
   ui-track-height-lore: "How far the drawn rails stick out of the\nground (16 px = 1 block). Lower sinks the\ntrack deeper; the trains stay on the rails."

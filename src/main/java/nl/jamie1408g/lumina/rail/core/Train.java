@@ -34,6 +34,8 @@ public final class Train {
     double v;
     /** Acceleration now (m/s², negative = braking): power and brakes change smoothly (brake blending). */
     double a;
+    /** Braking for a stop or a lower speed limit ahead (until standing, or the way opens up). */
+    boolean braking;
     State state = State.PARKED;
     int nextStop;
     /** Seconds since it stopped at the current stop. */

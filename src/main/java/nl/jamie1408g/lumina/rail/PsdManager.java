@@ -277,6 +277,15 @@ public final class PsdManager implements Listener {
             m.wallBlocks.removeAll(m.doorBlocks);
             row.modules.add(m);
         }
+        // the box the game checks to see whether the doors are in sight holds the whole row
+        double reach = 0;
+        for (Module m : row.modules) {
+            reach = Math.max(reach, m.pos.distance(row.center));
+        }
+        row.carrier.setCulling(2 * reach + 8, 4);
+        for (Fake f : row.parts) {
+            f.setCulling(2 * reach + 8, 4);
+        }
         return row;
     }
 

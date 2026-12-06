@@ -26,6 +26,12 @@ public final class DrmdFont {
     public static final char TRI_LEFT = '\uE080', TRI_RIGHT = '\uE081', ARROW_LEFT = '\uE082', ARROW_RIGHT = '\uE083';
     public static final char DOOR_SMALL_HERE = '\uE090', DOOR_SMALL_OTHER = '\uE091', DOOR_BIG_HERE = '\uE092', DOOR_BIG_OTHER = '\uE093';
     public static final char WARNING = '\uE0A0';
+    /**
+     * The doors-closing strips of the original animation (a bar and its red arrow on white): the left
+     * one and the right one, each red and then pink (+1); twice the canvas size (CLOSE_H units for
+     * CLOSE_H / 2 pixels), bottom on the baseline. Rows CLOSE_TOP to CLOSE_BOTTOM of the screen.
+     */
+    public static final char CLOSE_LEFT = '\uE0B0', CLOSE_RIGHT = '\uE0B2';
     public static final int PILL_R = 24, PILL_H = 48, PILL_A = 37;
     public static final int RING_R = 30, RING_H = 60, RING_A = 43;
     public static final int BOX_R = 8, BOX_H = 80, BOX_A = 70;
@@ -34,6 +40,7 @@ public final class DrmdFont {
     public static final int DOOR_SMALL_W = 44, DOOR_SMALL_H = 48, DOOR_SMALL_A = 42;
     public static final int DOOR_BIG_W = 108, DOOR_BIG_H = 114, DOOR_BIG_A = 100;
     public static final int WARNING_W = 62, WARNING_H = 56, WARNING_A = 46;
+    public static final int CLOSE_W = 60, CLOSE_H = 138, CLOSE_TOP = 34, CLOSE_BOTTOM = 103;
     /** Fill widths at PILL_FILL + i (and the same for rings and boxes); write each followed by two steps back. */
     static final int[] FILLS = {1, 2, 4, 8, 16, 32, 64, 128};
     /** Spaces: back by 2^i at BACK + i, on by 2^i at ON + i. */
@@ -73,6 +80,7 @@ public final class DrmdFont {
             case DOOR_BIG_HERE -> 108;
             case DOOR_BIG_OTHER -> 108;
             case WARNING -> WARNING_W;
+            case CLOSE_LEFT, CLOSE_LEFT + 1, CLOSE_RIGHT, CLOSE_RIGHT + 1 -> CLOSE_W;
             default -> {
                 for (int base : new int[]{0xE010, 0xE030, 0xE050}) {
                     if (c >= base && c < base + FILLS.length) {
