@@ -782,6 +782,7 @@ public final class RailService {
                 s.maxSpeedKmh = config.getDouble(k + "max-speed", s.maxSpeedKmh);
                 s.jerk = Math.max(0.05, config.getDouble(k + "brake-blending", s.jerk));
                 s.flareSpeedKmh = Math.max(0, config.getDouble(k + "flare-speed", s.flareSpeedKmh));
+                s.liveScreenDistance = Math.max(0, config.getDouble(k + "screens.live.distance", s.liveScreenDistance));
             }
         }
         if (sim != null) {
