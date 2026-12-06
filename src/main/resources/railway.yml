@@ -18,6 +18,10 @@ view-distance: 160
 # a box with pictures of the car, 5 faces instead of thousands; pack v24.12u). 0 = always in full.
 # Also in the game: dashboard -> Settings.
 detail-distance: 32
+# Like the MTR mod: a car with solid blocks in every line between a player's eyes and it (behind a
+# wall, in a tunnel, under the ground) isn't drawn for that player at all. Glass, leaves, slabs and
+# fences don't hide anything. Also in the game: dashboard -> Settings.
+hide-unseen-trains: true
 
 # The train new depots get. "placeholder" is a plain block train that is always there.
 default-train: t251
@@ -239,7 +243,7 @@ trains:
     parts:
       # Built from the MTR mod's S-Train model (the shape the T251 has always had), placed as the
       # MTR mod places it for the mini T251, with this pack's Frutiger Aero pictures and its own
-      # extras (pack v24.12x, smrt_t251:t251/mtr/...). Every MTR block is one model block, turned
+      # extras (pack v24.12x; v24.12y: clear windows from inside, bubble tubes not animated; smrt_t251:t251/mtr/...). Every MTR block is one model block, turned
       # to its exact angle (Minecraft 1.21.11), so slanted parts are no longer staircases of small
       # blocks: the doors and windows sit exactly in the body. Per car: the solid parts, the glass
       # (sorted by the game every frame, so kept apart and small), the lights (with the door lamps
