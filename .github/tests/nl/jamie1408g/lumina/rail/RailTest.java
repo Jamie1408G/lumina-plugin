@@ -90,8 +90,8 @@ public class RailTest {
 
     /**
      * Every T251 door leaf and door lamp in railway.yml has the role of the side it ends up on in the
-     * train: the side of its model (25111-25114 are on the model's left, 25115-25116 on its right),
-     * the other side when the part is turned round (yaw 180), as the back car is.
+     * train: the side of its model (its name ends in _left or _right, before _solid or _glass), the
+     * other side when the part is turned round (yaw 180), as the back car is.
      */
     static void doorSides() {
         String yml;
@@ -101,22 +101,24 @@ public class RailTest {
             check(false, "read railway.yml: " + e);
             return;
         }
-        java.util.regex.Pattern line = java.util.regex.Pattern.compile("cmd: (2511[1-6]),[^}]*?role: (door|lamp|closing)-(left|right)");
+        java.util.regex.Pattern line = java.util.regex.Pattern.compile(
+                "model: \"smrt_t251:t251/split/(doors_door_(?:leaf_[ab]|lamps_closing|lamps_lit)_(left|right))_(?:solid|glass|flat)\",[^}]*?role: (door|lamp|closing)-(left|right)");
         Map<String, Integer> checked = new HashMap<>();
         for (String l : yml.split("\n")) {
             java.util.regex.Matcher m = line.matcher(l);
             if (!m.find()) {
                 continue;
             }
-            int cmd = Integer.parseInt(m.group(1));
-            boolean modelLeft = cmd <= 25114;
+            String model = m.group(1);
+            boolean modelLeft = m.group(2).equals("left");
             boolean turned = l.contains("yaw: 180");
             boolean left = modelLeft != turned;
             String cars = l.replaceAll(".*cars: (\\w+).*", "$1");
-            check(m.group(3).equals(left ? "left" : "right"), cars + " car, cmd " + cmd + (turned ? " turned round" : "")
+            check(m.group(4).equals(left ? "left" : "right"), cars + " car, " + model + (turned ? " turned round" : "")
                     + " is on the train's " + (left ? "left" : "right") + ": " + l.trim().replaceAll("\\s*#.*", ""));
             checked.merge(cars, 1, Integer::sum);
         }
+        // 8 door leaves (flat: a box with pictures of the leaf) and 8 lamps per car
         check(checked.getOrDefault("front", 0) == 16 && checked.getOrDefault("middle", 0) == 16 && checked.getOrDefault("back", 0) == 16,
                 "door leaves and lamps of every car checked " + checked);
     }

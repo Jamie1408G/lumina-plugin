@@ -8,7 +8,7 @@
 
 # Goes up when this file changes in a new version: an older railway.yml is then put aside as
 # railway-old.yml and replaced by the new one. Leave it as it is.
-config-version: 5
+config-version: 6
 
 enabled: true
 
@@ -17,7 +17,7 @@ view-distance: 160
 # Within this many blocks a car is drawn in full; further away as its far look (parts with role far:
 # a box with pictures of the car, 5 faces instead of thousands; pack v24.12u). 0 = always in full.
 # Also in the game: dashboard -> Settings.
-detail-distance: 48
+detail-distance: 32
 
 # The train new depots get. "placeholder" is a plain block train that is always there.
 default-train: t251
@@ -242,83 +242,89 @@ trains:
       # lamps, lights, screens and bogies stay separate, as they move or light up.
       # The far look of each car (role far: shown instead of all the others, apart from the head
       # and tail lights, further than detail-distance; pack v24.12u, smrt_t251:t251/far/...).
+      # Up close (pack v24.12w, smrt_t251:t251/split/...): every model is split into its solid faces
+      # and its glass, because the game sorts every face of a model with see-through glass, every
+      # frame; the door leaves are flat boxes with pictures of the leaf (6 faces instead of 138).
       # ---- front car
       - {item: structure_void, model: "smrt_t251:t251/far/front", cars: front, role: far}
-      - {item: structure_void, model: "smrt_t251:t251/merged/front_body", cars: front}  # 49 parts merged
-      - {item: structure_void, model: "smrt_t251:t251/merged/front_lit", cars: front, brightness: 15}  # 11 parts merged
-      - {item: structure_void, cmd: 25134, cars: front, z: 4, role: light-front, brightness: 15}  # end_front_headlights
-      - {item: structure_void, cmd: 25136, cars: front, z: 4, role: light-rear, brightness: 15}  # end_front_tail_lights
-      - {item: structure_void, cmd: 25111, cars: front, z: 2.5, role: closing-left, brightness: 15}  # doors_front_door_lamps_closing_left
-      - {item: structure_void, cmd: 25111, cars: front, z: 2.5, yaw: 180, role: closing-right, brightness: 15}  # doors_front_door_lamps_closing_right
-      - {item: structure_void, cmd: 25112, cars: front, z: 2.5, role: lamp-left, brightness: 15}  # doors_front_door_lamps_lit_left
-      - {item: structure_void, cmd: 25112, cars: front, z: 2.5, yaw: 180, role: lamp-right, brightness: 15}  # doors_front_door_lamps_lit_right
-      - {item: structure_void, cmd: 25113, cars: front, z: 2.5, role: door-left+}  # doors_front_door_leaf_a_left
-      - {item: structure_void, cmd: 25114, cars: front, z: 2.5, role: door-left-}  # doors_front_door_leaf_b_left
-      - {item: structure_void, cmd: 25115, cars: front, z: 2.5, role: door-right+}  # doors_front_door_leaf_a_right
-      - {item: structure_void, cmd: 25116, cars: front, z: 2.5, role: door-right-}  # doors_front_door_leaf_b_right
-      - {item: structure_void, cmd: 25126, cars: front, role: indicator, brightness: 15}  # middle_door_indicator_lit_left
-      - {item: structure_void, cmd: 25126, cars: front, yaw: 180, role: indicator, brightness: 15}  # middle_door_indicator_lit_right
-      - {item: structure_void, cmd: 25111, cars: front, z: -2.5, role: closing-left, brightness: 15}  # doors_rear_door_lamps_closing_left
-      - {item: structure_void, cmd: 25111, cars: front, z: -2.5, yaw: 180, role: closing-right, brightness: 15}  # doors_rear_door_lamps_closing_right
-      - {item: structure_void, cmd: 25112, cars: front, z: -2.5, role: lamp-left, brightness: 15}  # doors_rear_door_lamps_lit_left
-      - {item: structure_void, cmd: 25112, cars: front, z: -2.5, yaw: 180, role: lamp-right, brightness: 15}  # doors_rear_door_lamps_lit_right
-      - {item: structure_void, cmd: 25113, cars: front, z: -2.5, role: door-left+}  # doors_rear_door_leaf_a_left
-      - {item: structure_void, cmd: 25114, cars: front, z: -2.5, role: door-left-}  # doors_rear_door_leaf_b_left
-      - {item: structure_void, cmd: 25115, cars: front, z: -2.5, role: door-right+}  # doors_rear_door_leaf_a_right
-      - {item: structure_void, cmd: 25116, cars: front, z: -2.5, role: door-right-}  # doors_rear_door_leaf_b_right
-      - {item: structure_void, cmd: 25137, cars: front, anchor: front-bogie}  # bogie_front
-      - {item: structure_void, cmd: 25137, cars: front, anchor: back-bogie}  # bogie_rear
+      - {item: structure_void, model: "smrt_t251:t251/split/front_body_solid", cars: front}  # 49 parts merged
+      - {item: structure_void, model: "smrt_t251:t251/split/front_body_glass", cars: front}  # glass: 49 parts merged
+      - {item: structure_void, model: "smrt_t251:t251/split/front_lit_solid", cars: front, brightness: 15}  # 11 parts merged
+      - {item: structure_void, model: "smrt_t251:t251/split/cab_front_headlights_solid", cars: front, z: 4, role: light-front, brightness: 15}  # end_front_headlights
+      - {item: structure_void, model: "smrt_t251:t251/split/cab_front_tail_lights_solid", cars: front, z: 4, role: light-rear, brightness: 15}  # end_front_tail_lights
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_lamps_closing_left_solid", cars: front, z: 2.5, role: closing-left, brightness: 15}  # doors_front_door_lamps_closing_left
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_lamps_closing_left_solid", cars: front, z: 2.5, yaw: 180, role: closing-right, brightness: 15}  # doors_front_door_lamps_closing_right
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_lamps_lit_left_solid", cars: front, z: 2.5, role: lamp-left, brightness: 15}  # doors_front_door_lamps_lit_left
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_lamps_lit_left_solid", cars: front, z: 2.5, yaw: 180, role: lamp-right, brightness: 15}  # doors_front_door_lamps_lit_right
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_leaf_a_left_flat", cars: front, z: 2.5, role: door-left+}  # doors_front_door_leaf_a_left
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_leaf_b_left_flat", cars: front, z: 2.5, role: door-left-}  # doors_front_door_leaf_b_left
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_leaf_a_right_flat", cars: front, z: 2.5, role: door-right+}  # doors_front_door_leaf_a_right
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_leaf_b_right_flat", cars: front, z: 2.5, role: door-right-}  # doors_front_door_leaf_b_right
+      - {item: structure_void, model: "smrt_t251:t251/split/middle_door_indicator_lit_left_solid", cars: front, role: indicator, brightness: 15}  # middle_door_indicator_lit_left
+      - {item: structure_void, model: "smrt_t251:t251/split/middle_door_indicator_lit_left_solid", cars: front, yaw: 180, role: indicator, brightness: 15}  # middle_door_indicator_lit_right
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_lamps_closing_left_solid", cars: front, z: -2.5, role: closing-left, brightness: 15}  # doors_rear_door_lamps_closing_left
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_lamps_closing_left_solid", cars: front, z: -2.5, yaw: 180, role: closing-right, brightness: 15}  # doors_rear_door_lamps_closing_right
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_lamps_lit_left_solid", cars: front, z: -2.5, role: lamp-left, brightness: 15}  # doors_rear_door_lamps_lit_left
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_lamps_lit_left_solid", cars: front, z: -2.5, yaw: 180, role: lamp-right, brightness: 15}  # doors_rear_door_lamps_lit_right
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_leaf_a_left_flat", cars: front, z: -2.5, role: door-left+}  # doors_rear_door_leaf_a_left
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_leaf_b_left_flat", cars: front, z: -2.5, role: door-left-}  # doors_rear_door_leaf_b_left
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_leaf_a_right_flat", cars: front, z: -2.5, role: door-right+}  # doors_rear_door_leaf_a_right
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_leaf_b_right_flat", cars: front, z: -2.5, role: door-right-}  # doors_rear_door_leaf_b_right
+      - {item: structure_void, model: "smrt_t251:t251/split/bogie_solid", cars: front, anchor: front-bogie}  # bogie_front
+      - {item: structure_void, model: "smrt_t251:t251/split/bogie_solid", cars: front, anchor: back-bogie}  # bogie_rear
       - {item: structure_void, model: screen, role: screen, cars: front, brightness: 15}  # drmd screens
       # ---- middle cars
       - {item: structure_void, model: "smrt_t251:t251/far/middle", cars: middle, role: far}
-      - {item: structure_void, model: "smrt_t251:t251/merged/middle_body", cars: middle}  # 50 parts merged
-      - {item: structure_void, model: "smrt_t251:t251/merged/middle_lit", cars: middle, brightness: 15}  # 12 parts merged
-      - {item: structure_void, cmd: 25111, cars: middle, z: 2.5, role: closing-left, brightness: 15}  # doors_front_door_lamps_closing_left
-      - {item: structure_void, cmd: 25111, cars: middle, z: 2.5, yaw: 180, role: closing-right, brightness: 15}  # doors_front_door_lamps_closing_right
-      - {item: structure_void, cmd: 25112, cars: middle, z: 2.5, role: lamp-left, brightness: 15}  # doors_front_door_lamps_lit_left
-      - {item: structure_void, cmd: 25112, cars: middle, z: 2.5, yaw: 180, role: lamp-right, brightness: 15}  # doors_front_door_lamps_lit_right
-      - {item: structure_void, cmd: 25113, cars: middle, z: 2.5, role: door-left+}  # doors_front_door_leaf_a_left
-      - {item: structure_void, cmd: 25114, cars: middle, z: 2.5, role: door-left-}  # doors_front_door_leaf_b_left
-      - {item: structure_void, cmd: 25115, cars: middle, z: 2.5, role: door-right+}  # doors_front_door_leaf_a_right
-      - {item: structure_void, cmd: 25116, cars: middle, z: 2.5, role: door-right-}  # doors_front_door_leaf_b_right
-      - {item: structure_void, cmd: 25126, cars: middle, role: indicator, brightness: 15}  # middle_door_indicator_lit_left
-      - {item: structure_void, cmd: 25126, cars: middle, yaw: 180, role: indicator, brightness: 15}  # middle_door_indicator_lit_right
-      - {item: structure_void, cmd: 25111, cars: middle, z: -2.5, role: closing-left, brightness: 15}  # doors_rear_door_lamps_closing_left
-      - {item: structure_void, cmd: 25111, cars: middle, z: -2.5, yaw: 180, role: closing-right, brightness: 15}  # doors_rear_door_lamps_closing_right
-      - {item: structure_void, cmd: 25112, cars: middle, z: -2.5, role: lamp-left, brightness: 15}  # doors_rear_door_lamps_lit_left
-      - {item: structure_void, cmd: 25112, cars: middle, z: -2.5, yaw: 180, role: lamp-right, brightness: 15}  # doors_rear_door_lamps_lit_right
-      - {item: structure_void, cmd: 25113, cars: middle, z: -2.5, role: door-left+}  # doors_rear_door_leaf_a_left
-      - {item: structure_void, cmd: 25114, cars: middle, z: -2.5, role: door-left-}  # doors_rear_door_leaf_b_left
-      - {item: structure_void, cmd: 25115, cars: middle, z: -2.5, role: door-right+}  # doors_rear_door_leaf_a_right
-      - {item: structure_void, cmd: 25116, cars: middle, z: -2.5, role: door-right-}  # doors_rear_door_leaf_b_right
-      - {item: structure_void, cmd: 25137, cars: middle, anchor: front-bogie}  # bogie_front
-      - {item: structure_void, cmd: 25137, cars: middle, anchor: back-bogie}  # bogie_rear
+      - {item: structure_void, model: "smrt_t251:t251/split/middle_body_solid", cars: middle}  # 50 parts merged
+      - {item: structure_void, model: "smrt_t251:t251/split/middle_body_glass", cars: middle}  # glass: 50 parts merged
+      - {item: structure_void, model: "smrt_t251:t251/split/middle_lit_solid", cars: middle, brightness: 15}  # 12 parts merged
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_lamps_closing_left_solid", cars: middle, z: 2.5, role: closing-left, brightness: 15}  # doors_front_door_lamps_closing_left
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_lamps_closing_left_solid", cars: middle, z: 2.5, yaw: 180, role: closing-right, brightness: 15}  # doors_front_door_lamps_closing_right
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_lamps_lit_left_solid", cars: middle, z: 2.5, role: lamp-left, brightness: 15}  # doors_front_door_lamps_lit_left
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_lamps_lit_left_solid", cars: middle, z: 2.5, yaw: 180, role: lamp-right, brightness: 15}  # doors_front_door_lamps_lit_right
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_leaf_a_left_flat", cars: middle, z: 2.5, role: door-left+}  # doors_front_door_leaf_a_left
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_leaf_b_left_flat", cars: middle, z: 2.5, role: door-left-}  # doors_front_door_leaf_b_left
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_leaf_a_right_flat", cars: middle, z: 2.5, role: door-right+}  # doors_front_door_leaf_a_right
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_leaf_b_right_flat", cars: middle, z: 2.5, role: door-right-}  # doors_front_door_leaf_b_right
+      - {item: structure_void, model: "smrt_t251:t251/split/middle_door_indicator_lit_left_solid", cars: middle, role: indicator, brightness: 15}  # middle_door_indicator_lit_left
+      - {item: structure_void, model: "smrt_t251:t251/split/middle_door_indicator_lit_left_solid", cars: middle, yaw: 180, role: indicator, brightness: 15}  # middle_door_indicator_lit_right
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_lamps_closing_left_solid", cars: middle, z: -2.5, role: closing-left, brightness: 15}  # doors_rear_door_lamps_closing_left
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_lamps_closing_left_solid", cars: middle, z: -2.5, yaw: 180, role: closing-right, brightness: 15}  # doors_rear_door_lamps_closing_right
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_lamps_lit_left_solid", cars: middle, z: -2.5, role: lamp-left, brightness: 15}  # doors_rear_door_lamps_lit_left
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_lamps_lit_left_solid", cars: middle, z: -2.5, yaw: 180, role: lamp-right, brightness: 15}  # doors_rear_door_lamps_lit_right
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_leaf_a_left_flat", cars: middle, z: -2.5, role: door-left+}  # doors_rear_door_leaf_a_left
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_leaf_b_left_flat", cars: middle, z: -2.5, role: door-left-}  # doors_rear_door_leaf_b_left
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_leaf_a_right_flat", cars: middle, z: -2.5, role: door-right+}  # doors_rear_door_leaf_a_right
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_leaf_b_right_flat", cars: middle, z: -2.5, role: door-right-}  # doors_rear_door_leaf_b_right
+      - {item: structure_void, model: "smrt_t251:t251/split/bogie_solid", cars: middle, anchor: front-bogie}  # bogie_front
+      - {item: structure_void, model: "smrt_t251:t251/split/bogie_solid", cars: middle, anchor: back-bogie}  # bogie_rear
       - {item: structure_void, model: screen, role: screen, cars: middle, brightness: 15}  # drmd screens
       # ---- back car (the front car turned round: its left side is the train's right, so the
       # roles of its doors and lamps are for the side they end up on in the train)
       - {item: structure_void, model: "smrt_t251:t251/far/back", cars: back, role: far}
-      - {item: structure_void, model: "smrt_t251:t251/merged/back_body", cars: back}  # 49 parts merged
-      - {item: structure_void, model: "smrt_t251:t251/merged/back_lit", cars: back, brightness: 15}  # 11 parts merged
-      - {item: structure_void, cmd: 25134, cars: back, z: -4, yaw: 180, role: light-front, brightness: 15}  # end_front_headlights
-      - {item: structure_void, cmd: 25136, cars: back, z: -4, yaw: 180, role: light-rear, brightness: 15}  # end_front_tail_lights
-      - {item: structure_void, cmd: 25111, cars: back, z: -2.5, yaw: 180, role: closing-right, brightness: 15}  # doors_front_door_lamps_closing_right
-      - {item: structure_void, cmd: 25111, cars: back, z: -2.5, role: closing-left, brightness: 15}  # doors_front_door_lamps_closing_left
-      - {item: structure_void, cmd: 25112, cars: back, z: -2.5, yaw: 180, role: lamp-right, brightness: 15}  # doors_front_door_lamps_lit_right
-      - {item: structure_void, cmd: 25112, cars: back, z: -2.5, role: lamp-left, brightness: 15}  # doors_front_door_lamps_lit_left
-      - {item: structure_void, cmd: 25113, cars: back, z: -2.5, yaw: 180, role: door-right-}  # doors_front_door_leaf_a_right
-      - {item: structure_void, cmd: 25114, cars: back, z: -2.5, yaw: 180, role: door-right+}  # doors_front_door_leaf_b_right
-      - {item: structure_void, cmd: 25115, cars: back, z: -2.5, yaw: 180, role: door-left-}  # doors_front_door_leaf_a_left
-      - {item: structure_void, cmd: 25116, cars: back, z: -2.5, yaw: 180, role: door-left+}  # doors_front_door_leaf_b_left
-      - {item: structure_void, cmd: 25126, cars: back, yaw: 180, role: indicator, brightness: 15}  # middle_door_indicator_lit_right
-      - {item: structure_void, cmd: 25126, cars: back, role: indicator, brightness: 15}  # middle_door_indicator_lit_left
-      - {item: structure_void, cmd: 25111, cars: back, z: 2.5, yaw: 180, role: closing-right, brightness: 15}  # doors_rear_door_lamps_closing_right
-      - {item: structure_void, cmd: 25111, cars: back, z: 2.5, role: closing-left, brightness: 15}  # doors_rear_door_lamps_closing_left
-      - {item: structure_void, cmd: 25112, cars: back, z: 2.5, yaw: 180, role: lamp-right, brightness: 15}  # doors_rear_door_lamps_lit_right
-      - {item: structure_void, cmd: 25112, cars: back, z: 2.5, role: lamp-left, brightness: 15}  # doors_rear_door_lamps_lit_left
-      - {item: structure_void, cmd: 25113, cars: back, z: 2.5, yaw: 180, role: door-right-}  # doors_rear_door_leaf_a_right
-      - {item: structure_void, cmd: 25114, cars: back, z: 2.5, yaw: 180, role: door-right+}  # doors_rear_door_leaf_b_right
-      - {item: structure_void, cmd: 25115, cars: back, z: 2.5, yaw: 180, role: door-left-}  # doors_rear_door_leaf_a_left
-      - {item: structure_void, cmd: 25116, cars: back, z: 2.5, yaw: 180, role: door-left+}  # doors_rear_door_leaf_b_left
-      - {item: structure_void, cmd: 25137, cars: back, yaw: 180, anchor: back-bogie}  # bogie_front
-      - {item: structure_void, cmd: 25137, cars: back, yaw: 180, anchor: front-bogie}  # bogie_rear
+      - {item: structure_void, model: "smrt_t251:t251/split/back_body_solid", cars: back}  # 49 parts merged
+      - {item: structure_void, model: "smrt_t251:t251/split/back_body_glass", cars: back}  # glass: 49 parts merged
+      - {item: structure_void, model: "smrt_t251:t251/split/back_lit_solid", cars: back, brightness: 15}  # 11 parts merged
+      - {item: structure_void, model: "smrt_t251:t251/split/cab_front_headlights_solid", cars: back, z: -4, yaw: 180, role: light-front, brightness: 15}  # end_front_headlights
+      - {item: structure_void, model: "smrt_t251:t251/split/cab_front_tail_lights_solid", cars: back, z: -4, yaw: 180, role: light-rear, brightness: 15}  # end_front_tail_lights
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_lamps_closing_left_solid", cars: back, z: -2.5, yaw: 180, role: closing-right, brightness: 15}  # doors_front_door_lamps_closing_right
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_lamps_closing_left_solid", cars: back, z: -2.5, role: closing-left, brightness: 15}  # doors_front_door_lamps_closing_left
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_lamps_lit_left_solid", cars: back, z: -2.5, yaw: 180, role: lamp-right, brightness: 15}  # doors_front_door_lamps_lit_right
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_lamps_lit_left_solid", cars: back, z: -2.5, role: lamp-left, brightness: 15}  # doors_front_door_lamps_lit_left
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_leaf_a_left_flat", cars: back, z: -2.5, yaw: 180, role: door-right-}  # doors_front_door_leaf_a_right
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_leaf_b_left_flat", cars: back, z: -2.5, yaw: 180, role: door-right+}  # doors_front_door_leaf_b_right
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_leaf_a_right_flat", cars: back, z: -2.5, yaw: 180, role: door-left-}  # doors_front_door_leaf_a_left
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_leaf_b_right_flat", cars: back, z: -2.5, yaw: 180, role: door-left+}  # doors_front_door_leaf_b_left
+      - {item: structure_void, model: "smrt_t251:t251/split/middle_door_indicator_lit_left_solid", cars: back, yaw: 180, role: indicator, brightness: 15}  # middle_door_indicator_lit_right
+      - {item: structure_void, model: "smrt_t251:t251/split/middle_door_indicator_lit_left_solid", cars: back, role: indicator, brightness: 15}  # middle_door_indicator_lit_left
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_lamps_closing_left_solid", cars: back, z: 2.5, yaw: 180, role: closing-right, brightness: 15}  # doors_rear_door_lamps_closing_right
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_lamps_closing_left_solid", cars: back, z: 2.5, role: closing-left, brightness: 15}  # doors_rear_door_lamps_closing_left
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_lamps_lit_left_solid", cars: back, z: 2.5, yaw: 180, role: lamp-right, brightness: 15}  # doors_rear_door_lamps_lit_right
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_lamps_lit_left_solid", cars: back, z: 2.5, role: lamp-left, brightness: 15}  # doors_rear_door_lamps_lit_left
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_leaf_a_left_flat", cars: back, z: 2.5, yaw: 180, role: door-right-}  # doors_rear_door_leaf_a_right
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_leaf_b_left_flat", cars: back, z: 2.5, yaw: 180, role: door-right+}  # doors_rear_door_leaf_b_right
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_leaf_a_right_flat", cars: back, z: 2.5, yaw: 180, role: door-left-}  # doors_rear_door_leaf_a_left
+      - {item: structure_void, model: "smrt_t251:t251/split/doors_door_leaf_b_right_flat", cars: back, z: 2.5, yaw: 180, role: door-left+}  # doors_rear_door_leaf_b_left
+      - {item: structure_void, model: "smrt_t251:t251/split/bogie_solid", cars: back, yaw: 180, anchor: back-bogie}  # bogie_front
+      - {item: structure_void, model: "smrt_t251:t251/split/bogie_solid", cars: back, yaw: 180, anchor: front-bogie}  # bogie_rear
       - {item: structure_void, model: screen, role: screen, cars: back, brightness: 15, yaw: 180}  # drmd screens

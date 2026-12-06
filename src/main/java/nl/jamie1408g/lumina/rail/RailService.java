@@ -72,7 +72,7 @@ public final class RailService {
     private double nodeSnap = 22.5;
     private double viewDistance = 160;
     /** Trains further away than this (blocks) are drawn simply (their far look), 0 = always in full. */
-    private double detailDistance = 48;
+    private double detailDistance = 32;
     /** Settings changed in the game (dashboard → Settings), on top of railway.yml; kept in railway-data.yml. */
     private final Map<String, Double> overrides = new LinkedHashMap<>();
     private boolean overridesLoaded;
@@ -82,7 +82,7 @@ public final class RailService {
             {"rails.draw.view-distance", "96", "16", "512"},
             {"psd.view-distance", "96", "16", "512"},
             {"pids.view-distance", "48", "8", "256"},
-            {"detail-distance", "48", "0", "256"},
+            {"detail-distance", "32", "0", "256"},
     };
 
     public RailService(LuminaPlugin plugin) {
@@ -137,7 +137,7 @@ public final class RailService {
         defaultSpeed = config.getInt("rails.default-speed", 80);
         nodeSnap = config.getDouble("rails.node-angle-step", 22.5);
         viewDistance = config.getDouble("view-distance", 160);
-        detailDistance = config.getDouble("detail-distance", 48);
+        detailDistance = config.getDouble("detail-distance", 32);
         loadSpecs();
 
         if (sim == null) {
@@ -768,7 +768,7 @@ public final class RailService {
 
     private void applySettings() {
         viewDistance = config.getDouble("view-distance", 160);
-        detailDistance = config.getDouble("detail-distance", 48);
+        detailDistance = config.getDouble("detail-distance", 32);
         // how the trains drive: the same train types the running trains use, changed in place
         for (TrainSpec s : specs.values()) {
             String k = "trains." + s.id + ".";
