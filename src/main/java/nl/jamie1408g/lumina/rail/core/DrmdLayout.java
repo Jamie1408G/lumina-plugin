@@ -16,7 +16,9 @@ public final class DrmdLayout {
     public static final int H = 103;
 
     /** Depth layers, from the screen outwards. */
-    public static final int BACK = 0, SHAPE = 1, PILL = 2, TEXT = 3;
+    public static final int BACK = 0, SHAPE = 1, PILL = 2, TEXT = 3, COVER = 4, TOP = 5;
+    /** The doors-closing arrows: red, and pink when they flash. */
+    public static final int CLOSE_RED = 0xD7182A, CLOSE_PINK = 0xF0979F;
 
     private static final int WHITE = 0xFFFFFF, DARK = 0x222222, MID = 0x515151, GREY = 0x8A8A8A, PASSED = 0xBDBDBD;
     private static final int GREEN = 0x009E49, BOX_GREY = 0xECECEC, OTHER_TEXT = 0x666666;
@@ -488,8 +490,35 @@ public final class DrmdLayout {
     private void closing(Data d) {
         background();
         header(d);
-        text(d.label("doors-closing", "Doors Closing"), 384, 44, 21, DARK, true, 0, 560);
-        text(d.label("stand-clear", "Please stand clear of the doors"), 384, 76, 8, GREY, false, 0, 560);
+        // sizes and places as in the original animation's pictures
+        text(d.label("doors-closing", "Doors Closing"), 384, 44, 22.3, DARK, true, 0, 560);
+        text(d.label("stand-clear", "Please stand clear of the doors"), 384, 76, 10.2, 0x4A4A4A, false, 0, 560);
+        // the doors closing, as in the original animation: two dark bars with red arrows outside them
+        // come in from the edges to meet in the middle, white over everything outside them.
+        // moving: "close" x goes from -> to, "close-w" the width, "close-r" the left edge with the
+        // right edge staying at the side of the screen, "close-chev" an arrow (and its colour flashes)
+        double top = 33, barTop = 41;
+        El coverL = rect(0, top, CLOSE_L0, H - top, WHITE, COVER);
+        moving(coverL, "close-w", CLOSE_L0, CLOSE_L1);
+        El coverR = rect(CLOSE_R0 + CLOSE_BAR, top, W - CLOSE_R0 - CLOSE_BAR, H - top, WHITE, COVER);
+        moving(coverR, "close-r", CLOSE_R0 + CLOSE_BAR, CLOSE_R1 + CLOSE_BAR);
+        moving(rect(CLOSE_L0, barTop, CLOSE_BAR, H - barTop, BAR, TOP), "close", CLOSE_L0, CLOSE_L1);
+        moving(rect(CLOSE_R0, barTop, CLOSE_BAR, H - barTop, BAR, TOP), "close", CLOSE_R0, CLOSE_R1);
+        double u = 0.5; // the arrows are drawn at twice the size: 72 units for 36 pixels
+        El l = glyphs(List.of(new Run(String.valueOf(DrmdFont.CHEV_RIGHT), CLOSE_RED, false)), CLOSE_L0 - 26, 86, u, TOP);
+        moving(l, "close-chev", CLOSE_L0 - 26, CLOSE_L1 - 26);
+        El r = glyphs(List.of(new Run(String.valueOf(DrmdFont.CHEV_LEFT), CLOSE_RED, false)), CLOSE_R0 + 9, 86, u, TOP);
+        moving(r, "close-chev", CLOSE_R0 + 9, CLOSE_R1 + 9);
+    }
+
+    /** Where the closing bars are: the left one from x 52 to 381, the right one from 713 to 384 (3 wide). */
+    public static final double CLOSE_L0 = 52, CLOSE_L1 = 381, CLOSE_R0 = 713, CLOSE_R1 = 384, CLOSE_BAR = 3;
+    private static final int BAR = 0x1A1A1A;
+
+    private static void moving(El e, String how, double from, double to) {
+        e.moving = how;
+        e.from = from;
+        e.to = to;
     }
 
     /** Before the doors move: a flashing warning to stand clear. */

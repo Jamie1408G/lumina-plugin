@@ -91,6 +91,10 @@ public final class TrainRenderer implements Listener {
         final Train train;
         final CarView[] cars;
         String world;
+        /** The doors closing on the live screens: which run and quarter second, where the bars go (0-1). */
+        int closeRun = -1, closeSegment = Integer.MIN_VALUE, closeTicks;
+        double closeAt;
+        boolean closeMoved;
 
         View(Train train) {
             this.train = train;
@@ -457,6 +461,9 @@ public final class TrainRenderer implements Listener {
                 && (spec.liveScreens || (screen != null && !screen.equals(spec.screenOff)));
         double window = Math.max(0.5, spec.doorWarnSeconds + spec.doorMoveSeconds);
         double elapsed = Math.max(0, t.secondsSinceWarning());
+        // live screens draw the closing bars themselves (text displays); the pictures' overlays stay hidden
+        boolean overlaysShown = closingShown && !spec.liveScreens;
+        boolean red = closeBars(v, spec, spec.liveScreens && closingNow, elapsed, window);
         LiveScreens.State liveState = null;
         for (int car = 0; car < n; car++) {
             CarView cv = v.cars[car];
@@ -468,7 +475,7 @@ public final class TrainRenderer implements Listener {
             boolean trailing = (car == n - 1 && !t.flipped()) || (car == 0 && t.flipped());
             for (PartView pv : cv.parts) {
                 if (pv.overlay != null) {
-                    overlay(pv, frame, spec, closingShown, elapsed, window);
+                    overlay(pv, frame, spec, overlaysShown, elapsed, window);
                     continue;
                 }
                 Part part = pv.part;
@@ -519,13 +526,64 @@ public final class TrainRenderer implements Listener {
                 if (liveState == null) {
                     liveState = live.state(t);
                 }
-                drawLive(cv, t, liveState, frame, interp, now);
+                drawLive(cv, t, liveState, frame, interp, now, v, red);
             }
         }
     }
 
     /** The live screens of a car: laid out again when what they show changes, the arrow every half second. */
-    private void drawLive(CarView cv, Train t, LiveScreens.State state, Quat frame, int interp, long now) {
+    /**
+     * Where the closing bars on the live screens go, sent each quarter second with the time to get
+     * there (the client glides): the same runs, pause and easing as the pictures' bars. Returns
+     * whether the arrows are red (or pink, flashing during the warning).
+     */
+    private static boolean closeBars(View v, TrainSpec spec, boolean closing, double elapsed, double window) {
+        v.closeMoved = false;
+        if (!closing) {
+            if (v.closeSegment != Integer.MIN_VALUE || v.closeRun != -1 || v.closeAt != 0) {
+                v.closeAt = 0;
+                v.closeTicks = 0;
+                v.closeMoved = true;
+            }
+            v.closeRun = -1;
+            v.closeSegment = Integer.MIN_VALUE;
+            return true;
+        }
+        double cycle = window / spec.closingRepeat;
+        int run = (int) Math.min(spec.closingRepeat - 1, Math.floor(elapsed / cycle));
+        if (spec.closingWarning(elapsed)) {
+            // the warning: the bars wait open at the edges, only their arrows flash
+            if (v.closeSegment != -2) {
+                v.closeSegment = -2;
+                v.closeAt = 0;
+                v.closeTicks = 0;
+                v.closeMoved = true;
+            }
+            v.closeRun = -1;
+        } else if (v.closeRun >= 0 && run != v.closeRun) {
+            // the next run: back to the edges at once, sliding on from there next tick
+            v.closeRun = run;
+            v.closeSegment = Integer.MIN_VALUE;
+            v.closeAt = 0;
+            v.closeTicks = 0;
+            v.closeMoved = true;
+        } else {
+            v.closeRun = run;
+            double local = elapsed - run * cycle;
+            int segment = (int) Math.floor(local * 20 / SEGMENT_TICKS);
+            if (segment != v.closeSegment) {
+                v.closeSegment = segment;
+                double target = Math.min(cycle, (segment + 1) * SEGMENT_TICKS / 20.0);
+                double pause = Math.min(spec.closingPause, cycle * 0.9);
+                v.closeAt = spec.closingAt(Math.max(0, target - pause) / (cycle - pause));
+                v.closeTicks = (int) Math.max(1, Math.round((target - local) * 20));
+                v.closeMoved = true;
+            }
+        }
+        return spec.closingArrowsRed(elapsed);
+    }
+
+    private void drawLive(CarView cv, Train t, LiveScreens.State state, Quat frame, int interp, long now, View v, boolean red) {
         TrainSpec spec = t.spec;
         Part sp = cv.screenPart;
         Quat partTurn = Quat.euler(sp.yaw, sp.pitch, sp.roll);
@@ -546,8 +604,12 @@ public final class TrainRenderer implements Listener {
                 sc.moveStep = step;
                 sc.progress = state.progress;
             }
-            if (fresh || moveNow || turned) {
-                live.apply(sc, spec, base, rot, sc.progress, interp, fresh ? 0 : LiveScreens.MOVE_TICKS);
+            boolean flashed = red != sc.red;
+            sc.red = red;
+            if (fresh || moveNow || turned || v.closeMoved || flashed) {
+                // a new layout appears at once (the displays it reuses don't glide over from elsewhere)
+                live.apply(sc, spec, base, rot, sc.progress, fresh ? 0 : interp, fresh ? 0 : LiveScreens.MOVE_TICKS,
+                        v.closeAt, fresh ? 0 : v.closeTicks, red);
             }
         }
     }

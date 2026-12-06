@@ -67,6 +67,12 @@ public final class Fake {
     private byte textFlags = 0;
     private byte itemContext = 0; // NONE
     private boolean metaDirty = true;
+    /**
+     * Whether the place, turn or size (or how long the client takes to get there) changed: only
+     * then is the interpolation sent again, which makes the client start a new glide. A change of
+     * text or colour alone doesn't interrupt a glide.
+     */
+    private boolean transformDirty = true;
     private boolean moved;
     private boolean hidden;
     private static final com.github.retrooper.packetevents.protocol.item.ItemStack EMPTY_ITEM =
@@ -195,6 +201,7 @@ public final class Fake {
             this.scale = s;
             this.rotation = q;
             metaDirty = true;
+            transformDirty = true;
         }
     }
 
@@ -208,6 +215,7 @@ public final class Fake {
             this.scale = s;
             this.rotation = r;
             metaDirty = true;
+            transformDirty = true;
         }
     }
 
@@ -248,6 +256,7 @@ public final class Fake {
         if (ticks != teleportTicks) {
             teleportTicks = ticks;
             metaDirty = true;
+            transformDirty = true;
         }
     }
 
@@ -255,6 +264,7 @@ public final class Fake {
         if (ticks != transformTicks) {
             transformTicks = ticks;
             metaDirty = true;
+            transformDirty = true;
         }
     }
 
@@ -300,6 +310,15 @@ public final class Fake {
 
     private List<EntityData<?>> metadata() {
         return metadata(false);
+    }
+
+    /** What changed: without the place and its interpolation when only the look changed. */
+    private List<EntityData<?>> changes() {
+        List<EntityData<?>> d = metadata(false);
+        if (!transformDirty) {
+            d.removeIf(e -> e.getIndex() >= 8 && e.getIndex() <= 14);
+        }
+        return d;
     }
 
     /**
@@ -382,7 +401,7 @@ public final class Fake {
         if (!metaDirty && !moved) {
             return;
         }
-        WrapperPlayServerEntityMetadata meta = metaDirty ? new WrapperPlayServerEntityMetadata(id, metadata()) : null;
+        WrapperPlayServerEntityMetadata meta = metaDirty ? new WrapperPlayServerEntityMetadata(id, changes()) : null;
         WrapperPlayServerEntityTeleport tp = moved
                 ? new WrapperPlayServerEntityTeleport(id, new Vector3d(pos.x(), pos.y(), pos.z()), yaw, pitch, false) : null;
         for (Player p : online) {
@@ -397,6 +416,7 @@ public final class Fake {
             }
         }
         metaDirty = false;
+        transformDirty = false;
         moved = false;
     }
 
