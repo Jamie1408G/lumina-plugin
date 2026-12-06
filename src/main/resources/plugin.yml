@@ -93,6 +93,9 @@ permissions:
       lumina.admin.update: true
       lumina.admin.lag: true
       lumina.property.bypass: true
+  lumina.elytra.free:
+    description: Fly with an elytra in Lumina for free during the elytra pilot. Not even ops have it unless given.
+    default: false
   lumina.gate.bypass:
     description: Walk through faregate lanes any way (also shut ones). Not even ops have it unless given.
     default: false

@@ -168,6 +168,7 @@ public final class LuminaCommand implements TabExecutor {
                 }
             }
             case "fares", "fare" -> fares(sender, args);
+            case "pilot" -> pilot(sender, args);
             case "update" -> {
                 if (check(sender, Updater.PERMISSION)) {
                     plugin.msg().send(sender, "update.checking");
@@ -359,6 +360,62 @@ public final class LuminaCommand implements TabExecutor {
     }
 
     /** /lumina fares [set <name> <amount>]: MRT and LRT fares (they're the same). */
+    /**
+     * /lumina pilot: the elytra pilot (elytra flights in Lumina cost LumiCoins, the MRT is free) and
+     * what it has shown so far. start [days] starts a new one (counts from zero), extend <days> moves
+     * the end to that many days from now, stop ends it now, price <LumiCoins> changes the price.
+     */
+    private void pilot(CommandSender sender, String[] args) {
+        if (!check(sender, "lumina.admin.eco")) {
+            return;
+        }
+        var pilot = plugin.pilot();
+        String action = args.length >= 2 ? args[1].toLowerCase(Locale.ROOT) : "";
+        switch (action) {
+            case "" , "status", "stats" -> pilot.show(sender);
+            case "start" -> {
+                int days = args.length >= 3 ? parseDays(args[2]) : 14;
+                if (days < 1) {
+                    plugin.msg().send(sender, "pilot.usage");
+                    return;
+                }
+                pilot.begin(days);
+                plugin.msg().send(sender, "pilot.started", "days", days);
+            }
+            case "extend" -> {
+                int days = args.length >= 3 ? parseDays(args[2]) : -1;
+                if (days < 1) {
+                    plugin.msg().send(sender, "pilot.usage");
+                    return;
+                }
+                pilot.extend(days);
+                plugin.msg().send(sender, "pilot.extended", "days", days);
+            }
+            case "stop", "end" -> {
+                pilot.finish();
+                plugin.msg().send(sender, "pilot.stopped");
+            }
+            case "price" -> {
+                long amount = args.length >= 3 ? Money.parse(args[2]) : -1;
+                if (amount < 0) {
+                    plugin.msg().send(sender, "pilot.usage");
+                    return;
+                }
+                pilot.setPrice(amount);
+                plugin.msg().send(sender, "pilot.price-set", "price", Money.format(amount));
+            }
+            default -> plugin.msg().send(sender, "pilot.usage");
+        }
+    }
+
+    private static int parseDays(String text) {
+        try {
+            return Integer.parseInt(text.trim());
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
     private void fares(CommandSender sender, String[] args) {
         if (!check(sender, "lumina.admin.network")) {
             return;
@@ -1696,7 +1753,7 @@ public final class LuminaCommand implements TabExecutor {
         if (args.length == 1) {
             List<String> subs = new ArrayList<>(List.of("help", "where", "shop", "walkthrough", "planner"));
             if (sender.hasPermission("lumina.admin")) {
-                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "update", "version", "job", "questreset", "exit", "entrance", "sign", "light"));
+                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "pilot", "update", "version", "job", "questreset", "exit", "entrance", "sign", "light"));
             }
             return Cmd.filter(subs, args[0]);
         }
@@ -1717,6 +1774,7 @@ public final class LuminaCommand implements TabExecutor {
                 case "place", "places" -> Cmd.filter(args[1], "add", "here", "remove", "list");
                 case "exit", "exits", "entrance", "entrances" -> Cmd.filter(args[1], "add", "link", "unlink", "remove", "list", "missing");
                 case "fares", "fare" -> Cmd.filter(args[1], "set");
+                case "pilot" -> Cmd.filter(args[1], "status", "start", "extend", "stop", "price");
                 case "walkthrough", "tour", "tutorial" -> Cmd.filter(args[1], "skip");
                 case "district", "districts" -> Cmd.filter(args[1], "add", "remove", "list");
                 case "trips", "job", "questreset" -> Cmd.filter(plugin.storage().knownNames(), args[1]);

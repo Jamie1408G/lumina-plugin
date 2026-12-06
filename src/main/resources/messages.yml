@@ -5,7 +5,7 @@
 
 # Goes up when the texts change: an older messages.yml on the server is then put aside as
 # messages-old.yml and replaced by the new texts. Leave it as it is.
-version: 9
+version: 10
 
 prefix: "&8[&bLumina&8] &7"
 
@@ -723,7 +723,7 @@ admin:
   overview: "&b&lLumina &7- welcome, &f{player}\n &7Wallet: &b{balance} &8| &7Monthly Pass: {card}\n &7Job: {job} &8| &7Properties: &f{properties}\n &7Trips: &f{trips} &8| &7Travelled: &f{distance} &8| &7Stations: &f{stations}"
   overview-no-job: "&8none"
   player-help: "&b&lCommands\n &f/route <from> <to> &8- &7plan a journey (stations or places)\n &f/metro &8- &7lines, stations and places\n &f/lumicoins &8- &7your wallet\n &f/travel &8- &7your trips and the Monthly Pass\n &f/luminajob &8- &7city jobs\n &f/lquests &8- &7quests\n &f/property &8- &7apartments\n &f/lulaws &8- &7Lumina's laws\n &f/lumina where &8- &7which district you're in\n &f/lumina shop &8- &7what the city sells\n &f/lumina walkthrough &8- &7a tour of how Lumina works"
-  admin-help: "&c&lAdmin\n &f/lumina reload &8| &fnetwork &8| &fsetstation <station>\n &f/lumina place add <station> <place> &8| &fplace here <place> &8| &fplace remove <place> &8| &fplace list\n &f/lumina exit add|link|list &8- &7exits (platform level) to places and lines\n &f/lumina entrance add|link|list &8- &7entrances (ground level) where trips start\n &f/lumina gate place <station> [in|out|both] &8| &fgate remove|rebuild|list\n &f/lumina sign place <sign> &8| &fsign remove|list &8- &7signs on walls, no resource pack\n &f/lumina light place <type> [level] [length] &8| &flight pillar|give|remove|level|list &8- &7modern lights with real light\n &f/lumina trips <player> [reset] &8- &7someone's trips (reset lets them out)\n &f/lumina lag &8| &flag scan|history|tp <n>|guard|datapacks &8- &7find where lag comes from\n &f/lumina fares &8| &ffares set <name> <amount>\n &f/lumina pos1 &8... &fpos20 &8| &fpos done|clear &8| &fcity set|show &8| &fdistrict add|remove|list <name>\n &f/lumina property create <id> <price> [district]\n &f/lumina property delete|price|evict <id>\n &f/lumina planner &8- &7get the Journey Planner compass again\n &f/lumina job <player> <job|none> &8| &fquestreset <player> [quest]\n &f/lumicoins give|take|set <player> <amount>\n &f/lumina update &8| &fversion &8- &7new versions from GitHub"
+  admin-help: "&c&lAdmin\n &f/lumina reload &8| &fnetwork &8| &fsetstation <station>\n &f/lumina place add <station> <place> &8| &fplace here <place> &8| &fplace remove <place> &8| &fplace list\n &f/lumina exit add|link|list &8- &7exits (platform level) to places and lines\n &f/lumina entrance add|link|list &8- &7entrances (ground level) where trips start\n &f/lumina gate place <station> [in|out|both] &8| &fgate remove|rebuild|list\n &f/lumina sign place <sign> &8| &fsign remove|list &8- &7signs on walls, no resource pack\n &f/lumina light place <type> [level] [length] &8| &flight pillar|give|remove|level|list &8- &7modern lights with real light\n &f/lumina trips <player> [reset] &8- &7someone's trips (reset lets them out)\n &f/lumina lag &8| &flag scan|history|tp <n>|guard|datapacks &8- &7find where lag comes from\n &f/lumina fares &8| &ffares set <name> <amount>\n &f/lumina pilot &8| &fpilot start [days]|extend <days>|stop|price <amount> &8- &7elytra pilot: results\n &f/lumina pos1 &8... &fpos20 &8| &fpos done|clear &8| &fcity set|show &8| &fdistrict add|remove|list <name>\n &f/lumina property create <id> <price> [district]\n &f/lumina property delete|price|evict <id>\n &f/lumina planner &8- &7get the Journey Planner compass again\n &f/lumina job <player> <job|none> &8| &fquestreset <player> [quest]\n &f/lumicoins give|take|set <player> <amount>\n &f/lumina update &8| &fversion &8- &7new versions from GitHub"
   reloaded: "&aReloaded: {lines} lines, {stations} stations, {jobs} jobs, {quests} quests."
   station-set: "&aLocation of &f{station}&a set to {x}, {y}, {z}."
   platform-set: "&aPlatform &f{code}&a ({line}&a) at {station} set to {x}, {y}, {z}. Passengers changing here are guided to it."
@@ -1061,3 +1061,29 @@ rail:
   selftest: "&aTest line built: {count} train(s) of {length} blocks, problem: {problem}. Watch it with /railway trains."
   status-depot: "  &7#{id} &f{depot}&7: {state}"
   help: "&b&lLumina Railway &7(like the MTR mod)\n&f1. &7Get the Rail Connector (&f/railway tool&7) and lay track like in MTR: mode &fRail&7, click spot after spot, facing along the track. The railway draws its own rails. Shortcut for the old TrainCarts lines: mode &fCopy old track&7, click a vanilla rail, then break the old rails.\n&f2. &7Mode &fPlatform&7: click both ends of each platform on the track. Pick its station. Mode &fSiding&7: the same where trains park.\n&f3. &7/railway → Routes → New route: pick the line, &fFill in from the line&7 (and one route the other way).\n&f4. &7Depots → New depot: add both routes and the sidings, set how often. &fPut trains in the sidings&7. Done: trains run by themselves.\n&f5. &7PSDs: Platforms → screen doors on. PIDS: look at a wall, &f/railway pids add&7.\n&7Players walk on through the open doors and off again; no commands."
+
+# The elytra pilot (/lumina pilot): elytra flights in Lumina cost LumiCoins, the MRT is free.
+pilot:
+  notice: "&b&lPilot &8| &fUsing an elytra in Lumina now costs you &e{price}&f per flight. &aThe MRT is free!\n&7This pilot lasts until &f{end}&7 and checks how many people take the MRT instead. Plan a trip with the Journey Planner."
+  elytra-refused: "&cYour elytra stays shut: a flight in Lumina costs &f{price}&c and you have &f{balance}&c. &aThe MRT is free during the pilot!"
+  elytra-paid-bar: "&eElytra flight in Lumina &8| &f-{price} &8| &7LumiCoins &f{balance} &8| &aMRT is free"
+  elytra-flew-in-bar: "&eYou flew into Lumina &8| &f-{price} &8| &7LumiCoins &f{balance} &8| &aMRT is free"
+  tap-in-bar: "&aWelcome to {station} &8| &bFree during the pilot"
+  tap-out-bar: "&a{station} &8| &bFree &8({fare} saved)"
+  lrt-bar: "&a{station} &8| &bFree ride during the pilot"
+  # In the trip history instead of a fare, and in /route instead of the fare.
+  history: "free (pilot)"
+  route-fare: "free (pilot)"
+  ended: "&bThe elytra pilot has ended: elytra flights in Lumina are free again and MRT fares are back. Thanks for riding!"
+  ended-admin: "&7The results: &f/lumina pilot"
+  status: "&b&lElytra pilot &8- {state}\n &7From &f{start}&7 to &f{end}&7, &f{price}&7 per elytra flight\n &aMRT trips: &f{trips} &8({perday} a day)\n &aDifferent riders: &f{riders} &8| &7riding for the first time ever: &f{first}\n &eElytra flights in Lumina: &f{flights}&7 by &f{pilots}&7 players &8| &7elytra stayed shut (too few LumiCoins): &f{refused}\n &eLumiCoins from flights: &f{collected}\n &bPaid for a flight, then took the MRT: &f{switched}"
+  days: "&7Per day &8(MRT trips/elytra flights)&7: {days}"
+  day: "&f{day} &a{trips}&8/&e{flights}  "
+  state-running: "&arunning, {days} days left"
+  state-ended: "&7ended"
+  state-never: "&7not started"
+  usage: "&7/lumina pilot &8- &7results &8| &fpilot start [days] &8- &7a new pilot (counts from zero) &8| &fpilot extend <days> &8| &fpilot stop &8| &fpilot price <LumiCoins>"
+  started: "&aElytra pilot started for {days} days (the counts start from zero)."
+  extended: "&aThe pilot now ends in {days} days."
+  stopped: "&eThe elytra pilot has ended. The results: &f/lumina pilot"
+  price-set: "&aElytra flights in Lumina now cost {price}."
