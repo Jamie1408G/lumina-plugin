@@ -62,6 +62,15 @@ public final class TrainRenderer implements Listener {
             this.overlay = overlay;
             this.model = overlay == null ? part.model : overlay.model;
         }
+
+        /** Part of the car's far look (role far), or of its full look; the lights are in both. */
+        boolean far() {
+            return overlay == null && "far".equals(part.role);
+        }
+
+        boolean inFar() {
+            return far() || "light-front".equals(part.role) || "light-rear".equals(part.role);
+        }
     }
 
     /**
@@ -78,7 +87,10 @@ public final class TrainRenderer implements Listener {
     private static final class CarView {
         final Fake carrier = Fake.carrier();
         final List<PartView> parts = new ArrayList<>();
-        int[] ids;
+        /** What rides on the carrier: the full look, the far look (null: the car has none). */
+        int[] ids, farIds;
+        /** The players who see this car's far look. */
+        final Set<UUID> farViewers = new HashSet<>();
         /** Live screens (texts on the door screens), only for players close to this car. */
         final List<LiveScreens.Screen> screens = new ArrayList<>();
         Part screenPart;
@@ -133,10 +145,9 @@ public final class TrainRenderer implements Listener {
                         }
                     }
                 }
-                cv.ids = new int[cv.parts.size()];
-                for (int i = 0; i < cv.ids.length; i++) {
-                    cv.ids[i] = cv.parts.get(i).fake.id;
-                }
+                cv.ids = cv.parts.stream().filter(pv -> !pv.far()).mapToInt(pv -> pv.fake.id).toArray();
+                int[] far = cv.parts.stream().filter(PartView::inFar).mapToInt(pv -> pv.fake.id).toArray();
+                cv.farIds = cv.parts.stream().anyMatch(PartView::far) ? far : null;
                 if (spec.liveScreens) {
                     for (Part part : spec.parts) {
                         if ("screen".equals(part.role) && part.on(car, spec.cars)) {
@@ -172,22 +183,50 @@ public final class TrainRenderer implements Listener {
             }
         }
 
-        void show(Player p) {
+        /**
+         * Shows the cars to a player: in full within the detail distance (and always the train they
+         * ride), further away their far look (a box with pictures of the car: a few faces instead of
+         * thousands). A car switches back a little closer than it switched away, so it doesn't flicker.
+         */
+        void show(Player p, boolean riding, double detail) {
+            UUID id = p.getUniqueId();
             for (CarView cv : cars) {
-                if (cv.carrier.seenBy(p)) {
+                boolean seen = cv.carrier.seenBy(p);
+                boolean wasFar = cv.farViewers.contains(id);
+                double limit = seen && wasFar ? detail - 4 : detail;
+                boolean far = cv.farIds != null && !riding && detail > 0 && !TrainRenderer.near(p, cv.carrier.pos(), limit);
+                if (seen && far == wasFar) {
                     continue;
                 }
-                cv.carrier.show(p);
-                for (PartView pv : cv.parts) {
-                    pv.fake.spawnAt(cv.carrier.pos());
-                    pv.fake.show(p);
+                if (!seen) {
+                    cv.carrier.show(p);
                 }
-                Fake.mount(p, cv.carrier.id, cv.ids);
+                for (PartView pv : cv.parts) {
+                    boolean want = far ? pv.inFar() : !pv.far();
+                    if (want && !pv.fake.seenBy(p)) {
+                        pv.fake.spawnAt(cv.carrier.pos());
+                        pv.fake.show(p);
+                    } else if (!want) {
+                        pv.fake.hide(p);
+                    }
+                }
+                if (far) {
+                    cv.farViewers.add(id);
+                    if (cv.liveViewers.remove(id)) {
+                        for (Fake f : cv.liveFakes()) {
+                            f.hide(p);
+                        }
+                    }
+                } else {
+                    cv.farViewers.remove(id);
+                }
+                Fake.mount(p, cv.carrier.id, far ? cv.farIds : cv.liveViewers.contains(id) ? cv.allIds : cv.ids);
             }
         }
 
         void hide(Player p) {
             for (CarView cv : cars) {
+                cv.farViewers.remove(p.getUniqueId());
                 cv.carrier.hide(p);
                 for (PartView pv : cv.parts) {
                     pv.fake.hide(p);
@@ -224,6 +263,7 @@ public final class TrainRenderer implements Listener {
                     f.destroy(online);
                 }
                 cv.liveViewers.clear();
+                cv.farViewers.clear();
             }
         }
 
@@ -234,6 +274,7 @@ public final class TrainRenderer implements Listener {
                     pv.fake.forget(player);
                 }
                 cv.liveViewers.remove(player);
+                cv.farViewers.remove(player);
                 for (Fake f : cv.liveFakes()) {
                     f.forget(player);
                 }
@@ -248,7 +289,7 @@ public final class TrainRenderer implements Listener {
                 }
                 double distance = train.spec.liveScreenDistance;
                 for (Player p : near) {
-                    boolean close = TrainRenderer.near(p, cv.carrier.pos(), distance);
+                    boolean close = !cv.farViewers.contains(p.getUniqueId()) && TrainRenderer.near(p, cv.carrier.pos(), distance);
                     boolean has = cv.liveViewers.contains(p.getUniqueId());
                     if (close && !has) {
                         for (Fake f : cv.liveFakes()) {
@@ -446,8 +487,9 @@ public final class TrainRenderer implements Listener {
                 continue; // nobody sees it: nothing to work out or send
             }
             animate(v, interp, now);
+            double detail = rail.detailDistance();
             for (Player p : near) {
-                v.show(p);
+                v.show(p, rail.rides().trainOf(p) == t, detail);
             }
             v.liveVisibility(near);
             v.flush(online);

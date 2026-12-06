@@ -15,6 +15,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -26,7 +27,8 @@ import java.util.UUID;
 /**
  * Draws the railway's own rails, like the MTR mod does: short pieces of track laid along every rail,
  * turned with its curves and slopes, so there are no vanilla rails needed under the trains. Like the
- * trains they only exist on the screens of players nearby.
+ * trains they only exist on the screens of players nearby, and further than the detail distance
+ * from a player each piece is drawn with its far model (a few faces instead of hundreds).
  */
 public final class RailRenderer implements Listener {
 
@@ -49,6 +51,11 @@ public final class RailRenderer implements Listener {
     /** A longer piece for straight track (fewer things to draw), and how long it is; "" = none. */
     private String longModel = "";
     private double longLength = 0;
+    /** The same pieces seen from further than detailDistance ("" = no far look). */
+    private String farModel = "", farLongModel = "";
+    private double detailDistance = 32;
+    /** Where a piece is held, above the rail line (inside the air over the track, not in the ground). */
+    private static final double RISE = 0.2;
 
     /** Up to 16 pieces of track that are shown and hidden together. */
     private static final class Group {
@@ -56,7 +63,12 @@ public final class RailRenderer implements Listener {
         final Vec3 center;
         final double radius;
         final List<Fake> pieces = new ArrayList<>();
+        /** Each piece's far look (null entries when there is none), and where each piece is. */
+        final List<Fake> far = new ArrayList<>();
+        final List<Vec3> at = new ArrayList<>();
         final Set<UUID> viewers = new HashSet<>();
+        /** For each player who sees the group: which pieces they see with the far look. */
+        final Map<UUID, BitSet> farFor = new HashMap<>();
 
         Group(String world, Vec3 center, double radius) {
             this.world = world;
@@ -94,6 +106,9 @@ public final class RailRenderer implements Listener {
         customModelData = c.getInt("rails.draw.cmd", -1);
         longModel = c.getString("rails.draw.straight-model", "");
         longLength = c.getDouble("rails.draw.straight-piece-length", 0);
+        farModel = c.getString("rails.draw.far-model", "");
+        farLongModel = c.getString("rails.draw.far-straight-model", "");
+        detailDistance = c.getDouble("rails.draw.detail-distance", 32);
         builtVersion = -1; // build again with the new look
     }
 
@@ -101,6 +116,19 @@ public final class RailRenderer implements Listener {
         if (item != null) {
             return Fake.item(longPiece ? Fake.modelItem(item, longModel, -1) : Fake.modelItem(item, model, customModelData), (byte) 5);
         }
+        return blockPiece();
+    }
+
+    /** A piece's far look, or null when there is none. */
+    private Fake farPiece(boolean longPiece) {
+        String m = longPiece ? farLongModel : farModel;
+        if (item == null || m.isEmpty() || detailDistance <= 0) {
+            return null;
+        }
+        return Fake.item(Fake.modelItem(item, m, -1), (byte) 5);
+    }
+
+    private Fake blockPiece() {
         BlockData data;
         try {
             data = Bukkit.createBlockData(look);
@@ -124,9 +152,7 @@ public final class RailRenderer implements Listener {
         for (Long id : new ArrayList<>(byRail.keySet())) {
             if (!alive.contains(id) || !draw) {
                 for (Group g : byRail.remove(id)) {
-                    for (Fake f : g.pieces) {
-                        f.destroy(online);
-                    }
+                    destroy(g, online);
                 }
             }
         }
@@ -180,15 +206,23 @@ public final class RailRenderer implements Listener {
                 Vec3 at = r.curve.pointAt(d);
                 Vec3 dir = r.curve.tangentAt(d);
                 Quat rot = Quat.euler(dir.yaw(), dir.pitch(), 0);
-                Fake f = piece(p.longPiece());
-                f.setViewRange(2f);
                 double seg = p.length();
                 // a model is made for its own length: stretched a little to fit this rail exactly
                 Vec3 scale = new Vec3(width, 1, block ? seg * 1.02 : seg / (p.longPiece() ? longLength : pieceLength));
-                Vec3 offset = block ? rot.rotate(new Vec3(-width / 2, lift, -seg * 1.02 / 2)) : new Vec3(0, lift, 0);
-                f.spawnAt(at);
-                f.setTransform(offset, rot, scale);
+                Vec3 offset = (block ? rot.rotate(new Vec3(-width / 2, lift, -seg * 1.02 / 2)) : new Vec3(0, lift, 0))
+                        .sub(new Vec3(0, RISE, 0));
+                Vec3 held = at.add(new Vec3(0, RISE, 0));
+                Fake f = piece(p.longPiece());
+                Fake far = farPiece(p.longPiece());
+                for (Fake x : far == null ? List.of(f) : List.of(f, far)) {
+                    x.setViewRange(2f);
+                    x.setCulling(seg + Math.max(1, width) + 1, 0.4);
+                    x.spawnAt(held);
+                    x.setTransform(offset, rot, scale);
+                }
                 g.pieces.add(f);
+                g.far.add(far);
+                g.at.add(held);
             }
             groups.add(g);
         }
@@ -197,7 +231,7 @@ public final class RailRenderer implements Listener {
 
     // ------------------------------------------------------------ showing
 
-    /** Every few ticks: shows the track near each player and hides the rest. */
+    /** Every few ticks: shows the track near each player (near pieces in full, the rest far) and hides the rest. */
     public void update() {
         if (builtVersion != rail.network().version()) {
             rebuild();
@@ -209,20 +243,52 @@ public final class RailRenderer implements Listener {
         for (List<Group> groups : byRail.values()) {
             for (Group g : groups) {
                 for (Player p : online) {
+                    UUID id = p.getUniqueId();
                     boolean see = p.getWorld().getName().equals(g.world) && TrainRenderer.near(p, g.center, viewDistance + g.radius);
-                    if (see == g.viewers.contains(p.getUniqueId())) {
+                    boolean had = g.viewers.contains(id);
+                    if (!see) {
+                        if (had) {
+                            g.viewers.remove(id);
+                            g.farFor.remove(id);
+                            for (int i = 0; i < g.pieces.size(); i++) {
+                                g.pieces.get(i).hide(p);
+                                if (g.far.get(i) != null) {
+                                    g.far.get(i).hide(p);
+                                }
+                            }
+                        }
                         continue;
                     }
-                    if (see) {
-                        g.viewers.add(p.getUniqueId());
-                    } else {
-                        g.viewers.remove(p.getUniqueId());
+                    if (!had) {
+                        g.viewers.add(id);
                     }
-                    for (Fake f : g.pieces) {
-                        if (see) {
-                            f.show(p);
+                    BitSet far = g.farFor.computeIfAbsent(id, k -> new BitSet());
+                    // a group well within or well beyond the detail distance needs no look at each piece
+                    org.bukkit.Location l = p.getLocation();
+                    double d = Math.sqrt(Math.pow(l.getX() - g.center.x(), 2) + Math.pow(l.getY() - g.center.y(), 2)
+                            + Math.pow(l.getZ() - g.center.z(), 2));
+                    boolean allNear = d < detailDistance - g.radius - 4;
+                    boolean allFar = d > detailDistance + g.radius + 4;
+                    if (had && ((allNear && far.isEmpty()) || (allFar && far.cardinality() == countFar(g)))) {
+                        continue;
+                    }
+                    for (int i = 0; i < g.pieces.size(); i++) {
+                        Fake near = g.pieces.get(i), farLook = g.far.get(i);
+                        boolean wasFar = had && far.get(i);
+                        boolean isFar = farLook != null && (allFar || !allNear
+                                && !TrainRenderer.near(p, g.at.get(i), wasFar ? detailDistance - 2 : detailDistance));
+                        if (had && isFar == wasFar) {
+                            continue;
+                        }
+                        far.set(i, isFar);
+                        if (isFar) {
+                            farLook.show(p);
+                            near.hide(p);
                         } else {
-                            f.hide(p);
+                            near.show(p);
+                            if (farLook != null) {
+                                farLook.hide(p);
+                            }
                         }
                     }
                 }
@@ -230,13 +296,34 @@ public final class RailRenderer implements Listener {
         }
     }
 
+    private static int countFar(Group g) {
+        int n = 0;
+        for (Fake f : g.far) {
+            if (f != null) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private static void destroy(Group g, Collection<? extends Player> online) {
+        for (Fake f : g.pieces) {
+            f.destroy(online);
+        }
+        for (Fake f : g.far) {
+            if (f != null) {
+                f.destroy(online);
+            }
+        }
+        g.viewers.clear();
+        g.farFor.clear();
+    }
+
     public void clear() {
         Collection<? extends Player> online = Bukkit.getOnlinePlayers();
         for (List<Group> groups : byRail.values()) {
             for (Group g : groups) {
-                for (Fake f : g.pieces) {
-                    f.destroy(online);
-                }
+                destroy(g, online);
             }
         }
         byRail.clear();
@@ -247,8 +334,14 @@ public final class RailRenderer implements Listener {
         for (List<Group> groups : byRail.values()) {
             for (Group g : groups) {
                 g.viewers.remove(player);
+                g.farFor.remove(player);
                 for (Fake f : g.pieces) {
                     f.forget(player);
+                }
+                for (Fake f : g.far) {
+                    if (f != null) {
+                        f.forget(player);
+                    }
                 }
             }
         }

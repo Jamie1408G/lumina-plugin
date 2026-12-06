@@ -8,12 +8,16 @@
 
 # Goes up when this file changes in a new version: an older railway.yml is then put aside as
 # railway-old.yml and replaced by the new one. Leave it as it is.
-config-version: 4
+config-version: 5
 
 enabled: true
 
 # How far away players see trains (blocks; never further than their own render distance).
 view-distance: 160
+# Within this many blocks a car is drawn in full; further away as its far look (parts with role far:
+# a box with pictures of the car, 5 faces instead of thousands; pack v24.12u). 0 = always in full.
+# Also in the game: dashboard -> Settings.
+detail-distance: 48
 
 # The train new depots get. "placeholder" is a plain block train that is always there.
 default-train: t251
@@ -34,14 +38,14 @@ rails:
     # What a piece looks like: an item model from the pack (item + model or cmd), made for pieces
     # piece-length long (each is stretched a little to fit its rail exactly); or, with item: "",
     # a block (block:, e.g. the vanilla rail "minecraft:rail[shape=north_south]"), any angle.
-    # lumina:track/concrete = steel rails on concrete sleepers (pack v24.12t), its rail heads
+    # lumina:track/concrete = steel rails on concrete sleepers (pack v24.12u), its rail heads
     # 0.125 above its rail line (rail-top). Trains always stand with their wheels on the rail heads.
     block: "minecraft:rail[shape=north_south]"
     item: "structure_void"
     model: "lumina:track/concrete"
     cmd: -1
     # On straight track: longer pieces (fewer things for the game to draw), with short ones at the
-    # ends. lumina:track/concrete_long is 4.8 blocks (pack v24.12t). "" = short pieces only.
+    # ends. lumina:track/concrete_long is 4.8 blocks (pack v24.12u). "" = short pieces only.
     straight-model: "lumina:track/concrete_long"
     straight-piece-length: 4.8
     # Width of the track (1 = as made; for the vanilla rail block: 1 block wide).
@@ -53,6 +57,11 @@ rails:
     # 1 pixel. Also in the game: dashboard -> Settings -> "Rails stick out".
     lift: -0.0625
     view-distance: 96
+    # Further than this from a player (blocks) each piece is drawn with its far model: each rail one
+    # box and the sleepers one picture (7 faces instead of 58 or 184; pack v24.12u). "" = no far look.
+    detail-distance: 32
+    far-model: "lumina:track/concrete_far"
+    far-straight-model: "lumina:track/concrete_long_far"
 
 riding:
   # Walk onto a train through its open doors; walk out through open doors to get off.
@@ -231,7 +240,10 @@ trains:
       # The parts that never move are merged into one model per car and light level (pack
       # v24.12r, smrt_t251:t251/merged/...): far fewer things for the game to draw. The doors,
       # lamps, lights, screens and bogies stay separate, as they move or light up.
+      # The far look of each car (role far: shown instead of all the others, apart from the head
+      # and tail lights, further than detail-distance; pack v24.12u, smrt_t251:t251/far/...).
       # ---- front car
+      - {item: structure_void, model: "smrt_t251:t251/far/front", cars: front, role: far}
       - {item: structure_void, model: "smrt_t251:t251/merged/front_body", cars: front}  # 49 parts merged
       - {item: structure_void, model: "smrt_t251:t251/merged/front_lit", cars: front, brightness: 15}  # 11 parts merged
       - {item: structure_void, cmd: 25134, cars: front, z: 4, role: light-front, brightness: 15}  # end_front_headlights
@@ -258,6 +270,7 @@ trains:
       - {item: structure_void, cmd: 25137, cars: front, anchor: back-bogie}  # bogie_rear
       - {item: structure_void, model: screen, role: screen, cars: front, brightness: 15}  # drmd screens
       # ---- middle cars
+      - {item: structure_void, model: "smrt_t251:t251/far/middle", cars: middle, role: far}
       - {item: structure_void, model: "smrt_t251:t251/merged/middle_body", cars: middle}  # 50 parts merged
       - {item: structure_void, model: "smrt_t251:t251/merged/middle_lit", cars: middle, brightness: 15}  # 12 parts merged
       - {item: structure_void, cmd: 25111, cars: middle, z: 2.5, role: closing-left, brightness: 15}  # doors_front_door_lamps_closing_left
@@ -283,6 +296,7 @@ trains:
       - {item: structure_void, model: screen, role: screen, cars: middle, brightness: 15}  # drmd screens
       # ---- back car (the front car turned round: its left side is the train's right, so the
       # roles of its doors and lamps are for the side they end up on in the train)
+      - {item: structure_void, model: "smrt_t251:t251/far/back", cars: back, role: far}
       - {item: structure_void, model: "smrt_t251:t251/merged/back_body", cars: back}  # 49 parts merged
       - {item: structure_void, model: "smrt_t251:t251/merged/back_lit", cars: back, brightness: 15}  # 11 parts merged
       - {item: structure_void, cmd: 25134, cars: back, z: -4, yaw: 180, role: light-front, brightness: 15}  # end_front_headlights
