@@ -45,6 +45,8 @@ public final class LrtFareListener implements Listener {
         final Pay pay;
         long paid;
         long lastSeen;
+        /** Counted as a trip for the elytra pilot. */
+        boolean counted;
 
         Ride(Station start, Pay pay, long paid, long now) {
             this.startKey = start.key();
@@ -105,6 +107,13 @@ public final class LrtFareListener implements Listener {
             plugin.msg().actionBar(player, "lrt.in-trip-bar", "station", station.name());
             return;
         }
+        if (plugin.pilot().mrtFree()) {
+            // The elytra pilot: rides are free.
+            begin(player, new Ride(station, Pay.FREE, 0, now), station);
+            plugin.gates().playSuccess(player);
+            plugin.msg().actionBar(player, "pilot.lrt-bar", "station", station.name());
+            return;
+        }
         if (plugin.passes().active(player.getUniqueId())) {
             // Monthly Pass: the whole ride is free.
             begin(player, new Ride(station, Pay.FREE, 0, now), station);
@@ -160,6 +169,11 @@ public final class LrtFareListener implements Listener {
             return; // got off between stations, or where they got on: only the starting fare
         }
         plugin.gates().visit(player, station);
+        if (!ride.counted && plugin.data(player).tappedIn() == null) {
+            // (inside the MRT faregates the ride is part of that trip, counted when going out)
+            ride.counted = true;
+            plugin.pilot().recordTrip(player, plugin.data(player).trips() == 0);
+        }
         // Looked up by key, so a /lumina reload during the ride doesn't matter.
         Station start = plugin.network().network().byKey(ride.startKey);
         int distance = start == null ? -1 : plugin.network().planner().shortestDistance(start, station);

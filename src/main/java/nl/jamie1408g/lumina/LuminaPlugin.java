@@ -66,6 +66,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
     private JourneyGuide guide;
     private PlannerMenu planner;
     private PassManager passes;
+    private nl.jamie1408g.lumina.pilot.ElytraPilot pilot;
     private LagMonitor lag;
     private DatapackGuard datapacks;
     private SignageManager signs;
@@ -124,6 +125,8 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         properties.load();
         city = new CityManager(this);
         city.load();
+        pilot = new nl.jamie1408g.lumina.pilot.ElytraPilot(this);
+        pilot.load();
         shop = new ShopManager(this);
         shop.load();
         updater = new Updater(this);
@@ -178,6 +181,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(cardCleanup, this);
         Bukkit.getPluginManager().registerEvents(lag, this);
         Bukkit.getPluginManager().registerEvents(signs, this);
+        Bukkit.getPluginManager().registerEvents(pilot, this);
 
         register("lumina", new LuminaCommand(this));
         register("route", new RouteCommand(this));
@@ -239,6 +243,9 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         }
         if (modelGates != null) {
             modelGates.shutAll();
+        }
+        if (pilot != null) {
+            pilot.stop();
         }
         if (storage != null) {
             storage.saveNow();
@@ -350,6 +357,11 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
 
     public PlannerMenu planner() {
         return planner;
+    }
+
+    /** The elytra pilot (elytra flights in Lumina cost LumiCoins, the MRT is free). */
+    public nl.jamie1408g.lumina.pilot.ElytraPilot pilot() {
+        return pilot;
     }
 
     public PassManager passes() {

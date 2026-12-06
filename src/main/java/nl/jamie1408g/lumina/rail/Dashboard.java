@@ -333,6 +333,13 @@ public final class Dashboard implements Listener {
         trainSetting(m, p, 24, Material.SLIME_BALL, k + "flare-speed", flare, 1, 5, 0, 30,
                 rail.t(flare > 0 ? "ui-train-flare" : "ui-train-flare-off", "value", Math.round(flare)),
                 rail.t("ui-train-flare-lore", "train", spec.name, "brake", one(spec.flareBrake)));
+        // how close a player must be to see the texts on the door screens (0 = none): text costs FPS
+        if (spec.liveScreens) {
+            double near = spec.liveScreenDistance;
+            trainSetting(m, p, 22, Material.OAK_SIGN, k + "screens.live.distance", near, 2, 8, 0, 32,
+                    rail.t(near > 0 ? "ui-screen-texts" : "ui-screen-texts-off", "value", Math.round(near)),
+                    rail.t("ui-screen-texts-lore", "train", spec.name));
+        }
         back(m, 31, this::open);
         p.openInventory(m.inventory);
     }
