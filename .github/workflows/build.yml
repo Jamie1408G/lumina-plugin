@@ -46,6 +46,13 @@ jobs:
           javac -d /tmp/rail src/main/java/nl/jamie1408g/lumina/rail/core/*.java .github/tests/nl/jamie1408g/lumina/rail/RailTest.java
           java -cp /tmp/rail nl.jamie1408g.lumina.rail.RailTest
 
+      - name: Plain Java tests (escalators)
+        run: |
+          mkdir -p /tmp/esc
+          javac -d /tmp/esc src/main/java/nl/jamie1408g/lumina/pilot/EscalatorLayout.java src/main/java/nl/jamie1408g/lumina/pilot/EscalatorModels.java \
+            .github/tests/nl/jamie1408g/lumina/pilot/EscalatorTest.java
+          java -cp /tmp/esc nl.jamie1408g.lumina.pilot.EscalatorTest
+
       - name: Build
         run: mvn -B -U package -Dbuild.number=${{ github.run_number }}
 

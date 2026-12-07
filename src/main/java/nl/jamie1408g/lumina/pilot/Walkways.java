@@ -1,11 +1,18 @@
 package nl.jamie1408g.lumina.pilot;
 
 import nl.jamie1408g.lumina.LuminaPlugin;
+import nl.jamie1408g.lumina.rail.Fake;
+import nl.jamie1408g.lumina.rail.core.Vec3;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
-import org.bukkit.Particle;
+import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.Bisected;
+import org.bukkit.block.data.type.Stairs;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -28,77 +35,72 @@ import java.util.UUID;
 import java.util.logging.Level;
 
 /**
- * Escalators and moving walkways: a straight strip from one point to another that carries the
- * players standing on it towards its end. Built with /lumina walkway from (where you stand) and
- * /lumina walkway to &lt;name&gt; [width] [speed] (where you stand then); an escalator is the same
- * with the end higher or lower (the push is sideways only: the stairs take you up).
+ * Escalators and moving walkways with the MTR mod's models: moving steps, balustrades, handrails
+ * and landing plates (pack v24.14, lumina:escalator/...), drawn as displays that only exist on the
+ * screens of players nearby.
  *
- * The push keeps what the player does themselves: each tick a player on the ground on a walkway
- * gets the speed they had (from how far they moved) plus the walkway's, so walking along is
- * faster and standing still rides along. Not in the air, not for spectators, flyers or train riders.
+ * Built on a staircase that's already there (or a flat floor for a moving walkway), two blocks
+ * wide: stand on the seam in the middle at one end (/lumina walkway from), then at the other end
+ * (/lumina walkway to &lt;name&gt; [speed]); it carries from the first towards the second. The
+ * stairs under it become invisible stairs (waxed oxidized cut copper stairs, which the pack draws
+ * as nothing) and the floor blocks at the ends barriers, so you walk on what the models show;
+ * /lumina walkway remove puts the blocks back as they were.
+ *
+ * The push keeps what the player does themselves: each tick a player on the ground on one gets
+ * the speed they had (from how far they moved) plus the walkway's, so walking along is faster and
+ * standing still rides along. Not in the air, not for spectators, flyers or train riders.
  */
 public final class Walkways implements Listener {
 
-    /** How far above or below the strip a player still counts as on it (blocks). */
-    private static final double HEIGHT = 1.5;
     /** What's left of the speed after a tick on the ground (block friction 0.6 x 0.91). */
     private static final double GROUND_KEEP = 0.546;
-    private static final double DEFAULT_WIDTH = 1.5, DEFAULT_SPEED = 1.5;
+    private static final double DEFAULT_SPEED = 1.5;
+    /** How close (blocks) a player must be to see the models. */
+    private static final double SHOW = 64;
+    private static final BlockFace[] FACES = {BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.WEST};
 
-    /** One walkway: from a to b, this wide (blocks), this fast (blocks a second). */
-    record Way(String name, String world, double ax, double ay, double az, double bx, double by, double bz,
-               double width, double speed) {
+    /** One escalator or moving walkway. */
+    static final class Way {
+        final String name;
+        final String world;
+        final EscalatorLayout layout;
+        double speed;
+        /** The blocks that were there (block data), left and right column per block along it. */
+        final List<String> originals;
+        final List<Fake> models = new ArrayList<>();
 
-        double length() {
-            return Math.hypot(bx - ax, bz - az);
+        Way(String name, String world, EscalatorLayout layout, double speed, List<String> originals) {
+            this.name = name;
+            this.world = world;
+            this.layout = layout;
+            this.speed = speed;
+            this.originals = originals;
         }
 
-        /** The direction along it (sideways, length 1). */
-        Vector dir() {
-            double l = length();
-            return new Vector((bx - ax) / l, 0, (bz - az) / l);
-        }
-
-        /** Whether a player's feet at l are on it. */
-        boolean on(Location l) {
-            if (l.getWorld() == null || !l.getWorld().getName().equals(world)) {
-                return false;
-            }
-            double dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz;
-            double px = l.getX() - ax, pz = l.getZ() - az;
-            double t = (px * dx + pz * dz) / len2;
-            if (t < 0 || t > 1) {
-                return false;
-            }
-            double side = Math.abs(px * dz - pz * dx) / Math.sqrt(len2);
-            double y = ay + (by - ay) * t;
-            return side <= width / 2 && Math.abs(l.getY() - y) <= HEIGHT;
-        }
-
-        Way withSpeed(double s) {
-            return new Way(name, world, ax, ay, az, bx, by, bz, width, s);
-        }
-
-        Way reversed() {
-            return new Way(name, world, bx, by, bz, ax, ay, az, width, speed);
+        boolean escalator() {
+            return layout.rise() != 0;
         }
     }
 
     private final LuminaPlugin plugin;
     private final File file;
     private final Map<String, Way> ways = new LinkedHashMap<>();
-    /** Where each admin started a walkway (/lumina walkway from). */
+    /** Where each admin started one (/lumina walkway from). */
     private final Map<UUID, Location> starts = new HashMap<>();
-    /** Where each player on a walkway was last tick. */
+    /** Where each player on one was last tick. */
     private final Map<UUID, Location> last = new HashMap<>();
     private BukkitTask task;
+    private int ticks;
 
     public Walkways(LuminaPlugin plugin) {
         this.plugin = plugin;
         this.file = new File(plugin.getDataFolder(), "walkways.yml");
     }
 
+    // ------------------------------------------------------------ loading and saving
+
     public void load() {
+        hideAll();
         ways.clear();
         if (file.exists()) {
             YamlConfiguration y = YamlConfiguration.loadConfiguration(file);
@@ -109,13 +111,16 @@ public final class Walkways implements Listener {
                     if (c == null) {
                         continue;
                     }
-                    List<Double> a = c.getDoubleList("from"), b = c.getDoubleList("to");
-                    if (a.size() < 3 || b.size() < 3) {
-                        continue;
+                    try {
+                        EscalatorLayout layout = new EscalatorLayout(c.getInt("facing"), c.getInt("x"), c.getInt("y"), c.getInt("z"),
+                                EscalatorLayout.parseLevels(c.getString("levels", "0,0")), c.getBoolean("up", true));
+                        Way w = new Way(c.getString("name", key), c.getString("world", "world"), layout,
+                                c.getDouble("speed", DEFAULT_SPEED), new ArrayList<>(c.getStringList("blocks-before")));
+                        makeModels(w);
+                        ways.put(key.toLowerCase(Locale.ROOT), w);
+                    } catch (RuntimeException e) {
+                        plugin.getLogger().warning("walkways.yml: skipped " + key + " (" + e.getMessage() + ")");
                     }
-                    ways.put(key.toLowerCase(Locale.ROOT), new Way(c.getString("name", key), c.getString("world", "world"),
-                            a.get(0), a.get(1), a.get(2), b.get(0), b.get(1), b.get(2),
-                            c.getDouble("width", DEFAULT_WIDTH), c.getDouble("speed", DEFAULT_SPEED)));
                 }
             }
         }
@@ -127,16 +132,21 @@ public final class Walkways implements Listener {
 
     public void save() {
         YamlConfiguration y = new YamlConfiguration();
-        y.options().setHeader(List.of("Escalators and moving walkways. Change them in the game with /lumina walkway, not here."));
+        y.options().setHeader(List.of("Escalators and moving walkways. Change them in the game with /lumina walkway, not here.",
+                "blocks-before: the blocks that were there, put back when one is removed."));
         for (Map.Entry<String, Way> e : ways.entrySet()) {
             Way w = e.getValue();
             String k = "walkways." + e.getKey() + ".";
-            y.set(k + "name", w.name());
-            y.set(k + "world", w.world());
-            y.set(k + "from", List.of(w.ax(), w.ay(), w.az()));
-            y.set(k + "to", List.of(w.bx(), w.by(), w.bz()));
-            y.set(k + "width", w.width());
-            y.set(k + "speed", w.speed());
+            y.set(k + "name", w.name);
+            y.set(k + "world", w.world);
+            y.set(k + "facing", w.layout.facing);
+            y.set(k + "x", w.layout.x);
+            y.set(k + "y", w.layout.y);
+            y.set(k + "z", w.layout.z);
+            y.set(k + "levels", w.layout.levelsText());
+            y.set(k + "up", w.layout.up);
+            y.set(k + "speed", w.speed);
+            y.set(k + "blocks-before", w.originals);
         }
         try {
             y.save(file);
@@ -150,6 +160,51 @@ public final class Walkways implements Listener {
             task.cancel();
             task = null;
         }
+        hideAll();
+    }
+
+    // ------------------------------------------------------------ the models
+
+    private void makeModels(Way w) {
+        w.models.clear();
+        for (EscalatorLayout.Piece p : w.layout.pieces()) {
+            Fake f = Fake.item(Fake.modelItem(Material.STRUCTURE_VOID, p.model()), (byte) 0);
+            f.spawnAt(new Vec3(p.x(), p.y(), p.z()));
+            f.setTransform(Vec3.ZERO, p.yaw(), 0, 0, new Vec3(1, 1, 1));
+            f.setViewRange(1f);
+            w.models.add(f);
+        }
+    }
+
+    private void hide(Way w) {
+        for (Fake f : w.models) {
+            f.destroy(Bukkit.getOnlinePlayers());
+        }
+    }
+
+    private void hideAll() {
+        for (Way w : ways.values()) {
+            hide(w);
+        }
+    }
+
+    /** Who sees which models: players within 64 blocks. */
+    private void views() {
+        for (Way w : ways.values()) {
+            double[] m = w.layout.middle();
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                Location l = p.getLocation();
+                boolean near = l.getWorld() != null && l.getWorld().getName().equals(w.world)
+                        && Math.hypot(l.getX() - m[0], l.getZ() - m[2]) < SHOW && Math.abs(l.getY() - m[1]) < SHOW;
+                for (Fake f : w.models) {
+                    if (near) {
+                        f.show(p);
+                    } else {
+                        f.hide(p);
+                    }
+                }
+            }
+        }
     }
 
     // ------------------------------------------------------------ every tick
@@ -159,26 +214,28 @@ public final class Walkways implements Listener {
             last.clear();
             return;
         }
+        if (++ticks % 20 == 0) {
+            views();
+        }
         for (Player p : Bukkit.getOnlinePlayers()) {
             UUID id = p.getUniqueId();
             Location l = p.getLocation();
             Way way = null;
             for (Way w : ways.values()) {
-                if (w.on(l)) {
+                if (l.getWorld() != null && l.getWorld().getName().equals(w.world) && w.layout.on(l.getX(), l.getY(), l.getZ())) {
                     way = w;
                     break;
                 }
             }
             Location before = last.get(id);
-            if (way == null || !carries(p)) {
-                if (way == null) {
-                    last.remove(id);
-                } else {
-                    last.put(id, l);
-                }
+            if (way == null) {
+                last.remove(id);
                 continue;
             }
             last.put(id, l);
+            if (!carries(p)) {
+                continue;
+            }
             // what the player had themselves (how far they moved last tick, after the ground's
             // friction), plus the walkway: standing still they ride at its speed, walking faster
             double mx = 0, mz = 0;
@@ -189,8 +246,9 @@ public final class Walkways implements Listener {
                     mx = mz = 0;
                 }
             }
-            Vector push = way.dir().multiply(way.speed() / 20.0 * (1 - GROUND_KEEP));
-            p.setVelocity(new Vector(mx * GROUND_KEEP + push.getX(), p.getVelocity().getY(), mz * GROUND_KEEP + push.getZ()));
+            double[] d = way.layout.push();
+            double push = way.speed / 20.0 * (1 - GROUND_KEEP);
+            p.setVelocity(new Vector(mx * GROUND_KEEP + d[0] * push, p.getVelocity().getY(), mz * GROUND_KEEP + d[1] * push));
         }
     }
 
@@ -204,8 +262,63 @@ public final class Walkways implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        last.remove(event.getPlayer().getUniqueId());
-        starts.remove(event.getPlayer().getUniqueId());
+        UUID id = event.getPlayer().getUniqueId();
+        last.remove(id);
+        starts.remove(id);
+        for (Way w : ways.values()) {
+            for (Fake f : w.models) {
+                f.forget(id);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ the blocks under it
+
+    /** Puts the invisible stairs and barriers under it, keeping what was there. */
+    private List<String> placeBlocks(World world, EscalatorLayout layout) {
+        List<String> before = new ArrayList<>();
+        for (int i = 0; i < layout.length(); i++) {
+            for (boolean right : new boolean[]{false, true}) {
+                int[] b = layout.block(i, right);
+                Block block = world.getBlockAt(b[0], b[1], b[2]);
+                before.add(block.getBlockData().getAsString());
+                BlockData data;
+                if (layout.stairs(i)) {
+                    Stairs stairs = (Stairs) Material.WAXED_OXIDIZED_CUT_COPPER_STAIRS.createBlockData();
+                    stairs.setFacing(FACES[layout.facing]);
+                    stairs.setHalf(Bisected.Half.BOTTOM);
+                    stairs.setShape(Stairs.Shape.STRAIGHT);
+                    data = stairs;
+                } else {
+                    data = Material.BARRIER.createBlockData();
+                }
+                block.setBlockData(data, false);
+            }
+        }
+        return before;
+    }
+
+    /** Puts back the blocks that were there before. */
+    private void restoreBlocks(Way w) {
+        World world = Bukkit.getWorld(w.world);
+        if (world == null) {
+            return;
+        }
+        int k = 0;
+        for (int i = 0; i < w.layout.length(); i++) {
+            for (boolean right : new boolean[]{false, true}) {
+                if (k >= w.originals.size()) {
+                    return;
+                }
+                int[] b = w.layout.block(i, right);
+                try {
+                    world.getBlockAt(b[0], b[1], b[2]).setBlockData(Bukkit.createBlockData(w.originals.get(k)), false);
+                } catch (IllegalArgumentException e) {
+                    plugin.getLogger().warning("walkway " + w.name + ": could not put back " + w.originals.get(k));
+                }
+                k++;
+            }
+        }
     }
 
     // ------------------------------------------------------------ /lumina walkway
@@ -229,8 +342,10 @@ public final class Walkways implements Listener {
                     plugin.msg().send(sender, "walkway.unknown", "name", rest);
                     return;
                 }
+                hide(w);
+                restoreBlocks(w);
                 save();
-                plugin.msg().send(sender, "walkway.removed", "name", w.name());
+                plugin.msg().send(sender, "walkway.removed", "name", w.name);
             }
             case "speed" -> {
                 if (args.length < 4) {
@@ -250,10 +365,9 @@ public final class Walkways implements Listener {
                     plugin.msg().send(sender, "walkway.unknown", "name", name);
                     return;
                 }
-                speed = Math.max(0.1, Math.min(10, speed));
-                ways.put(name, w.withSpeed(speed));
+                w.speed = Math.max(0.1, Math.min(10, speed));
                 save();
-                plugin.msg().send(sender, "walkway.speed-set", "name", w.name(), "speed", fmt(speed));
+                plugin.msg().send(sender, "walkway.speed-set", "name", w.name, "speed", fmt(w.speed));
             }
             case "reverse", "turn" -> {
                 Way w = ways.get(rest.toLowerCase(Locale.ROOT));
@@ -261,20 +375,12 @@ public final class Walkways implements Listener {
                     plugin.msg().send(sender, "walkway.unknown", "name", rest);
                     return;
                 }
-                ways.put(rest.toLowerCase(Locale.ROOT), w.reversed());
+                hide(w);
+                w.layout.up = !w.layout.up;
+                makeModels(w);
+                views();
                 save();
-                plugin.msg().send(sender, "walkway.reversed", "name", w.name());
-                if (sender instanceof Player p) {
-                    show(p, w.reversed());
-                }
-            }
-            case "show" -> {
-                Way w = ways.get(rest.toLowerCase(Locale.ROOT));
-                if (w == null || !(sender instanceof Player p)) {
-                    plugin.msg().send(sender, "walkway.unknown", "name", rest);
-                    return;
-                }
-                show(p, w);
+                plugin.msg().send(sender, "walkway.reversed", "name", w.name);
             }
             case "list" -> {
                 if (ways.isEmpty()) {
@@ -283,8 +389,8 @@ public final class Walkways implements Listener {
                 }
                 StringBuilder sb = new StringBuilder();
                 for (Way w : ways.values()) {
-                    sb.append(plugin.msg().get("walkway.entry", "name", w.name(), "length", fmt(w.length()),
-                            "rise", fmt(w.by() - w.ay()), "width", fmt(w.width()), "speed", fmt(w.speed())));
+                    sb.append(plugin.msg().get("walkway.entry", "name", w.name, "kind", kind(w), "length", w.layout.length(),
+                            "rise", w.layout.rise(), "speed", fmt(w.speed)));
                 }
                 plugin.msg().line(sender, "walkway.list", "count", ways.size(), "walkways", sb.toString());
             }
@@ -292,7 +398,11 @@ public final class Walkways implements Listener {
         }
     }
 
-    /** /lumina walkway to &lt;name&gt; [width] [speed]: from the start to where the player stands. */
+    private String kind(Way w) {
+        return plugin.msg().get(!w.escalator() ? "walkway.kind-walkway" : w.layout.up ? "walkway.kind-up" : "walkway.kind-down");
+    }
+
+    /** /lumina walkway to &lt;name&gt; [speed]: from the start to where the player stands. */
     private void to(CommandSender sender, String[] args) {
         if (!(sender instanceof Player p)) {
             plugin.msg().send(sender, "general.players-only");
@@ -303,15 +413,14 @@ public final class Walkways implements Listener {
             plugin.msg().send(sender, "walkway.no-from");
             return;
         }
-        // the name, then up to two numbers: width and speed
         List<String> words = new ArrayList<>(List.of(args).subList(2, args.length));
-        List<Double> numbers = new ArrayList<>();
-        while (!words.isEmpty() && numbers.size() < 2) {
+        double speed = DEFAULT_SPEED;
+        if (words.size() >= 2) {
             try {
-                numbers.add(0, Double.parseDouble(words.get(words.size() - 1).replace(',', '.')));
+                speed = Math.max(0.1, Math.min(10, Double.parseDouble(words.get(words.size() - 1).replace(',', '.'))));
                 words.remove(words.size() - 1);
-            } catch (NumberFormatException e) {
-                break;
+            } catch (NumberFormatException ignored) {
+                // no speed given: the last word is part of the name
             }
         }
         if (words.isEmpty()) {
@@ -319,50 +428,31 @@ public final class Walkways implements Listener {
             return;
         }
         String name = String.join(" ", words);
-        double width = numbers.size() >= 1 ? Math.max(0.5, Math.min(8, numbers.get(0))) : DEFAULT_WIDTH;
-        double speed = numbers.size() >= 2 ? Math.max(0.1, Math.min(10, numbers.get(1))) : DEFAULT_SPEED;
         Location b = p.getLocation();
-        if (a.getWorld() != b.getWorld() || Math.hypot(b.getX() - a.getX(), b.getZ() - a.getZ()) < 1) {
-            plugin.msg().send(sender, "walkway.too-short");
+        World world = b.getWorld();
+        if (world == null || a.getWorld() != world) {
+            plugin.msg().send(sender, "walkway.no-from");
             return;
         }
-        Way w = new Way(name, b.getWorld().getName(), a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ(), width, speed);
+        if (ways.containsKey(name.toLowerCase(Locale.ROOT))) {
+            plugin.msg().send(sender, "walkway.exists", "name", name);
+            return;
+        }
+        EscalatorLayout layout = EscalatorLayout.plan((x, y, z) -> !world.getBlockAt(x, y, z).isPassable(),
+                a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ());
+        if (layout == null) {
+            plugin.msg().send(sender, "walkway.no-layout-" + EscalatorLayout.problem);
+            return;
+        }
+        List<String> before = placeBlocks(world, layout);
+        Way w = new Way(name, world.getName(), layout, speed, before);
+        makeModels(w);
         ways.put(name.toLowerCase(Locale.ROOT), w);
         starts.remove(p.getUniqueId());
         save();
-        plugin.msg().send(sender, "walkway.added", "name", name, "length", fmt(w.length()), "rise", fmt(w.by() - w.ay()),
-                "width", fmt(width), "speed", fmt(speed));
-        show(p, w);
-    }
-
-    /** Arrows of light along a walkway for a few seconds, pointing the way it carries. */
-    private void show(Player p, Way w) {
-        World world = Bukkit.getWorld(w.world());
-        if (world == null || p.getWorld() != world) {
-            return;
-        }
-        Vector d = w.dir();
-        Vector side = new Vector(-d.getZ(), 0, d.getX()).multiply(w.width() / 2);
-        int[] runs = {0};
-        Bukkit.getScheduler().runTaskTimer(plugin, t -> {
-            if (++runs[0] > 10 || !p.isOnline()) {
-                t.cancel();
-                return;
-            }
-            double len = w.length();
-            for (double s = 0; s <= len; s += 0.5) {
-                double f = s / len;
-                double x = w.ax() + (w.bx() - w.ax()) * f, y = w.ay() + (w.by() - w.ay()) * f + 0.1, z = w.az() + (w.bz() - w.az()) * f;
-                p.spawnParticle(Particle.END_ROD, x + side.getX(), y, z + side.getZ(), 1, 0, 0, 0, 0);
-                p.spawnParticle(Particle.END_ROD, x - side.getX(), y, z - side.getZ(), 1, 0, 0, 0, 0);
-            }
-            // a chevron near the end, pointing the way
-            double ex = w.bx() - d.getX() * 0.8, ez = w.bz() - d.getZ() * 0.8;
-            for (double k = 0; k <= 1; k += 0.25) {
-                p.spawnParticle(Particle.HAPPY_VILLAGER, ex - d.getX() * 0.6 * k + side.getX() * k, w.by() + 0.3, ez - d.getZ() * 0.6 * k + side.getZ() * k, 1, 0, 0, 0, 0);
-                p.spawnParticle(Particle.HAPPY_VILLAGER, ex - d.getX() * 0.6 * k - side.getX() * k, w.by() + 0.3, ez - d.getZ() * 0.6 * k - side.getZ() * k, 1, 0, 0, 0, 0);
-            }
-        }, 0L, 10L);
+        views();
+        plugin.msg().send(sender, "walkway.added", "name", name, "kind", kind(w), "length", layout.length(), "rise", layout.rise(),
+                "speed", fmt(speed));
     }
 
     private static String fmt(double v) {
@@ -373,7 +463,7 @@ public final class Walkways implements Listener {
     public List<String> names() {
         List<String> out = new ArrayList<>();
         for (Way w : ways.values()) {
-            out.add(w.name());
+            out.add(w.name);
         }
         return out;
     }

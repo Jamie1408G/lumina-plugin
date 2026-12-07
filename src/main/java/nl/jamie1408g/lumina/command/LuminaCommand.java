@@ -1786,7 +1786,7 @@ public final class LuminaCommand implements TabExecutor {
                 case "fares", "fare" -> Cmd.filter(args[1], "set");
                 case "pilot" -> Cmd.filter(args[1], "status", "start", "extend", "stop", "price");
                 case "transport" -> Cmd.filter(args[1], "status", "from", "spot");
-                case "walkway", "walkways", "escalator", "escalators" -> Cmd.filter(args[1], "from", "to", "speed", "reverse", "show", "remove", "list");
+                case "walkway", "walkways", "escalator", "escalators" -> Cmd.filter(args[1], "from", "to", "speed", "reverse", "remove", "list");
                 case "walkthrough", "tour", "tutorial" -> Cmd.filter(args[1], "skip");
                 case "district", "districts" -> Cmd.filter(args[1], "add", "remove", "list");
                 case "trips", "job", "questreset" -> Cmd.filter(plugin.storage().knownNames(), args[1]);
@@ -1803,7 +1803,7 @@ public final class LuminaCommand implements TabExecutor {
             return Cmd.filter(plugin.transport().spotNames(), args[3]);
         }
         if ((sub.equals("walkway") || sub.equals("walkways") || sub.equals("escalator") || sub.equals("escalators")) && args.length == 3
-                && List.of("speed", "reverse", "show", "remove").contains(args[1].toLowerCase(Locale.ROOT))) {
+                && List.of("speed", "reverse", "remove").contains(args[1].toLowerCase(Locale.ROOT))) {
             return Cmd.filter(plugin.walkways().names(), args[2]);
         }
         boolean entranceSub = sub.equals("entrance") || sub.equals("entrances");
