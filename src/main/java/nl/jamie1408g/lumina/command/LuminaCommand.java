@@ -169,6 +169,16 @@ public final class LuminaCommand implements TabExecutor {
             }
             case "fares", "fare" -> fares(sender, args);
             case "pilot" -> pilot(sender, args);
+            case "transport" -> {
+                if (check(sender, "lumina.admin.eco")) {
+                    plugin.transport().command(sender, args);
+                }
+            }
+            case "walkway", "walkways", "escalator", "escalators" -> {
+                if (check(sender, "lumina.admin")) {
+                    plugin.walkways().command(sender, args);
+                }
+            }
             case "update" -> {
                 if (check(sender, Updater.PERMISSION)) {
                     plugin.msg().send(sender, "update.checking");
@@ -1753,7 +1763,7 @@ public final class LuminaCommand implements TabExecutor {
         if (args.length == 1) {
             List<String> subs = new ArrayList<>(List.of("help", "where", "shop", "walkthrough", "planner"));
             if (sender.hasPermission("lumina.admin")) {
-                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "pilot", "update", "version", "job", "questreset", "exit", "entrance", "sign", "light"));
+                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "pilot", "transport", "walkway", "update", "version", "job", "questreset", "exit", "entrance", "sign", "light"));
             }
             return Cmd.filter(subs, args[0]);
         }
@@ -1775,11 +1785,26 @@ public final class LuminaCommand implements TabExecutor {
                 case "exit", "exits", "entrance", "entrances" -> Cmd.filter(args[1], "add", "link", "unlink", "remove", "list", "missing");
                 case "fares", "fare" -> Cmd.filter(args[1], "set");
                 case "pilot" -> Cmd.filter(args[1], "status", "start", "extend", "stop", "price");
+                case "transport" -> Cmd.filter(args[1], "status", "from", "spot");
+                case "walkway", "walkways", "escalator", "escalators" -> Cmd.filter(args[1], "from", "to", "speed", "reverse", "show", "remove", "list");
                 case "walkthrough", "tour", "tutorial" -> Cmd.filter(args[1], "skip");
                 case "district", "districts" -> Cmd.filter(args[1], "add", "remove", "list");
                 case "trips", "job", "questreset" -> Cmd.filter(plugin.storage().knownNames(), args[1]);
                 default -> List.of();
             };
+        }
+        if (sub.equals("transport") && args.length == 3 && args[1].equalsIgnoreCase("spot")) {
+            return Cmd.filter(args[2], "add", "remove", "list");
+        }
+        if (sub.equals("transport") && args.length == 3 && args[1].equalsIgnoreCase("from")) {
+            return Cmd.filter(args[2], "now", java.time.LocalDate.now(java.time.ZoneId.of("Europe/Amsterdam")).toString());
+        }
+        if (sub.equals("transport") && args.length == 4 && args[1].equalsIgnoreCase("spot") && args[2].equalsIgnoreCase("remove")) {
+            return Cmd.filter(plugin.transport().spotNames(), args[3]);
+        }
+        if ((sub.equals("walkway") || sub.equals("walkways") || sub.equals("escalator") || sub.equals("escalators")) && args.length == 3
+                && List.of("speed", "reverse", "show", "remove").contains(args[1].toLowerCase(Locale.ROOT))) {
+            return Cmd.filter(plugin.walkways().names(), args[2]);
         }
         boolean entranceSub = sub.equals("entrance") || sub.equals("entrances");
         if ((sub.equals("exit") || sub.equals("exits") || entranceSub) && args.length >= 3) {

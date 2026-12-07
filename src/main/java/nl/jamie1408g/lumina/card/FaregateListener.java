@@ -332,7 +332,7 @@ public final class FaregateListener implements Listener {
     }
 
     private void tapIn(Player player, PlayerData data, Station station, GateHandle gate) {
-        boolean pilot = plugin.pilot().mrtFree(); // the elytra pilot: the MRT is free
+        boolean pilot = plugin.pilot().mrtFree(); // the elytra pilot / the transport update: the MRT is free
         boolean pass = plugin.passes().active(player.getUniqueId());
         boolean free = !pass && plugin.jobs().freeTravel(player);
         long now = System.currentTimeMillis();
@@ -358,14 +358,14 @@ public final class FaregateListener implements Listener {
         data.setTappedIn(station.key(), now);
         plugin.storage().markDirty();
         gate.open();
-        plugin.msg().actionBar(player, pilot ? "pilot.tap-in-bar" : pass ? "gate.tap-in-pass-bar" : free ? "gate.tap-in-free-bar" : "gate.tap-in-bar",
+        plugin.msg().actionBar(player, pilot ? plugin.pilot().freeMsg("tap-in-bar") : pass ? "gate.tap-in-pass-bar" : free ? "gate.tap-in-free-bar" : "gate.tap-in-bar",
                 "station", station.name(), "balance", Money.format(data.balance()));
         playSuccess(player);
         visit(player, station);
     }
 
     private void tapOut(Player player, PlayerData data, Station station, GateHandle gate) {
-        boolean pilot = plugin.pilot().mrtFree(); // the elytra pilot: the MRT is free
+        boolean pilot = plugin.pilot().mrtFree(); // the elytra pilot / the transport update: the MRT is free
         boolean pass = !pilot && plugin.passes().active(player.getUniqueId());
         boolean free = !pilot && !pass && plugin.jobs().freeTravel(player);
         if (data.tappedIn() == null) {
@@ -418,13 +418,13 @@ public final class FaregateListener implements Listener {
         data.setTappedIn(null, 0);
         String fromName = entry == null ? "?" : entry.name();
         data.addHistory(time() + " | " + fromName + " > " + station.name() + " | "
-                + (pilot ? plugin.msg().get("pilot.history") : pass ? plugin.msg().get("pass.history") : free ? plugin.msg().get("gate.history-job")
+                + (pilot ? plugin.msg().get(plugin.pilot().freeMsg("history")) : pass ? plugin.msg().get("pass.history") : free ? plugin.msg().get("gate.history-job")
                 : rideHome ? plugin.msg().get("gate.history-ride-home") : "-" + Money.plain(fare)));
         plugin.storage().markDirty();
         gate.open();
         String balance = Money.format(data.balance());
         if (pilot) {
-            plugin.msg().actionBar(player, "pilot.tap-out-bar", "station", station.name(), "fare", Money.format(noted));
+            plugin.msg().actionBar(player, plugin.pilot().freeMsg("tap-out-bar"), "station", station.name(), "fare", Money.format(noted));
         } else if (pass) {
             plugin.msg().actionBar(player, "gate.tap-out-pass-bar", "station", station.name(), "fare", Money.format(noted));
         } else if (free) {

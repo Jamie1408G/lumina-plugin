@@ -87,8 +87,10 @@ public final class ElytraPilot implements Listener {
 
     public void load() {
         if (!file.exists()) {
-            // the first time this version runs: the pilot starts now
-            begin(DEFAULT_DAYS);
+            // the first time this version runs: the pilot starts now (not once the transport update has started)
+            if (!plugin.transport().active()) {
+                begin(DEFAULT_DAYS);
+            }
         } else {
             YamlConfiguration y = YamlConfiguration.loadConfiguration(file);
             active = y.getBoolean("active", false);
@@ -181,9 +183,30 @@ public final class ElytraPilot implements Listener {
         return active && System.currentTimeMillis() < end;
     }
 
-    /** Whether trips are free now. */
+    /** Whether trips are free now: during the pilot, and for good from the transport update on. */
     public boolean mrtFree() {
-        return running();
+        return running() || plugin.transport().freeTransit();
+    }
+
+    /** The message for a free trip: the pilot's while it runs, else the transport update's. */
+    public String freeMsg(String key) {
+        return (running() ? "pilot." : "transport.") + key;
+    }
+
+    /**
+     * The transport update has started: the pilot ends without a word (no "fares are back"), the
+     * counts are kept. Elytra flights in Lumina are then up to the transport rules.
+     */
+    public void endForTransportRules() {
+        if (!active) {
+            return;
+        }
+        active = false;
+        end = Math.min(end, System.currentTimeMillis());
+        paidFlight.clear();
+        save();
+        plugin.getLogger().info("Elytra pilot ended by the transport update: " + trips + " MRT trips by " + riders.size()
+                + " players, " + flights + " elytra flights by " + pilots.size() + " players.");
     }
 
     public long price() {
@@ -268,6 +291,7 @@ public final class ElytraPilot implements Listener {
      * {@code firstEver}: the player had never finished a trip before.
      */
     public void recordTrip(Player player, boolean firstEver) {
+        plugin.transport().recordTrip(player);
         if (!running()) {
             return;
         }
@@ -340,6 +364,9 @@ public final class ElytraPilot implements Listener {
 
     /** Twice a second: flights that come into Lumina from outside pay too; the pilot ends on time. */
     private void tick() {
+        if (active && plugin.transport().active()) {
+            endForTransportRules();
+        }
         if (active && System.currentTimeMillis() >= end) {
             finish();
         }

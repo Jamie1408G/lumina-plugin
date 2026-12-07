@@ -67,6 +67,8 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
     private PlannerMenu planner;
     private PassManager passes;
     private nl.jamie1408g.lumina.pilot.ElytraPilot pilot;
+    private nl.jamie1408g.lumina.pilot.TransportRules transport;
+    private nl.jamie1408g.lumina.pilot.Walkways walkways;
     private LagMonitor lag;
     private DatapackGuard datapacks;
     private SignageManager signs;
@@ -125,8 +127,12 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         properties.load();
         city = new CityManager(this);
         city.load();
+        transport = new nl.jamie1408g.lumina.pilot.TransportRules(this);
+        transport.load();
         pilot = new nl.jamie1408g.lumina.pilot.ElytraPilot(this);
         pilot.load();
+        walkways = new nl.jamie1408g.lumina.pilot.Walkways(this);
+        walkways.load();
         shop = new ShopManager(this);
         shop.load();
         updater = new Updater(this);
@@ -182,6 +188,8 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(lag, this);
         Bukkit.getPluginManager().registerEvents(signs, this);
         Bukkit.getPluginManager().registerEvents(pilot, this);
+        Bukkit.getPluginManager().registerEvents(transport, this);
+        Bukkit.getPluginManager().registerEvents(walkways, this);
 
         register("lumina", new LuminaCommand(this));
         register("route", new RouteCommand(this));
@@ -246,6 +254,12 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         }
         if (pilot != null) {
             pilot.stop();
+        }
+        if (transport != null) {
+            transport.stop();
+        }
+        if (walkways != null) {
+            walkways.stop();
         }
         if (storage != null) {
             storage.saveNow();
@@ -357,6 +371,16 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
 
     public PlannerMenu planner() {
         return planner;
+    }
+
+    /** The transport update: elytras in Lumina only at launch spots, no speed powers in Lumina, the MRT free. */
+    public nl.jamie1408g.lumina.pilot.TransportRules transport() {
+        return transport;
+    }
+
+    /** Escalators and moving walkways. */
+    public nl.jamie1408g.lumina.pilot.Walkways walkways() {
+        return walkways;
     }
 
     /** The elytra pilot (elytra flights in Lumina cost LumiCoins, the MRT is free). */
