@@ -119,7 +119,7 @@ public final class RouteCommand implements TabExecutor {
         plugin.msg().line(sender, "route.header", "from", from.name(), "to", to.name());
         plugin.msg().line(sender, "route.summary", "distance", Cmd.distance(route.distance()),
                 "stops", route.stops(), "transfers", route.transfers(), "time", Cmd.duration(seconds),
-                "fare", plugin.pilot().mrtFree() ? plugin.msg().get("pilot.route-fare") : Money.format(fare));
+                "fare", plugin.pilot().mrtFree() ? plugin.msg().get(plugin.pilot().freeMsg("route-fare")) : Money.format(fare));
         if (from.place() != null) {
             plugin.msg().line(sender, "route.start-at", "station", route.from().name(), "place", from.place().name());
             var entrance = route.from().entranceFor(from.place());

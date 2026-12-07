@@ -108,10 +108,10 @@ public final class LrtFareListener implements Listener {
             return;
         }
         if (plugin.pilot().mrtFree()) {
-            // The elytra pilot: rides are free.
+            // The elytra pilot / the transport update: rides are free.
             begin(player, new Ride(station, Pay.FREE, 0, now), station);
             plugin.gates().playSuccess(player);
-            plugin.msg().actionBar(player, "pilot.lrt-bar", "station", station.name());
+            plugin.msg().actionBar(player, plugin.pilot().freeMsg("lrt-bar"), "station", station.name());
             return;
         }
         if (plugin.passes().active(player.getUniqueId())) {
