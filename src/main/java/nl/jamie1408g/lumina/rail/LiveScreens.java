@@ -25,10 +25,12 @@ import java.util.Map;
 
 /**
  * Live door screens (DRMDs): what {@link DrmdLayout} works out from the stations in network.yml,
- * drawn on each screen of a car with text displays: lines of glyphs in the pack's DRMD fonts (Noto
- * Sans text, rounded pills and boxes, door icons, arrows) and plain coloured rectangles (a space
- * with a background). They only exist for players close to the car. The arrow and the grey line on
- * the route map are slid by the client between updates, so they move smoothly.
+ * drawn on each screen of a car with text displays: lines of glyphs in the pack's DRMD font (Noto
+ * Sans text, rounded pills and boxes, door icons, arrows) and plain coloured rectangles (the font's
+ * solid square, stretched). All of it is one font that fits one sheet, and no display has a
+ * background, so the game draws all the screens in one go. They only exist for players close to
+ * the car. The arrow and the grey line on the route map are slid by the client between updates, so
+ * they move smoothly.
  */
 final class LiveScreens {
 
@@ -40,9 +42,9 @@ final class LiveScreens {
     private static final double BASE = 0.0003, LAYER = 0.0002;
     /** Ticks between the places sent for the moving arrow; the client glides in between. */
     static final int MOVE_TICKS = 10;
-    private static final Component SPACE = Component.text(" ");
-    private static final Key REGULAR = Key.key(DrmdFont.REGULAR);
-    private static final Key BOLD = Key.key(DrmdFont.BOLD);
+    private static final Key FONT = Key.key(DrmdFont.REGULAR);
+    /** A plain rectangle: the font's solid square, stretched to the rectangle and coloured. */
+    private static final String SOLID = String.valueOf(DrmdFont.SOLID);
 
     /** One screen on a car: where it is (in the screen part's display, turned like item models) and its displays. */
     static final class Screen {
@@ -339,10 +341,9 @@ final class LiveScreens {
                     x = at;
                     w = DrmdLayout.W - at;
                 }
-                double sx = Math.max(1e-4, w * px / 0.125), sy = e.h * px / 0.275;
-                f.setText(SPACE);
-                f.setTextStyle(0xFF000000 | e.bg, 10000, false, 0);
-                place(f, sc, base, rot, x + 2 * w / 5, e.y + e.h, e.layer, new Vec3(sx, sy, 1), px);
+                place(f, sc, base, rot, x + 0.45 * w, e.y + e.h, e.layer, rectScale(w, e.h, px), px);
+                f.setText(solid(e.bg));
+                f.setTextStyle(0, 10000, false, 0);
             } else {
                 double u = e.u;
                 double x = e.x;
@@ -379,18 +380,34 @@ final class LiveScreens {
     }
 
     static Component component(El e, int color) {
+        // everything in the one DRMD font (bold on its own characters), so the game draws a whole
+        // screen in one go instead of once per font sheet
         TextComponent.Builder b = Component.text();
         for (DrmdLayout.Run r : e.runs) {
-            b.append(Component.text(r.text(), TextColor.color(color < 0 ? r.color() : color)).font(r.bold() ? BOLD : REGULAR));
+            b.append(Component.text(r.bold() ? DrmdFont.bold(r.text()) : r.text(), TextColor.color(color < 0 ? r.color() : color)).font(FONT));
         }
         return b.build();
+    }
+
+    /**
+     * A plain rectangle in a colour: the font's solid square (the whole 10 unit line high, 10 wide,
+     * advance 11). Placed with {@link #rectScale} at the rectangle's left edge + 0.45 of its width
+     * and its bottom: the pen starts at 1 - 11/2 = -4.5 units, the line's bottom is the origin.
+     */
+    static Component solid(int rgb) {
+        return Component.text(SOLID, TextColor.color(rgb & 0xFFFFFF)).font(FONT);
+    }
+
+    /** How much to stretch the solid square to w x h canvas pixels (px blocks each). */
+    static Vec3 rectScale(double w, double h, double px) {
+        return new Vec3(Math.max(1e-4, w * px / 0.25), Math.max(1e-4, h * px / 0.25), 1);
     }
 
     /** A doors-closing strip, red or (the glyph after it) pink. */
     static Component strip(El e, boolean red) {
         DrmdLayout.Run r = e.runs.get(0);
         String text = red ? r.text() : (char) (r.text().charAt(0) + 1) + r.text().substring(1);
-        return Component.text(text, TextColor.color(0xFFFFFF)).font(REGULAR);
+        return Component.text(text, TextColor.color(0xFFFFFF)).font(FONT);
     }
 
     /** A display's origin at a canvas point (pixels from the top left), on its layer. */
