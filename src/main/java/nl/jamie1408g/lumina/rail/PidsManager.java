@@ -45,7 +45,6 @@ public final class PidsManager implements Listener {
     private static final int POOL = 32;
     /** Distance from the wall per depth layer (blocks). */
     private static final double BASE = 0.004, LAYER = 0.004;
-    private static final Component SPACE = Component.text(" ");
 
     private final RailService rail;
     private final File file;
@@ -373,9 +372,9 @@ public final class PidsManager implements Listener {
             }
             El e = els.get(i);
             if (e.rect) {
-                f.setText(SPACE);
-                f.setTextStyle(0xFF000000 | e.bg, 10000, false, 0);
-                place(f, e.x + 2 * e.w / 5, e.y + e.h, e.layer, new Vec3(Math.max(1e-4, e.w * px / 0.125), e.h * px / 0.275, 1), px, h);
+                f.setText(LiveScreens.solid(e.bg));
+                f.setTextStyle(0, 10000, false, 0);
+                place(f, e.x + 0.45 * e.w, e.y + e.h, e.layer, LiveScreens.rectScale(e.w, e.h, px), px, h);
             } else {
                 double s = e.u * px / 0.025;
                 f.setText(LiveScreens.component(e));

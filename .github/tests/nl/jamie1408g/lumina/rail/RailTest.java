@@ -616,6 +616,14 @@ public class RailTest {
             w += DrmdFont.advance(ch, true);
         }
         check(w == DrmdFont.width("Civic Skyline", true) && w > 200, "text widths in the DRMD font (" + w + " units)");
+        // bold text is on its own characters in the one font: every letter moves, shapes and spaces don't
+        String bd = DrmdFont.bold("Civic Skyline 2" + DrmdFont.PILL_LEFT + DrmdFont.BACK);
+        boolean moved = bd.length() == 17 && bd.charAt(15) == DrmdFont.PILL_LEFT && bd.charAt(16) == DrmdFont.BACK;
+        for (int i = 0; i < 15; i++) {
+            moved &= bd.charAt(i) >= '\uE200' && bd.charAt(i) <= '\uE2FF';
+        }
+        check(moved && DrmdFont.bold("Ab").charAt(0) != DrmdFont.bold("Ab").charAt(1), "bold letters have their own characters in the DRMD font");
+        check(DrmdFont.advance(DrmdFont.SOLID, false) == 11, "the solid square is 10 wide (advance 11)");
         // the door arrows flash red / pink every 7 ticks, starting red
         TrainSpec sp = TrainSpec.placeholder();
         check(sp.closingArrowsRed(0) && !sp.closingArrowsRed(7 / 20.0) && sp.closingArrowsRed(14 / 20.0), "door arrows flash red and pink");
