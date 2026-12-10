@@ -48,15 +48,35 @@ import java.util.Map;
 public final class Mart implements Listener {
 
     /** One thing on a shelf: what, how many per purchase, the price, and how many the shelf holds. */
-    public record Goods(Material material, int amount, double price, int stock) {
+    public record Goods(Material material, int amount, double price, int stock, String name) {
+        /** "4 Onigiri" or "16 Torch". */
+        public String label() {
+            String base = name != null ? name : Character.toUpperCase(material.name().charAt(0))
+                    + material.name().substring(1).toLowerCase(Locale.ROOT).replace('_', ' ');
+            return amount + " " + base;
+        }
     }
+
+    /** Konbini names for vanilla food and drink (the item gets this name). */
+    private static final Map<Material, String> NAMES = Map.ofEntries(
+            Map.entry(Material.BREAD, "Melon pan"), Map.entry(Material.COOKED_CHICKEN, "Karaage"),
+            Map.entry(Material.BAKED_POTATO, "Curry puff"), Map.entry(Material.COOKED_BEEF, "Beef bento"),
+            Map.entry(Material.PUMPKIN_PIE, "Egg tart"), Map.entry(Material.COOKED_SALMON, "Salmon onigiri"),
+            Map.entry(Material.GOLDEN_CARROT, "Nasi lemak"), Map.entry(Material.COOKIE, "Pocky"),
+            Map.entry(Material.DRIED_KELP, "Seaweed snack"), Map.entry(Material.SWEET_BERRIES, "Gummies"),
+            Map.entry(Material.MELON_SLICE, "Melon bar"), Map.entry(Material.GLOW_BERRIES, "Mochi"),
+            Map.entry(Material.CAKE, "Swiss roll"), Map.entry(Material.MILK_BUCKET, "Milk tea"),
+            Map.entry(Material.HONEY_BOTTLE, "Bubble tea"), Map.entry(Material.MUSHROOM_STEW, "Cup noodles"),
+            Map.entry(Material.BEETROOT_SOUP, "Laksa cup"), Map.entry(Material.RABBIT_STEW, "Ramen"),
+            Map.entry(Material.SUSPICIOUS_STEW, "Mystery soup"), Map.entry(Material.APPLE, "Apple"));
 
     public static final Map<String, List<Goods>> CATEGORIES = new LinkedHashMap<>();
 
     private static void add(String cat, Object... g) {
         List<Goods> list = new ArrayList<>();
         for (int i = 0; i < g.length; i += 4) {
-            list.add(new Goods((Material) g[i], (Integer) g[i + 1], ((Number) g[i + 2]).doubleValue(), (Integer) g[i + 3]));
+            list.add(new Goods((Material) g[i], (Integer) g[i + 1], ((Number) g[i + 2]).doubleValue(), (Integer) g[i + 3],
+                    NAMES.get((Material) g[i])));
         }
         CATEGORIES.put(cat, list);
     }
@@ -119,13 +139,18 @@ public final class Mart implements Listener {
      * (bottom centre), for shelves drawn by a Lumissentials model. Used by the hangout prebuilt.
      */
     public boolean addShelf(Location at, String category) {
+        return addShelf(at, category, 2.05f);
+    }
+
+    /** Like {@link #addShelf(Location, String)} with the height of the box (a low gondola, a tall cooler). */
+    public boolean addShelf(Location at, String category, float height) {
         String cat = category.toLowerCase(Locale.ROOT);
         if (!CATEGORIES.containsKey(cat) || at.getWorld() == null) {
             return false;
         }
         at.getWorld().spawn(at, Interaction.class, i -> {
             i.setInteractionWidth(1.05f);
-            i.setInteractionHeight(2.05f);
+            i.setInteractionHeight(height);
             i.setResponsive(true);
             i.setPersistent(true);
             i.addScoreboardTag("lumina_mart_shelf");
@@ -239,8 +264,7 @@ public final class Mart implements Listener {
             List<String> lore = new ArrayList<>(Menus.lore(s[i] > 0
                     ? plugin.msg().get("mart.entry", "amount", g.amount(), "price", Money.format(Money.fromDouble(g.price())), "stock", s[i])
                     : plugin.msg().get("mart.sold-out", "minutes", minutesLeft(ts))));
-            ItemStack it = Menus.item(g.material(), "§f" + g.amount() + " " + pretty(g.material().name().toLowerCase(Locale.ROOT)
-                    .replace('_', ' ')), false, lore);
+            ItemStack it = Menus.item(g.material(), "§f" + g.label(), false, lore);
             it.setAmount(Math.max(1, Math.min(g.material().getMaxStackSize(), g.amount())));
             m.inventory.setItem(i, it);
         }
@@ -309,7 +333,7 @@ public final class Mart implements Listener {
         }
         long price = Money.fromDouble(g.price());
         long balance = plugin.economy().balance(p.getUniqueId());
-        String label = g.amount() + " " + g.material().name().toLowerCase(Locale.ROOT).replace('_', ' ');
+        String label = g.label();
         if (balance < price) {
             plugin.msg().send(p, "mart.too-expensive", "item", label, "price", Money.format(price), "balance", Money.format(balance));
             return;
@@ -321,7 +345,15 @@ public final class Mart implements Listener {
         if (!plugin.economy().withdraw(p.getUniqueId(), price, "lumi mart " + g.material().name().toLowerCase(Locale.ROOT))) {
             return;
         }
-        p.getInventory().addItem(new ItemStack(g.material(), g.amount()));
+        ItemStack bought = new ItemStack(g.material(), g.amount());
+        if (g.name() != null) {
+            org.bukkit.inventory.meta.ItemMeta meta = bought.getItemMeta();
+            if (meta != null) {
+                meta.setDisplayName("§f" + g.name());
+                bought.setItemMeta(meta);
+            }
+        }
+        p.getInventory().addItem(bought);
         s[slot]--;
         save(ts, s);
         plugin.storage().markDirty();
