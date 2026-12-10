@@ -242,6 +242,23 @@ gallery:
 parkour:
   daily-reward: 10
 
+# Lumina Sports (/sports, /lumina sports): sizes in blocks, and LumiCoins for the first finished
+# game of each sport each day.
+sports:
+  daily-reward: 10
+  bowling:
+    length: 18     # foul line to the back row of pins
+    width: 2       # between the gutters
+  baseball:
+    fence: 60      # home plate to the fence
+  tennis:
+    length: 24
+    width: 9
+    games: 2       # games to win the match
+    bot-skill: 0.85
+  boxing:
+    size: 6
+
 # Sitting on stairs and bottom slabs (right-click with an empty hand).
 chairs:
   enabled: true

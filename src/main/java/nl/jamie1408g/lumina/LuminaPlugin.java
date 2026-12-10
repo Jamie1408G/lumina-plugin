@@ -69,6 +69,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
     private nl.jamie1408g.lumina.zoo.Zoo zoo;
     private nl.jamie1408g.lumina.city.Chairs chairs;
     private nl.jamie1408g.lumina.shop.PlayerShops playerShops;
+    private nl.jamie1408g.lumina.sports.Sports sports;
     private Updater updater;
     private JourneyGuide guide;
     private PlannerMenu planner;
@@ -151,6 +152,8 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         zoo = new nl.jamie1408g.lumina.zoo.Zoo(this);
         chairs = new nl.jamie1408g.lumina.city.Chairs(this);
         playerShops = new nl.jamie1408g.lumina.shop.PlayerShops(this);
+        sports = new nl.jamie1408g.lumina.sports.Sports(this);
+        sports.load();
         shop.load();
         updater = new Updater(this);
         updater.load();
@@ -204,6 +207,8 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(chairs, this);
         Bukkit.getPluginManager().registerEvents(playerShops, this);
         parkour.start();
+        Bukkit.getPluginManager().registerEvents(sports, this);
+        sports.start();
         Bukkit.getPluginManager().registerEvents(updater, this);
         Bukkit.getPluginManager().registerEvents(guide, this);
         Bukkit.getPluginManager().registerEvents(planner, this);
@@ -229,6 +234,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         register("build", new nl.jamie1408g.lumina.build.BuildCommand(this));
         register("events", new nl.jamie1408g.lumina.command.EventsCommand(this));
         register("gallery", new nl.jamie1408g.lumina.command.GalleryCommand(this));
+        register("sports", new nl.jamie1408g.lumina.command.SportsCommand(this));
         if (rail != null) {
             register("railway", new nl.jamie1408g.lumina.rail.RailCommand(rail));
         }
@@ -260,6 +266,9 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         }
         if (chairs != null) {
             chairs.clear(); // everyone stands up, no seats left behind
+        }
+        if (sports != null) {
+            sports.stop(); // games end, balls and pins go, sports gear is taken back
         }
         if (events != null) {
             events.stop();
@@ -393,6 +402,10 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
 
     public nl.jamie1408g.lumina.games.Parkour parkour() {
         return parkour;
+    }
+
+    public nl.jamie1408g.lumina.sports.Sports sports() {
+        return sports;
     }
 
     public nl.jamie1408g.lumina.zoo.Zoo zoo() {

@@ -12,6 +12,7 @@ Eén plugin voor Minecraft Lumina (Spigot/Paper/Purpur 1.21.x, getest tegen de 1
 - **Woningen**: appartementen kopen en verkopen met LumiCoins via een menu (geen commando's nodig), met optionele bescherming.
 - **Handelshal**: dorpelingen waar elke ruil LumiCoins kost.
 - **Community**: fan art (map art) en builds posten, liken en bekijken (`/gallery`).
+- **Lumina Sports** (zoals Wii Sports): bowlen, golf, honkbal, tennis en boksen (`/sports`).
 - **Parkour**, **dierentuin en kinderboerderij**, **zitten op trappen en halve blokken**, **eigen winkels** met kisten, en **side bases** (plots bij Lumina).
 - **Lumina Railway**: eigen treinen in plaats van TrainCarts, gebouwd zoals de MTR mod (rails tussen nodes met vloeiende bochten, perrons, opstelsporen, depots en routes, treinen die zelf rijden), met extra's zoals de Joban Client Mod (PIDS, omroepberichten, perrondeuren). Zie *Lumina Railway*.
 
@@ -264,6 +265,20 @@ Spelers delen hun fan art en builds. `/gallery` of een `[Gallery]`-bord opent he
 - **Post your build** (ga bij je build staan) en **Post your fan art** (houd je map art vast): titel typen, staf keurt het goed.
 - Staf (`lumina.admin.gallery`) ziet **To review**: klik = goedkeuren, rechtsklik = afwijzen, shift-klik = erheen. De maker krijgt dan 10 LumiCoins (`gallery.reward`).
 - **Galerijlijsten:** hang lege item frames op in de community-ruimte, kijk ernaar en doe `/lumina gallery frame`. Goedgekeurde fan art hangt er vanzelf in, met titel en maker; niemand kan hem pakken of draaien. Maker of staf kan een post weghalen (shift + rechtsklik).
+
+## Lumina Sports (Wii Sports)
+
+Vijf sporten, gespeeld met rechtsklik (krachtmeter) en linksklik (zwaaien). Spelers rechtsklikken een bord met `[Bowling]`, `[Golf]`, `[Baseball]`, `[Tennis]` of `[Boxing]` en de naam van de plek op regel 2, krijgen de bal, club, knuppel, racket of handschoenen zolang ze spelen (geen vrij vak: "maak een vak vrij"), en geven die vanzelf terug als het spel klaar is, ze weglopen, uitloggen of `/sports leave` doen. `/sports` (of een `[Sports]`-bord) toont alle plekken met de weg ernaartoe. Het eerste spel van elke sport per dag levert 10 LumiCoins op (`sports.daily-reward`).
+
+| Sport | Plek maken (staf: ga staan en kijk de goede kant op) | Spelen |
+|---|---|---|
+| **Bowlen** | `/lumina sports bowling create <naam>` op de foutlijn, kijkend naar de kegels. De kegels staan 18 blokken verder op een baan van 2 breed (`sports.bowling.length/width`): bouw de baan en goten zo. | Ga op de lijn staan waar je wilt loslaten, kijk waarheen, rechtsklik (krachtmeter), rechtsklik nog eens. Draai je hoofd vlak na de worp voor effect (de bal draait af). 10 frames met strikes en spares, scorekaart rechts. |
+| **Golf** | `/lumina sports golf create <baan>`, dan op elke tee `/lumina sports golf <baan> tee 1` en in elke hole `/lumina sports golf <baan> cup 1 3` (par 3). | Loop naar je bal, kijk, rechtsklik twee keer. Naar beneden kijken = putten, omhoog = chip of drive. Zand remt, groen (wol/mos) rolt door, water of eraf = 1 strafslag. Na 10 slagen ga je door. |
+| **Honkbal** | `/lumina sports baseball create <naam>` op de thuisplaat, kijkend naar de werper (18 blokken). Hek op 60 blokken (`sports.baseball.fence`). | Home-run derby: 10 worpen, linksklik om te slaan. Op tijd = ver; te vroeg naar links, te laat naar rechts; omhoog kijken = hoger. |
+| **Tennis** | `/lumina sports tennis create <naam>` midden op het net, kijkend naar één helft. Baan 24 × 9 (`sports.tennis.*`). | Met z'n tweeën, of alleen tegen **Lumi Bot** (na 20 s wachten, of klik het bord nog een keer). Linksklik als de bal dichtbij is; omhoog kijken = lob. Echte telling (15-30-40, deuce), wie 2 games wint. |
+| **Boksen** | `/lumina sports boxing create <naam>` midden in de ring (6 × 6, `sports.boxing.size`). | Met z'n tweeën: 3 rondes van 40 s, elke stoot die raakt is een punt, sprinten = harde stoot (2 punten), sneaken = dekking. Niemand raakt gewond. Alleen: 30 s op de bokszak. |
+
+Tennis en boksen wachten 20 seconden op een tweede speler. Er speelt één spel tegelijk per plek; `/lumina sports list` en `/lumina sports remove <naam>` voor staf.
 
 ## Parkour
 

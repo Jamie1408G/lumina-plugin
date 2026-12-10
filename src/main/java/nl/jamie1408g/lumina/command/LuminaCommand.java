@@ -214,6 +214,11 @@ public final class LuminaCommand implements TabExecutor {
                     plugin.parkour().command(player, args);
                 }
             }
+            case "sports", "sport" -> {
+                if (check(sender, "lumina.admin.city") && sender instanceof Player player) {
+                    plugin.sports().command(player, args);
+                }
+            }
             case "zoo" -> {
                 if (check(sender, "lumina.admin.city") && sender instanceof Player player) {
                     plugin.zoo().command(player, args);
@@ -1876,7 +1881,7 @@ public final class LuminaCommand implements TabExecutor {
         if (args.length == 1) {
             List<String> subs = new ArrayList<>(List.of("help", "where", "shop", "walkthrough", "planner"));
             if (sender.hasPermission("lumina.admin")) {
-                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "pilot", "transport", "walkway", "update", "version", "job", "questreset", "exit", "entrance", "sign", "light", "tax", "trader", "gallery", "parkour", "zoo"));
+                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "pilot", "transport", "walkway", "update", "version", "job", "questreset", "exit", "entrance", "sign", "light", "tax", "trader", "gallery", "parkour", "zoo", "sports"));
             }
             return Cmd.filter(subs, args[0]);
         }
