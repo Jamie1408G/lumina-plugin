@@ -168,7 +168,7 @@ public class RailTest {
     /**
      * The Wuhan trains (lumina_wuhan pack): a door leaf <car>_door_<left|right>_<pos|neg> has role
      * door-<left|right><+|->, a door lamp <car>_lamp_<side>[_lit] role lamp-<side>, every car has the DRMD screens and
-     * the T251's door lamps (lamp-/closing-<side> at both doors, yaw 180 on the right) and indicator, head and tail lights
+     * the T251's door lamps (lamp-/closing-<side> at both doors, yaw 180 on the right), no indicator, head and tail lights
      * light-front / light-rear, the far look role far; every part is on the car its name says, made at a
      * quarter size (scale 4, y 1.75).
      */
@@ -224,7 +224,7 @@ public class RailTest {
                                 t + " " + c + " car has the T251's door lamps at " + z + " " + side);
                     }
                 }
-                check(yml.contains("model: \"lumina_wuhan:" + t + "/indicator\", cars: " + c + ", role: indicator,"), t + " " + c + " car has the indicator");
+                check(!yml.contains("lumina_wuhan:" + t + "/indicator"), t + " has no outside indicator");
             }
         }
     }
