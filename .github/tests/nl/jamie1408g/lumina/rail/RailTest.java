@@ -23,6 +23,7 @@ public class RailTest {
         marking();
         doorSides();
         wuhanParts();
+        plugDoors();
         sight();
         boards();
         smoothStops();
@@ -214,6 +215,17 @@ public class RailTest {
                 check(doors.getOrDefault(t + " " + c, 0) == 4, t + " " + c + " car has its 4 door leaf models " + doors);
             }
         }
+    }
+
+    /** Plug doors: out of the body at the start of the slide, all the way out from door-plug-at, never with 0. */
+    static void plugDoors() {
+        TrainSpec s = new TrainSpec("plug");
+        check(s.plugOut(0.5) == 0, "no door-plug: the leaves only slide");
+        s.doorPlug = 0.066;
+        s.doorPlugAt = 0.08;
+        check(s.plugOut(0) == 0, "shut: in the body");
+        check(Math.abs(s.plugOut(0.04) - 0.033) < 1e-9, "half way out at half of door-plug-at (" + s.plugOut(0.04) + ")");
+        check(s.plugOut(0.08) == 0.066 && s.plugOut(1) == 0.066, "all the way out from door-plug-at on");
     }
 
     /** Text displays per train screen (LiveScreens.POOL). */

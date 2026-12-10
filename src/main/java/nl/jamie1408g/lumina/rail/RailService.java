@@ -210,6 +210,8 @@ public final class RailService {
                 s.flareBrake = Math.max(0.05, c.getDouble("flare-brake", 0.3));
                 s.doorWidth = c.getDouble("door-width", 1.6);
                 s.doorSlide = c.getDouble("door-slide", s.doorWidth / 2);
+                s.doorPlug = Math.max(0, c.getDouble("door-plug", 0));
+                s.doorPlugAt = Math.max(0.001, Math.min(1, c.getDouble("door-plug-at", 0.08)));
                 s.doorMoveSeconds = Math.max(0.5, c.getDouble("door-move-seconds", 3));
                 s.doorWarnSeconds = Math.max(0, c.getDouble("door-warn-seconds", 3));
                 s.gangways = c.getBoolean("gangways", true);
