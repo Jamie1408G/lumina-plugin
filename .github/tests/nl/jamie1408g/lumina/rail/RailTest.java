@@ -22,6 +22,7 @@ public class RailTest {
         screens();
         marking();
         doorSides();
+        wuhanParts();
         sight();
         boards();
         smoothStops();
@@ -161,6 +162,58 @@ public class RailTest {
         // 8 door leaves and 8 lamps (lit, flashing) per car
         check(checked.getOrDefault("front", 0) == 16 && checked.getOrDefault("middle", 0) == 16 && checked.getOrDefault("back", 0) == 16,
                 "door leaves and lamps of every car checked " + checked);
+    }
+
+    /**
+     * The Wuhan trains (lumina_wuhan pack): a door leaf <car>_door_<left|right>_<pos|neg> has role
+     * door-<left|right><+|->, a door lamp <car>_lamp_<side>[_lit] role lamp-<side>, head and tail lights
+     * light-front / light-rear, the far look role far; every part is on the car its name says, made at a
+     * quarter size (scale 4, y 1.75).
+     */
+    static void wuhanParts() {
+        String yml;
+        try {
+            yml = new String(java.nio.file.Files.readAllBytes(java.nio.file.Path.of("src/main/resources/railway.yml")));
+        } catch (java.io.IOException e) {
+            check(false, "read railway.yml: " + e);
+            return;
+        }
+        java.util.regex.Pattern line = java.util.regex.Pattern.compile(
+                "model: \"lumina_wuhan:(e11s|l11s)/(front|middle|back)_(\\w+)\", cars: (\\w+)(?:, role: ([\\w+-]+))?");
+        Map<String, Integer> doors = new HashMap<>();
+        for (String l : yml.split("\n")) {
+            java.util.regex.Matcher m = line.matcher(l);
+            if (!m.find()) {
+                continue;
+            }
+            String train = m.group(1), car = m.group(2), name = m.group(3), role = m.group(5) == null ? "" : m.group(5);
+            String where = train + " " + car + "_" + name;
+            check(car.equals(m.group(4)), where + " is on the " + car + " car");
+            check(l.contains("scale: 4, y: 1.75"), where + " is made at a quarter size");
+            String want;
+            java.util.regex.Matcher d = java.util.regex.Pattern.compile("door_(left|right)_(pos|neg)").matcher(name);
+            java.util.regex.Matcher lamp = java.util.regex.Pattern.compile("lamp_(left|right)(_lit)?").matcher(name);
+            if (d.matches()) {
+                want = "door-" + d.group(1) + (d.group(2).equals("pos") ? "+" : "-");
+                doors.merge(train + " " + car, 1, Integer::sum);
+            } else if (lamp.matches()) {
+                want = "lamp-" + lamp.group(1);
+            } else if (name.equals("light_front_lit")) {
+                want = "light-front";
+            } else if (name.equals("light_rear_lit")) {
+                want = "light-rear";
+            } else if (name.equals("far")) {
+                want = "far";
+            } else {
+                want = "";
+            }
+            check(role.equals(want), where + " has role " + (want.isEmpty() ? "(none)" : want) + ", not " + role);
+        }
+        for (String t : new String[] {"e11s", "l11s"}) {
+            for (String c : new String[] {"front", "middle", "back"}) {
+                check(doors.getOrDefault(t + " " + c, 0) == 4, t + " " + c + " car has its 4 door leaf models " + doors);
+            }
+        }
     }
 
     /** Text displays per train screen (LiveScreens.POOL). */

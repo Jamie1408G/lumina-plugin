@@ -8,7 +8,7 @@
 
 # Goes up when this file changes in a new version: an older railway.yml is then put aside as
 # railway-old.yml and replaced by the new one. Leave it as it is.
-config-version: 6
+config-version: 7
 
 enabled: true
 
@@ -24,6 +24,8 @@ detail-distance: 32
 hide-unseen-trains: true
 
 # The train new depots get. "placeholder" is a plain block train that is always there.
+# Also: e11s (Wuhan E11) and l11s (Wuhan Line 11 driverless), 3 short cars each; they need the
+# Lumina_Wuhan resource pack next to Lumissentials.
 default-train: t251
 
 rails:
@@ -326,3 +328,144 @@ trains:
       - {item: structure_void, model: "smrt_t251:t251/split/bogie_solid", cars: back, yaw: 180, anchor: back-bogie}  # bogie_front
       - {item: structure_void, model: "smrt_t251:t251/split/bogie_solid", cars: back, yaw: 180, anchor: front-bogie}  # bogie_rear
       - {item: structure_void, model: screen, role: screen, cars: back, brightness: 15, yaw: 180}  # drmd screens
+
+  e11s:
+    name: "Wuhan E11 (2-door short)"
+    # Wuhan Metro Line 5 E11 driverless train, short 2-door cars, converted from lanoel's Wuhan Rail Transit add-on (MTR mod)
+    # (models in the Lumina_Wuhan pack, namespace lumina_wuhan). 10 blocks from car to car like in
+    # the MTR mod: 9.5-block cars and a 0.5 gangway, bogies 5.6 apart, two door sets per side at
+    # +-2.5 (where the T251's are, so the same PSDs fit), doors slide 0.8125 in 3 s. The models are
+    # made at a quarter of their size: every part has scale 4 and y 1.75 (and the cab cars
+    # z +-0.3846: their noses are moved into the model's 3-block limit).
+    cars: 3
+    car-length: 9.5
+    gap: 0.5
+    width: 2.94
+    height: 3.75
+    floor-height: 1.0
+    wheel-height: -0.031
+    interior-light: 12
+    bogie-inset: 1.94
+    max-speed: 100
+    acceleration: 1.0
+    deceleration: 1.0
+    brake-blending: 0.8
+    flare-speed: 9
+    flare-brake: 0.3
+    doors: [-2.5, 2.5]
+    door-width: 1.75
+    door-slide: 0.8125
+    door-move-seconds: 3
+    door-warn-seconds: 3
+    gangways: true
+    parts:
+      # ---- front car
+      - {item: structure_void, model: "lumina_wuhan:e11s/front_far", cars: front, role: far, scale: 4, y: 1.75, z: 0.3846}
+      - {item: structure_void, model: "lumina_wuhan:e11s/front_solid", cars: front, scale: 4, y: 1.75, z: 0.3846}  # 37269 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/front_lit", cars: front, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 174 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/front_door_left_pos", cars: front, role: door-left+, scale: 4, y: 1.75, z: 0.3846}  # 792 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/front_door_left_neg", cars: front, role: door-left-, scale: 4, y: 1.75, z: 0.3846}  # 766 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/front_door_right_pos", cars: front, role: door-right+, scale: 4, y: 1.75, z: 0.3846}  # 766 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/front_door_right_neg", cars: front, role: door-right-, scale: 4, y: 1.75, z: 0.3846}  # 792 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/front_glass", cars: front, scale: 4, y: 1.75, z: 0.3846}  # 24 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/front_lamp_left", cars: front, role: lamp-left, scale: 4, y: 1.75, z: 0.3846}  # 104 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/front_lamp_left_lit", cars: front, role: lamp-left, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 588 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/front_lamp_right", cars: front, role: lamp-right, scale: 4, y: 1.75, z: 0.3846}  # 104 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/front_lamp_right_lit", cars: front, role: lamp-right, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 588 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/front_light_front_lit", cars: front, role: light-front, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 88 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/front_light_rear_lit", cars: front, role: light-rear, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 90 faces
+      # ---- middle car
+      - {item: structure_void, model: "lumina_wuhan:e11s/middle_far", cars: middle, role: far, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/middle_solid", cars: middle, scale: 4, y: 1.75}  # 33146 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/middle_lit", cars: middle, brightness: 15, scale: 4, y: 1.75}  # 60 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/middle_door_left_pos", cars: middle, role: door-left+, scale: 4, y: 1.75}  # 792 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/middle_door_left_neg", cars: middle, role: door-left-, scale: 4, y: 1.75}  # 766 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/middle_door_right_pos", cars: middle, role: door-right+, scale: 4, y: 1.75}  # 766 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/middle_door_right_neg", cars: middle, role: door-right-, scale: 4, y: 1.75}  # 792 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/middle_glass", cars: middle, scale: 4, y: 1.75}  # 24 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/middle_lamp_left", cars: middle, role: lamp-left, scale: 4, y: 1.75}  # 104 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/middle_lamp_left_lit", cars: middle, role: lamp-left, brightness: 15, scale: 4, y: 1.75}  # 588 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/middle_lamp_right", cars: middle, role: lamp-right, scale: 4, y: 1.75}  # 104 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/middle_lamp_right_lit", cars: middle, role: lamp-right, brightness: 15, scale: 4, y: 1.75}  # 588 faces
+      # ---- back car
+      - {item: structure_void, model: "lumina_wuhan:e11s/back_far", cars: back, role: far, scale: 4, y: 1.75, z: -0.3846}
+      - {item: structure_void, model: "lumina_wuhan:e11s/back_solid", cars: back, scale: 4, y: 1.75, z: -0.3846}  # 37365 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/back_lit", cars: back, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 174 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/back_door_left_pos", cars: back, role: door-left+, scale: 4, y: 1.75, z: -0.3846}  # 792 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/back_door_left_neg", cars: back, role: door-left-, scale: 4, y: 1.75, z: -0.3846}  # 766 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/back_door_right_pos", cars: back, role: door-right+, scale: 4, y: 1.75, z: -0.3846}  # 766 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/back_door_right_neg", cars: back, role: door-right-, scale: 4, y: 1.75, z: -0.3846}  # 792 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/back_glass", cars: back, scale: 4, y: 1.75, z: -0.3846}  # 24 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/back_lamp_left", cars: back, role: lamp-left, scale: 4, y: 1.75, z: -0.3846}  # 104 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/back_lamp_left_lit", cars: back, role: lamp-left, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 592 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/back_lamp_right", cars: back, role: lamp-right, scale: 4, y: 1.75, z: -0.3846}  # 104 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/back_lamp_right_lit", cars: back, role: lamp-right, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 592 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/back_light_front_lit", cars: back, role: light-front, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 88 faces
+      - {item: structure_void, model: "lumina_wuhan:e11s/back_light_rear_lit", cars: back, role: light-rear, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 90 faces
+  l11s:
+    name: "Wuhan Line 11 driverless (2-door short)"
+    # Wuhan Metro Line 11 train, driverless version with the E11 front, short 2-door cars, converted from lanoel's Wuhan Rail Transit add-on (MTR mod)
+    # (models in the Lumina_Wuhan pack, namespace lumina_wuhan). 10 blocks from car to car like in
+    # the MTR mod: 9.5-block cars and a 0.5 gangway, bogies 5.6 apart, two door sets per side at
+    # +-2.5 (where the T251's are, so the same PSDs fit), doors slide 0.8125 in 3 s. The models are
+    # made at a quarter of their size: every part has scale 4 and y 1.75 (and the cab cars
+    # z +-0.3846: their noses are moved into the model's 3-block limit).
+    cars: 3
+    car-length: 9.5
+    gap: 0.5
+    width: 2.94
+    height: 3.75
+    floor-height: 1.0
+    wheel-height: -0.031
+    interior-light: 12
+    bogie-inset: 1.94
+    max-speed: 100
+    acceleration: 1.0
+    deceleration: 1.0
+    brake-blending: 0.8
+    flare-speed: 9
+    flare-brake: 0.3
+    doors: [-2.5, 2.5]
+    door-width: 1.75
+    door-slide: 0.8125
+    door-move-seconds: 3
+    door-warn-seconds: 3
+    gangways: true
+    parts:
+      # ---- front car
+      - {item: structure_void, model: "lumina_wuhan:l11s/front_far", cars: front, role: far, scale: 4, y: 1.75, z: 0.3846}
+      - {item: structure_void, model: "lumina_wuhan:l11s/front_solid", cars: front, scale: 4, y: 1.75, z: 0.3846}  # 16625 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/front_lit", cars: front, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 447 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/front_door_left_pos", cars: front, role: door-left+, scale: 4, y: 1.75, z: 0.3846}  # 512 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/front_door_left_neg", cars: front, role: door-left-, scale: 4, y: 1.75, z: 0.3846}  # 520 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/front_door_right_pos", cars: front, role: door-right+, scale: 4, y: 1.75, z: 0.3846}  # 520 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/front_door_right_neg", cars: front, role: door-right-, scale: 4, y: 1.75, z: 0.3846}  # 512 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/front_glass", cars: front, scale: 4, y: 1.75, z: 0.3846}  # 16 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/front_lamp_left_lit", cars: front, role: lamp-left, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 792 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/front_lamp_right_lit", cars: front, role: lamp-right, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 792 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/front_light_front_lit", cars: front, role: light-front, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 202 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/front_light_rear_lit", cars: front, role: light-rear, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 194 faces
+      # ---- middle car
+      - {item: structure_void, model: "lumina_wuhan:l11s/middle_far", cars: middle, role: far, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/middle_solid", cars: middle, scale: 4, y: 1.75}  # 13154 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/middle_lit", cars: middle, brightness: 15, scale: 4, y: 1.75}  # 256 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/middle_door_left_pos", cars: middle, role: door-left+, scale: 4, y: 1.75}  # 512 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/middle_door_left_neg", cars: middle, role: door-left-, scale: 4, y: 1.75}  # 520 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/middle_door_right_pos", cars: middle, role: door-right+, scale: 4, y: 1.75}  # 520 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/middle_door_right_neg", cars: middle, role: door-right-, scale: 4, y: 1.75}  # 512 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/middle_glass", cars: middle, scale: 4, y: 1.75}  # 16 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/middle_lamp_left_lit", cars: middle, role: lamp-left, brightness: 15, scale: 4, y: 1.75}  # 792 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/middle_lamp_right_lit", cars: middle, role: lamp-right, brightness: 15, scale: 4, y: 1.75}  # 792 faces
+      # ---- back car
+      - {item: structure_void, model: "lumina_wuhan:l11s/back_far", cars: back, role: far, scale: 4, y: 1.75, z: -0.3846}
+      - {item: structure_void, model: "lumina_wuhan:l11s/back_solid", cars: back, scale: 4, y: 1.75, z: -0.3846}  # 16633 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/back_lit", cars: back, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 447 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/back_door_left_pos", cars: back, role: door-left+, scale: 4, y: 1.75, z: -0.3846}  # 512 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/back_door_left_neg", cars: back, role: door-left-, scale: 4, y: 1.75, z: -0.3846}  # 520 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/back_door_right_pos", cars: back, role: door-right+, scale: 4, y: 1.75, z: -0.3846}  # 520 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/back_door_right_neg", cars: back, role: door-right-, scale: 4, y: 1.75, z: -0.3846}  # 512 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/back_glass", cars: back, scale: 4, y: 1.75, z: -0.3846}  # 16 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/back_lamp_left_lit", cars: back, role: lamp-left, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 792 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/back_lamp_right_lit", cars: back, role: lamp-right, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 792 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/back_light_front_lit", cars: back, role: light-front, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 202 faces
+      - {item: structure_void, model: "lumina_wuhan:l11s/back_light_rear_lit", cars: back, role: light-rear, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 194 faces
