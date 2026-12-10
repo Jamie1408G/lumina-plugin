@@ -167,7 +167,8 @@ public class RailTest {
 
     /**
      * The Wuhan trains (lumina_wuhan pack): a door leaf <car>_door_<left|right>_<pos|neg> has role
-     * door-<left|right><+|->, a door lamp <car>_lamp_<side>[_lit] role lamp-<side>, head and tail lights
+     * door-<left|right><+|->, a door lamp <car>_lamp_<side>[_lit] role lamp-<side>, its red copy
+     * <car>_closing_<side> role closing-<side>, every car has the DRMD screens, head and tail lights
      * light-front / light-rear, the far look role far; every part is on the car its name says, made at a
      * quarter size (scale 4, y 1.75).
      */
@@ -199,6 +200,8 @@ public class RailTest {
                 doors.merge(train + " " + car, 1, Integer::sum);
             } else if (lamp.matches()) {
                 want = "lamp-" + lamp.group(1);
+            } else if (name.matches("closing_(left|right)")) {
+                want = "closing-" + name.substring(8);
             } else if (name.equals("light_front_lit")) {
                 want = "light-front";
             } else if (name.equals("light_rear_lit")) {
@@ -213,6 +216,10 @@ public class RailTest {
         for (String t : new String[] {"e11s", "l11s"}) {
             for (String c : new String[] {"front", "middle", "back"}) {
                 check(doors.getOrDefault(t + " " + c, 0) == 4, t + " " + c + " car has its 4 door leaf models " + doors);
+                check(yml.contains("{item: structure_void, model: screen, role: screen, cars: " + c + ", brightness: 15}  # drmd screens (live)"),
+                        t + " " + c + " car has the DRMD screens");
+                check(yml.contains("lumina_wuhan:" + t + "/" + c + "_closing_left") && yml.contains("lumina_wuhan:" + t + "/" + c + "_closing_right"),
+                        t + " " + c + " car has the closing lamps");
             }
         }
     }
