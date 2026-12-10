@@ -27,7 +27,7 @@ public final class Cmd {
         return filter(Arrays.asList(options), prefix);
     }
 
-    static String join(String[] args, int from) {
+    public static String join(String[] args, int from) {
         return join(args, from, args.length);
     }
 
