@@ -70,7 +70,7 @@ commands:
   emote:
     description: Emotes - wave, clap, cheer, dance, sit, crawl... (menu, or sneak + F with empty hands)
     usage: /emote [name|stop]
-    aliases: [emotes, lemote, e]
+    aliases: [emotes, lemote]
     permission: lumina.use
   gallery:
     description: The community area - fan art and builds (post yours, like others)
