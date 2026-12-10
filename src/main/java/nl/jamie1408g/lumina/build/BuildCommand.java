@@ -76,6 +76,14 @@ public final class BuildCommand implements TabExecutor {
                 build.flipClipboard(p);
                 return true;
             }
+            case "prebuilt", "prebuilts", "building", "buildings" -> {
+                if (a1.isEmpty()) {
+                    build.openPrebuilts(p);
+                } else {
+                    build.startPrebuilt(p, a1);
+                }
+                return true;
+            }
             case "texture", "textures" -> {
                 if (a1.isEmpty()) {
                     build.openTextures(p);
@@ -270,7 +278,7 @@ public final class BuildCommand implements TabExecutor {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
             out.addAll(List.of("menu", "mode", "fill", "center", "corner", "replace", "random", "mirror", "radial", "array",
-                    "reach", "undo", "redo", "copy", "paste", "rotate", "flip", "texture", "cancel", "preview", "dots", "off", "help"));
+                    "reach", "undo", "redo", "copy", "paste", "rotate", "flip", "texture", "prebuilt", "cancel", "preview", "dots", "off", "help"));
         } else if (args.length == 2) {
             switch (args[0].toLowerCase(Locale.ROOT)) {
                 case "mode" -> {
@@ -286,6 +294,7 @@ public final class BuildCommand implements TabExecutor {
                 case "reach" -> out.addAll(List.of("8", "16", "32", "64", "128", "256", "500", "1000"));
                 case "random", "randomizer", "preview", "dots" -> out.addAll(List.of("on", "off"));
                 case "paste" -> out.addAll(List.of("left", "right"));
+                case "prebuilt", "prebuilts" -> out.addAll(Prebuilt.keys());
                 case "texture", "textures" -> out.addAll(List.of("on", "off", "random", "horizontal", "vertical", "checkerboard",
                         "gradient"));
                 default -> {

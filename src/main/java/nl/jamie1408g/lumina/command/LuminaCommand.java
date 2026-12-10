@@ -219,6 +219,16 @@ public final class LuminaCommand implements TabExecutor {
                     plugin.sports().command(player, args);
                 }
             }
+            case "mart", "lumimart" -> {
+                if (check(sender, "lumina.admin.city") && sender instanceof Player player) {
+                    plugin.mart().command(player, args);
+                }
+            }
+            case "booth", "photobooth" -> {
+                if (check(sender, "lumina.admin.city") && sender instanceof Player player) {
+                    plugin.booths().command(player, args);
+                }
+            }
             case "zoo" -> {
                 if (check(sender, "lumina.admin.city") && sender instanceof Player player) {
                     plugin.zoo().command(player, args);
@@ -1881,7 +1891,7 @@ public final class LuminaCommand implements TabExecutor {
         if (args.length == 1) {
             List<String> subs = new ArrayList<>(List.of("help", "where", "shop", "walkthrough", "planner"));
             if (sender.hasPermission("lumina.admin")) {
-                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "pilot", "transport", "walkway", "update", "version", "job", "questreset", "exit", "entrance", "sign", "light", "tax", "trader", "gallery", "parkour", "zoo", "sports"));
+                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "pilot", "transport", "walkway", "update", "version", "job", "questreset", "exit", "entrance", "sign", "light", "tax", "trader", "gallery", "parkour", "zoo", "sports", "mart", "booth"));
             }
             return Cmd.filter(subs, args[0]);
         }

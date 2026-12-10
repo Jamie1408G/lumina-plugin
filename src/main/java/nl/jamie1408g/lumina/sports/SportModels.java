@@ -50,6 +50,8 @@ final class SportModels {
             case BASEBALL -> "bat";
             case TENNIS -> "racket";
             case BOXING -> "boxing_glove";
+            case POOL -> "pool_cue";
+            case BEERPONG -> "pong_ball";
         };
     }
 

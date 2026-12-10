@@ -184,6 +184,62 @@ public final class Sports implements Listener {
         return venues.get(id(name));
     }
 
+    /** True if a place to play with this name exists (any sport). */
+    public boolean exists(String name) {
+        return venues.containsKey(id(name));
+    }
+
+    /**
+     * Makes (or moves) a place to play, like /lumina sports &lt;type&gt; create &lt;name&gt; standing at
+     * {@code at} facing its yaw. Used by prebuilt buildings. False for an unknown type.
+     */
+    public boolean createVenue(String typeName, String name, Location at) {
+        Venue.Type type;
+        try {
+            type = Venue.Type.valueOf(typeName.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+        String id = id(name);
+        if (id.isEmpty() || at.getWorld() == null) {
+            return false;
+        }
+        Venue v = new Venue(id, name, type);
+        v.world = at.getWorld().getName();
+        v.x = at.getX();
+        v.y = at.getY();
+        v.z = at.getZ();
+        v.yaw = Math.round(at.getYaw() / 90f) * 90f;
+        Venue old = venues.get(id);
+        if (old != null) {
+            v.holes.addAll(old.holes);
+        }
+        venues.put(id, v);
+        save();
+        return true;
+    }
+
+    /** Sets tee or cup {@code n} (1-based) of a golf course, like /lumina sports golf &lt;course&gt; tee|cup n. */
+    public boolean setHole(String course, int n, String what, Location at, int par) {
+        Venue v = venues.get(id(course));
+        if (v == null || v.type != Venue.Type.GOLF || n < 1 || n > 18) {
+            return false;
+        }
+        while (v.holes.size() < n) {
+            v.holes.add(new Venue.Hole());
+        }
+        Venue.Hole h = v.holes.get(n - 1);
+        Location spot = new Location(at.getWorld(), at.getBlockX() + 0.5, at.getBlockY(), at.getBlockZ() + 0.5, at.getYaw(), 0);
+        if (what.equals("tee")) {
+            h.tee = Venue.key(spot);
+        } else {
+            h.cup = Venue.key(spot);
+            h.par = Math.max(1, Math.min(9, par));
+        }
+        save();
+        return true;
+    }
+
     // ------------------------------------------------------------ staff: /lumina sports
 
     public void command(Player p, String[] args) {
@@ -320,12 +376,12 @@ public final class Sports implements Listener {
             plugin.msg().send(p, "sports.golf-not-ready", "name", v.name);
             return;
         }
-        if (v.type == Venue.Type.TENNIS || v.type == Venue.Type.BOXING) {
+        if (twoPlayer(v.type)) {
             UUID first = waiting.get(v.id);
             if (first == null || Bukkit.getPlayer(first) == null) {
                 waiting.put(v.id, p.getUniqueId());
                 waitingSince.put(v.id, System.currentTimeMillis());
-                plugin.msg().send(p, v.type == Venue.Type.TENNIS ? "sports.waiting-tennis" : "sports.waiting-boxing", "name", v.name);
+                plugin.msg().send(p, "sports.waiting-" + v.type.name().toLowerCase(Locale.ROOT), "name", v.name);
                 return;
             }
             if (first.equals(p.getUniqueId())) {
@@ -340,6 +396,44 @@ public final class Sports implements Listener {
             return;
         }
         begin(v, List.of(p));
+    }
+
+    /** Sports for two (alone after a short wait): tennis, boxing, pool and beer pong. */
+    static boolean twoPlayer(Venue.Type t) {
+        return t == Venue.Type.TENNIS || t == Venue.Type.BOXING || t == Venue.Type.POOL || t == Venue.Type.BEERPONG;
+    }
+
+    /** Right-click a pool table or beer pong table (empty hand or anything that isn't sports gear) to play there. */
+    @EventHandler(priority = EventPriority.LOW)
+    public void onTableClick(PlayerInteractEvent event) {
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getHand() != EquipmentSlot.HAND
+                || event.getClickedBlock() == null || isSportItem(event.getItem())) {
+            return;
+        }
+        Player p = event.getPlayer();
+        if (playing.containsKey(p.getUniqueId()) || p.isSneaking()) {
+            return;
+        }
+        Location b = event.getClickedBlock().getLocation().add(0.5, 0.5, 0.5);
+        for (Venue v : venues.values()) {
+            if (v.type != Venue.Type.POOL && v.type != Venue.Type.BEERPONG) {
+                continue;
+            }
+            Location o = v.origin();
+            if (o == null || o.getWorld() != b.getWorld() || Math.abs(b.getY() - o.getY()) > 1.6) {
+                continue;
+            }
+            double halfL = v.type == Venue.Type.POOL ? 2.6 : 3.6, halfW = 1.6;
+            if (Math.abs(v.along(b)) <= halfL && Math.abs(v.across(b)) <= halfW) {
+                event.setCancelled(true);
+                if (waiting.get(v.id) != null && waiting.get(v.id).equals(p.getUniqueId())) {
+                    join(p, v); // second click while waiting: play alone now
+                } else {
+                    join(p, v);
+                }
+                return;
+            }
+        }
     }
 
     private void begin(Venue v, List<Player> who) {
@@ -358,6 +452,8 @@ public final class Sports implements Listener {
             case BASEBALL -> new Baseball(this, v, who);
             case TENNIS -> new Tennis(this, v, who);
             case BOXING -> new Boxing(this, v, who);
+            case POOL -> new Pool(this, v, who);
+            case BEERPONG -> new BeerPong(this, v, who);
         };
         running.put(v.id, g);
         for (Player p : who) {
@@ -412,6 +508,8 @@ public final class Sports implements Listener {
             case BASEBALL -> Material.STICK;
             case TENNIS -> Material.BRUSH;
             case BOXING -> Material.RED_DYE;
+            case POOL -> Material.STICK;
+            case BEERPONG -> Material.SLIME_BALL;
         };
     }
 
@@ -477,7 +575,7 @@ public final class Sports implements Listener {
             long waited = now - waitingSince.getOrDefault(w.getKey(), now);
             if (waited > 20_000) {
                 waiting.remove(w.getKey());
-                plugin.msg().send(p, v.type == Venue.Type.TENNIS ? "sports.solo-tennis" : "sports.solo-boxing");
+                plugin.msg().send(p, "sports.solo-" + v.type.name().toLowerCase(Locale.ROOT));
                 begin(v, List.of(p));
             } else if (waited / 50 % 20 == 0) {
                 plugin.msg().actionBar(p, "sports.waiting-bar", "seconds", 20 - waited / 1000);
@@ -644,6 +742,8 @@ public final class Sports implements Listener {
             case "[baseball]" -> Venue.Type.BASEBALL;
             case "[tennis]" -> Venue.Type.TENNIS;
             case "[boxing]" -> Venue.Type.BOXING;
+            case "[pool]", "[billiards]" -> Venue.Type.POOL;
+            case "[beer pong]", "[beerpong]", "[pong]" -> Venue.Type.BEERPONG;
             default -> null;
         };
     }

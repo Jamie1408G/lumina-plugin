@@ -258,6 +258,15 @@ sports:
     bot-skill: 0.85
   boxing:
     size: 6
+  pool:
+    length: 5      # the felt, along the table
+    width: 3
+  beerpong:
+    length: 7
+
+# Lumi Mart shelves (/lumina mart): each shelf fills up again this often.
+mart:
+  restock-minutes: 30
 
 # Sitting on stairs and bottom slabs (right-click with an empty hand).
 chairs:
@@ -360,6 +369,8 @@ autosave-minutes: 5
 # breaking, so protection decides where. In survival the blocks come from the inventory.
 # Only /build opens the menu (no key shortcut).
 build:
+  # Prebuilt buildings (/build prebuilt) may be this big; they are pasted at the normal build speed.
+  prebuilt-max-blocks: 150000
   # Most blocks one build may place or break, in every mode.
   max-blocks: 5000
   # How far away players can build (each player picks their own reach in the build menu, up to this).

@@ -70,6 +70,8 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
     private nl.jamie1408g.lumina.city.Chairs chairs;
     private nl.jamie1408g.lumina.shop.PlayerShops playerShops;
     private nl.jamie1408g.lumina.sports.Sports sports;
+    private nl.jamie1408g.lumina.shop.Mart mart;
+    private nl.jamie1408g.lumina.community.PhotoBooths booths;
     private Updater updater;
     private JourneyGuide guide;
     private PlannerMenu planner;
@@ -154,6 +156,9 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         playerShops = new nl.jamie1408g.lumina.shop.PlayerShops(this);
         sports = new nl.jamie1408g.lumina.sports.Sports(this);
         sports.load();
+        mart = new nl.jamie1408g.lumina.shop.Mart(this);
+        booths = new nl.jamie1408g.lumina.community.PhotoBooths(this);
+        booths.load();
         shop.load();
         updater = new Updater(this);
         updater.load();
@@ -208,6 +213,8 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(playerShops, this);
         parkour.start();
         Bukkit.getPluginManager().registerEvents(sports, this);
+        Bukkit.getPluginManager().registerEvents(mart, this);
+        Bukkit.getPluginManager().registerEvents(booths, this);
         sports.start();
         Bukkit.getPluginManager().registerEvents(updater, this);
         Bukkit.getPluginManager().registerEvents(guide, this);
@@ -402,6 +409,14 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
 
     public nl.jamie1408g.lumina.games.Parkour parkour() {
         return parkour;
+    }
+
+    public nl.jamie1408g.lumina.shop.Mart mart() {
+        return mart;
+    }
+
+    public nl.jamie1408g.lumina.community.PhotoBooths booths() {
+        return booths;
     }
 
     public nl.jamie1408g.lumina.sports.Sports sports() {
