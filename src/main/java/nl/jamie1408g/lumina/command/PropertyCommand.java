@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** /property list [district] | info [id] | buy [id] | sell [id] | mine | trust/untrust <player> [id] */
+/** /property (the menu) | list [district] | info [id] | buy [id] | sell [id] | mine | trust/untrust <player> [id] */
 public final class PropertyCommand implements TabExecutor {
 
     private final LuminaPlugin plugin;
@@ -26,6 +26,10 @@ public final class PropertyCommand implements TabExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         PropertyManager properties = plugin.properties();
+        if ((args.length == 0 || args[0].equalsIgnoreCase("menu")) && sender instanceof Player player) {
+            properties.openMenu(player);
+            return true;
+        }
         String sub = args.length == 0 ? "info" : args[0].toLowerCase(Locale.ROOT);
 
         if (sub.equals("list")) {
