@@ -8,7 +8,7 @@
 
 # Goes up when this file changes in a new version: an older railway.yml is then put aside as
 # railway-old.yml and replaced by the new one. Leave it as it is.
-config-version: 8
+config-version: 9
 
 enabled: true
 
@@ -24,7 +24,7 @@ detail-distance: 32
 hide-unseen-trains: true
 
 # The train new depots get. "placeholder" is a plain block train that is always there.
-# Also: e11s (Wuhan E11) and l11s (Wuhan Line 11 driverless), 3 short cars each (Lumissentials v24.16).
+# Also: e11s (Wuhan E11) and l11s (Wuhan Line 11 driverless), 3 short cars each (Lumissentials v24.17).
 default-train: t251
 
 rails:
@@ -331,7 +331,7 @@ trains:
   e11s:
     name: "Wuhan E11 (2-door short)"
     # Wuhan Metro Line 5 E11 driverless train, short 2-door cars, converted from lanoel's Wuhan Rail Transit add-on (MTR mod)
-    # (models in Lumissentials v24.16, namespace lumina_wuhan). 10 blocks from car to car like in
+    # (models in Lumissentials v24.17, namespace lumina_wuhan). 10 blocks from car to car like in
     # the MTR mod: 9.5-block cars and a 0.5 gangway, bogies 5.6 apart, two door sets per side at
     # +-2.5 (where the T251's are, so the same PSDs fit), plug doors: each leaf moves 0.066 out
     # of the body first (in the first part of the 3 s, like MTR's PLUG_SLOW_3), then slides 0.8125.
@@ -362,7 +362,7 @@ trains:
     door-warn-seconds: 5
     gangways: true
     # The same DRMD screens as the T251 (live: stations, codes and lines from network.yml), on
-    # the black screen above each door (2 blocks long), so the DRMD is a bit bigger: 1.8; the same "Doors Closing" bars. No pictures: these trains only have the live screens.
+    # the black screen above each door (2 blocks long), so the DRMD is a bit bigger: 1.8; the same "Doors Closing" bars and the T251's door lamps. No pictures: these trains only have the live screens.
     screens:
       live:
         enabled: true
@@ -394,10 +394,19 @@ trains:
       - {item: structure_void, model: "lumina_wuhan:e11s/front_glass", cars: front, scale: 4, y: 1.75, z: 0.3846}  # 24 faces
       - {item: structure_void, model: "lumina_wuhan:e11s/front_lamp_left", cars: front, role: lamp-left, scale: 4, y: 1.75, z: 0.3846}  # 104 faces
       - {item: structure_void, model: "lumina_wuhan:e11s/front_lamp_left_lit", cars: front, role: lamp-left, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 588 faces
-      - {item: structure_void, model: "lumina_wuhan:e11s/front_closing_left", cars: front, role: closing-left, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # red, flashes while the doors close
+      # the T251's door lamps: green strips beside each door while it is open, red flashing while
+      # it closes; and its purple indicator on the outside (lit while doors are open)
+      - {item: structure_void, model: "lumina_wuhan:e11s/indicator", cars: front, role: indicator, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/door_lamps_closing", cars: front, z: 2.5, role: closing-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/door_lamps_closing", cars: front, z: 2.5, yaw: 180, role: closing-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/door_lamps_lit", cars: front, z: 2.5, role: lamp-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/door_lamps_lit", cars: front, z: 2.5, yaw: 180, role: lamp-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/door_lamps_closing", cars: front, z: -2.5, role: closing-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/door_lamps_closing", cars: front, z: -2.5, yaw: 180, role: closing-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/door_lamps_lit", cars: front, z: -2.5, role: lamp-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/door_lamps_lit", cars: front, z: -2.5, yaw: 180, role: lamp-right, brightness: 15, scale: 4, y: 1.75}
       - {item: structure_void, model: "lumina_wuhan:e11s/front_lamp_right", cars: front, role: lamp-right, scale: 4, y: 1.75, z: 0.3846}  # 104 faces
       - {item: structure_void, model: "lumina_wuhan:e11s/front_lamp_right_lit", cars: front, role: lamp-right, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 588 faces
-      - {item: structure_void, model: "lumina_wuhan:e11s/front_closing_right", cars: front, role: closing-right, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # red, flashes while the doors close
       - {item: structure_void, model: screen, role: screen, cars: front, brightness: 15}  # drmd screens (live)
       - {item: structure_void, model: "lumina_wuhan:e11s/front_light_front_lit", cars: front, role: light-front, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 88 faces
       - {item: structure_void, model: "lumina_wuhan:e11s/front_light_rear_lit", cars: front, role: light-rear, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 90 faces
@@ -412,10 +421,19 @@ trains:
       - {item: structure_void, model: "lumina_wuhan:e11s/middle_glass", cars: middle, scale: 4, y: 1.75}  # 24 faces
       - {item: structure_void, model: "lumina_wuhan:e11s/middle_lamp_left", cars: middle, role: lamp-left, scale: 4, y: 1.75}  # 104 faces
       - {item: structure_void, model: "lumina_wuhan:e11s/middle_lamp_left_lit", cars: middle, role: lamp-left, brightness: 15, scale: 4, y: 1.75}  # 588 faces
-      - {item: structure_void, model: "lumina_wuhan:e11s/middle_closing_left", cars: middle, role: closing-left, brightness: 15, scale: 4, y: 1.75}  # red, flashes while the doors close
+      # the T251's door lamps: green strips beside each door while it is open, red flashing while
+      # it closes; and its purple indicator on the outside (lit while doors are open)
+      - {item: structure_void, model: "lumina_wuhan:e11s/indicator", cars: middle, role: indicator, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/door_lamps_closing", cars: middle, z: 2.5, role: closing-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/door_lamps_closing", cars: middle, z: 2.5, yaw: 180, role: closing-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/door_lamps_lit", cars: middle, z: 2.5, role: lamp-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/door_lamps_lit", cars: middle, z: 2.5, yaw: 180, role: lamp-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/door_lamps_closing", cars: middle, z: -2.5, role: closing-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/door_lamps_closing", cars: middle, z: -2.5, yaw: 180, role: closing-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/door_lamps_lit", cars: middle, z: -2.5, role: lamp-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/door_lamps_lit", cars: middle, z: -2.5, yaw: 180, role: lamp-right, brightness: 15, scale: 4, y: 1.75}
       - {item: structure_void, model: "lumina_wuhan:e11s/middle_lamp_right", cars: middle, role: lamp-right, scale: 4, y: 1.75}  # 104 faces
       - {item: structure_void, model: "lumina_wuhan:e11s/middle_lamp_right_lit", cars: middle, role: lamp-right, brightness: 15, scale: 4, y: 1.75}  # 588 faces
-      - {item: structure_void, model: "lumina_wuhan:e11s/middle_closing_right", cars: middle, role: closing-right, brightness: 15, scale: 4, y: 1.75}  # red, flashes while the doors close
       - {item: structure_void, model: screen, role: screen, cars: middle, brightness: 15}  # drmd screens (live)
       # ---- back car
       - {item: structure_void, model: "lumina_wuhan:e11s/back_far", cars: back, role: far, scale: 4, y: 1.75, z: -0.3846}
@@ -428,17 +446,26 @@ trains:
       - {item: structure_void, model: "lumina_wuhan:e11s/back_glass", cars: back, scale: 4, y: 1.75, z: -0.3846}  # 24 faces
       - {item: structure_void, model: "lumina_wuhan:e11s/back_lamp_left", cars: back, role: lamp-left, scale: 4, y: 1.75, z: -0.3846}  # 104 faces
       - {item: structure_void, model: "lumina_wuhan:e11s/back_lamp_left_lit", cars: back, role: lamp-left, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 592 faces
-      - {item: structure_void, model: "lumina_wuhan:e11s/back_closing_left", cars: back, role: closing-left, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # red, flashes while the doors close
+      # the T251's door lamps: green strips beside each door while it is open, red flashing while
+      # it closes; and its purple indicator on the outside (lit while doors are open)
+      - {item: structure_void, model: "lumina_wuhan:e11s/indicator", cars: back, role: indicator, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/door_lamps_closing", cars: back, z: 2.5, role: closing-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/door_lamps_closing", cars: back, z: 2.5, yaw: 180, role: closing-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/door_lamps_lit", cars: back, z: 2.5, role: lamp-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/door_lamps_lit", cars: back, z: 2.5, yaw: 180, role: lamp-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/door_lamps_closing", cars: back, z: -2.5, role: closing-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/door_lamps_closing", cars: back, z: -2.5, yaw: 180, role: closing-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/door_lamps_lit", cars: back, z: -2.5, role: lamp-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:e11s/door_lamps_lit", cars: back, z: -2.5, yaw: 180, role: lamp-right, brightness: 15, scale: 4, y: 1.75}
       - {item: structure_void, model: "lumina_wuhan:e11s/back_lamp_right", cars: back, role: lamp-right, scale: 4, y: 1.75, z: -0.3846}  # 104 faces
       - {item: structure_void, model: "lumina_wuhan:e11s/back_lamp_right_lit", cars: back, role: lamp-right, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 592 faces
-      - {item: structure_void, model: "lumina_wuhan:e11s/back_closing_right", cars: back, role: closing-right, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # red, flashes while the doors close
       - {item: structure_void, model: screen, role: screen, cars: back, brightness: 15}  # drmd screens (live)
       - {item: structure_void, model: "lumina_wuhan:e11s/back_light_front_lit", cars: back, role: light-front, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 88 faces
       - {item: structure_void, model: "lumina_wuhan:e11s/back_light_rear_lit", cars: back, role: light-rear, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 90 faces
   l11s:
     name: "Wuhan Line 11 driverless (2-door short)"
     # Wuhan Metro Line 11 train, driverless version with the E11 front, short 2-door cars, converted from lanoel's Wuhan Rail Transit add-on (MTR mod)
-    # (models in Lumissentials v24.16, namespace lumina_wuhan). 10 blocks from car to car like in
+    # (models in Lumissentials v24.17, namespace lumina_wuhan). 10 blocks from car to car like in
     # the MTR mod: 9.5-block cars and a 0.5 gangway, bogies 5.6 apart, two door sets per side at
     # +-2.5 (where the T251's are, so the same PSDs fit), doors slide 0.75 in 3 s
     # (normal sliding doors, not plug doors).
@@ -466,7 +493,7 @@ trains:
     door-warn-seconds: 5
     gangways: true
     # The same DRMD screens as the T251 (live: stations, codes and lines from network.yml), on
-    # the small screen above each door (the DRMD is the T251's size, 1.4, over it and its frame); the same "Doors Closing" bars. No pictures: these trains only have the live screens.
+    # the small screen above each door (the DRMD is the T251's size, 1.4, over it and its frame); the same "Doors Closing" bars and the T251's door lamps. No pictures: these trains only have the live screens.
     screens:
       live:
         enabled: true
@@ -497,9 +524,18 @@ trains:
       - {item: structure_void, model: "lumina_wuhan:l11s/front_door_right_neg", cars: front, role: door-right-, scale: 4, y: 1.75, z: 0.3846}  # 512 faces
       - {item: structure_void, model: "lumina_wuhan:l11s/front_glass", cars: front, scale: 4, y: 1.75, z: 0.3846}  # 16 faces
       - {item: structure_void, model: "lumina_wuhan:l11s/front_lamp_left_lit", cars: front, role: lamp-left, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 792 faces
-      - {item: structure_void, model: "lumina_wuhan:l11s/front_closing_left", cars: front, role: closing-left, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # red, flashes while the doors close
+      # the T251's door lamps: green strips beside each door while it is open, red flashing while
+      # it closes; and its purple indicator on the outside (lit while doors are open)
+      - {item: structure_void, model: "lumina_wuhan:l11s/indicator", cars: front, role: indicator, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: front, z: 2.5, role: closing-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: front, z: 2.5, yaw: 180, role: closing-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: front, z: 2.5, role: lamp-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: front, z: 2.5, yaw: 180, role: lamp-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: front, z: -2.5, role: closing-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: front, z: -2.5, yaw: 180, role: closing-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: front, z: -2.5, role: lamp-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: front, z: -2.5, yaw: 180, role: lamp-right, brightness: 15, scale: 4, y: 1.75}
       - {item: structure_void, model: "lumina_wuhan:l11s/front_lamp_right_lit", cars: front, role: lamp-right, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 792 faces
-      - {item: structure_void, model: "lumina_wuhan:l11s/front_closing_right", cars: front, role: closing-right, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # red, flashes while the doors close
       - {item: structure_void, model: screen, role: screen, cars: front, brightness: 15}  # drmd screens (live)
       - {item: structure_void, model: "lumina_wuhan:l11s/front_light_front_lit", cars: front, role: light-front, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 202 faces
       - {item: structure_void, model: "lumina_wuhan:l11s/front_light_rear_lit", cars: front, role: light-rear, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 194 faces
@@ -513,9 +549,18 @@ trains:
       - {item: structure_void, model: "lumina_wuhan:l11s/middle_door_right_neg", cars: middle, role: door-right-, scale: 4, y: 1.75}  # 512 faces
       - {item: structure_void, model: "lumina_wuhan:l11s/middle_glass", cars: middle, scale: 4, y: 1.75}  # 16 faces
       - {item: structure_void, model: "lumina_wuhan:l11s/middle_lamp_left_lit", cars: middle, role: lamp-left, brightness: 15, scale: 4, y: 1.75}  # 792 faces
-      - {item: structure_void, model: "lumina_wuhan:l11s/middle_closing_left", cars: middle, role: closing-left, brightness: 15, scale: 4, y: 1.75}  # red, flashes while the doors close
+      # the T251's door lamps: green strips beside each door while it is open, red flashing while
+      # it closes; and its purple indicator on the outside (lit while doors are open)
+      - {item: structure_void, model: "lumina_wuhan:l11s/indicator", cars: middle, role: indicator, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: middle, z: 2.5, role: closing-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: middle, z: 2.5, yaw: 180, role: closing-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: middle, z: 2.5, role: lamp-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: middle, z: 2.5, yaw: 180, role: lamp-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: middle, z: -2.5, role: closing-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: middle, z: -2.5, yaw: 180, role: closing-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: middle, z: -2.5, role: lamp-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: middle, z: -2.5, yaw: 180, role: lamp-right, brightness: 15, scale: 4, y: 1.75}
       - {item: structure_void, model: "lumina_wuhan:l11s/middle_lamp_right_lit", cars: middle, role: lamp-right, brightness: 15, scale: 4, y: 1.75}  # 792 faces
-      - {item: structure_void, model: "lumina_wuhan:l11s/middle_closing_right", cars: middle, role: closing-right, brightness: 15, scale: 4, y: 1.75}  # red, flashes while the doors close
       - {item: structure_void, model: screen, role: screen, cars: middle, brightness: 15}  # drmd screens (live)
       # ---- back car
       - {item: structure_void, model: "lumina_wuhan:l11s/back_far", cars: back, role: far, scale: 4, y: 1.75, z: -0.3846}
@@ -527,9 +572,18 @@ trains:
       - {item: structure_void, model: "lumina_wuhan:l11s/back_door_right_neg", cars: back, role: door-right-, scale: 4, y: 1.75, z: -0.3846}  # 512 faces
       - {item: structure_void, model: "lumina_wuhan:l11s/back_glass", cars: back, scale: 4, y: 1.75, z: -0.3846}  # 16 faces
       - {item: structure_void, model: "lumina_wuhan:l11s/back_lamp_left_lit", cars: back, role: lamp-left, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 792 faces
-      - {item: structure_void, model: "lumina_wuhan:l11s/back_closing_left", cars: back, role: closing-left, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # red, flashes while the doors close
+      # the T251's door lamps: green strips beside each door while it is open, red flashing while
+      # it closes; and its purple indicator on the outside (lit while doors are open)
+      - {item: structure_void, model: "lumina_wuhan:l11s/indicator", cars: back, role: indicator, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: back, z: 2.5, role: closing-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: back, z: 2.5, yaw: 180, role: closing-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: back, z: 2.5, role: lamp-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: back, z: 2.5, yaw: 180, role: lamp-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: back, z: -2.5, role: closing-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: back, z: -2.5, yaw: 180, role: closing-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: back, z: -2.5, role: lamp-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: back, z: -2.5, yaw: 180, role: lamp-right, brightness: 15, scale: 4, y: 1.75}
       - {item: structure_void, model: "lumina_wuhan:l11s/back_lamp_right_lit", cars: back, role: lamp-right, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 792 faces
-      - {item: structure_void, model: "lumina_wuhan:l11s/back_closing_right", cars: back, role: closing-right, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # red, flashes while the doors close
       - {item: structure_void, model: screen, role: screen, cars: back, brightness: 15}  # drmd screens (live)
       - {item: structure_void, model: "lumina_wuhan:l11s/back_light_front_lit", cars: back, role: light-front, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 202 faces
       - {item: structure_void, model: "lumina_wuhan:l11s/back_light_rear_lit", cars: back, role: light-rear, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 194 faces
