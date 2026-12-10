@@ -100,7 +100,7 @@ final class PrebuiltSetup {
     void apply(Player p, World w, Clipboard c, Pos at) {
         Prebuilt pb = c.prebuilt();
         String prefix = prefix(pb);
-        int venues = 0, holes = 0, plates = 0, lights = 0, shelves = 0, booths = 0, signs = 0, homes = 0;
+        int venues = 0, holes = 0, plates = 0, lights = 0, shelves = 0, booths = 0, signs = 0, homes = 0, deco = 0;
         List<String> problems = new ArrayList<>();
         List<Prebuilt.Marker> later = new ArrayList<>(); // signs last: what they point at exists by then
         for (Prebuilt.Marker m : pb.markers) {
@@ -142,9 +142,16 @@ final class PrebuiltSetup {
                         }
                     }
                     case "mart" -> {
-                        if (plugin.mart().setShelf(where(w, c, at, m, 0).getBlock(), d[0])) {
+                        Location l = where(w, c, at, m, 0);
+                        boolean ok = l.getBlock().getState() instanceof org.bukkit.block.TileState
+                                ? plugin.mart().setShelf(l.getBlock(), d[0]) : plugin.mart().addShelf(l, d[0]);
+                        if (ok) {
                             shelves++;
                         }
+                    }
+                    case "deco" -> {
+                        spawnDeco(w, c, at, m, d);
+                        deco++;
                     }
                     case "booth" -> {
                         plugin.booths().add(d[0], where(w, c, at, m, 0));
@@ -177,11 +184,55 @@ final class PrebuiltSetup {
             }
         }
         plugin.msg().send(p, "build.prebuilt-setup", "name", pb.name, "prefix", prefix, "venues", venues, "holes", holes,
-                "plates", plates, "lights", lights, "shelves", shelves, "booths", booths, "signs", signs, "homes", homes);
+                "plates", plates, "lights", lights, "shelves", shelves, "booths", booths, "signs", signs, "homes", homes,
+                "deco", deco);
         if (!problems.isEmpty()) {
             plugin.getLogger().info("Prebuilt " + pb.key + " setup skipped: " + String.join("; ", problems));
         }
     }
+
+    /**
+     * A Lumissentials deco model (lumina_deco:&lt;name&gt;) as an item display: data is model, scale x/y/z
+     * and the offset inside the marker's block (0..1), turned and flipped with the paste.
+     */
+    private void spawnDeco(World w, Clipboard c, Pos at, Prebuilt.Marker m, String[] d) {
+        String model = d[0];
+        float sx = Float.parseFloat(d[1]), sy = Float.parseFloat(d[2]), sz = Float.parseFloat(d[3]);
+        double ox = Double.parseDouble(d[4]) - 0.5, oy = Double.parseDouble(d[5]), oz = Double.parseDouble(d[6]) - 0.5;
+        for (int i = 0; i < Math.floorMod(c.turns(), 4); i++) { // the same turn as the blocks: (x, z) -> (-z, x)
+            double t = ox;
+            ox = -oz;
+            oz = t;
+        }
+        if (c.flipX()) {
+            ox = -ox;
+        }
+        if (c.flipZ()) {
+            oz = -oz;
+        }
+        Location base = where(w, c, at, m, 0); // block centre (x, z), block bottom (y), turned yaw
+        Location l = new Location(w, base.getX() + ox, base.getY() + oy, base.getZ() + oz, base.getYaw(), 0f);
+        boolean glow = DECO_GLOW.contains(model);
+        w.spawn(l, org.bukkit.entity.ItemDisplay.class, e -> {
+            org.bukkit.inventory.ItemStack it = new org.bukkit.inventory.ItemStack(org.bukkit.Material.PAPER);
+            org.bukkit.inventory.meta.ItemMeta meta = it.getItemMeta();
+            meta.setItemModel(new org.bukkit.NamespacedKey("lumina_deco", model));
+            it.setItemMeta(meta);
+            e.setItemStack(it);
+            e.setItemDisplayTransform(org.bukkit.entity.ItemDisplay.ItemDisplayTransform.NONE);
+            e.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(), new org.joml.AxisAngle4f(),
+                    new org.joml.Vector3f(sx, sy, sz), new org.joml.AxisAngle4f()));
+            e.setPersistent(true);
+            e.addScoreboardTag("lumina_deco");
+            if (glow) {
+                e.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
+            }
+        });
+    }
+
+    /** Deco models that light up (screens, lamps, fridges). */
+    private static final Set<String> DECO_GLOW = Set.of("tv", "floor_lamp", "pendant_orb", "score_screen", "fridge",
+            "photo_camera", "photo_sign", "pool_lamp", "lighthouse");
 
     /** Writes a sign as if the player wrote it (so Lumina formats it and checks it, like any [Bowling] sign). */
     private boolean writeSign(Player p, Block b, String[] raw) {

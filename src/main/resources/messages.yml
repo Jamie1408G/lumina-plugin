@@ -387,7 +387,7 @@ events:
 build:
   prebuilt-unknown: "&cNo prebuilt called &f{name}&c. There are: &f{list}"
   prebuilt-picked: "&b{name}&a is on your clipboard ({x} x {y} x {z}, {count} blocks). &7It follows where you look: &fright-click&7 to pin it, &fright-click an arrow&7 to drag it along that axis, &f/build rotate&7 or &f/build flip&7 to turn it, then &fright-click&7 to build. It sets itself up when it's done."
-  prebuilt-setup: "&a{name} is set up&7 (names start with &f{prefix}&7): {venues} places to play, {holes} golf tees/cups, {plates} parkour plates, {lights} lights, {shelves} shop shelves, {booths} photo booths, {homes} apartments/bases, {signs} signs."
+  prebuilt-setup: "&a{name} is set up&7 (names start with &f{prefix}&7): {venues} places to play, {holes} golf tees/cups, {plates} parkour plates, {lights} lights, {shelves} shop shelves, {booths} photo booths, {homes} apartments/bases, {signs} signs, {deco} furniture and props."
   paste-confirm: "&eThat's {count} blocks (about {minutes} min at the build speed). &fRight-click again&e within 5 seconds to build it here."
   drag-start: "&aDragging along &f{axis}&a: look along the arrow, &fright-click&a to drop it, &fleft-click&a to put it back."
   dragging: "&bDragging along &f{axis}&b: &f{by}&b blocks"
