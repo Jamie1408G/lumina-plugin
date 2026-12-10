@@ -19,6 +19,8 @@ public final class Property {
     private final int maxZ;
     private long price;
     private String district;
+    /** False: an apartment (in the city). True: a side base (a plot near Lumina to build your own). */
+    private boolean base;
     private UUID owner;
     private String ownerName;
     private final Set<UUID> trusted = new LinkedHashSet<>();
@@ -92,6 +94,14 @@ public final class Property {
 
     public void setPrice(long price) {
         this.price = price;
+    }
+
+    public boolean isBase() {
+        return base;
+    }
+
+    public void setBase(boolean base) {
+        this.base = base;
     }
 
     public String district() {

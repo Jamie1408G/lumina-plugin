@@ -232,6 +232,21 @@ shop:
 # ---------- City ----------
 # The city border and districts are set in game: /lumina pos1, /lumina pos2, then
 # /lumina city set or /lumina district add <name>. Texts are in messages.yml (city:).
+# Community area (/gallery): LumiCoins for an approved post, and how many posts one player may
+# have waiting for staff at a time.
+gallery:
+  reward: 10
+  max-pending: 3
+
+# Parkour courses (/lumina parkour): LumiCoins for the first finish of a course each day.
+parkour:
+  daily-reward: 10
+
+# Sitting on stairs and bottom slabs (right-click with an empty hand).
+chairs:
+  enabled: true
+  only-in-lumina: true
+
 # Entry tax: LumiCoins every time someone comes into Lumina (across the city border). Coming back
 # in within grace-minutes after paying is free. Change in-game with /lumina tax <amount> | off | on
 # | grace <minutes>. Creative, spectator and the permission lumina.tax.free don't pay.
@@ -310,6 +325,8 @@ quests:
 
 # ---------- Property ----------
 property:
+  # side bases (plots near Lumina, /lumina property kind <id> base) one player may own
+  max-bases: 1
   max-per-player: 2
   # Part of the price you get back with /property sell.
   sell-back-percent: 75

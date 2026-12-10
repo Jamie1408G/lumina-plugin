@@ -11,6 +11,8 @@ Eén plugin voor Minecraft Lumina (Spigot/Paper/Purpur 1.21.x, getest tegen de 1
 - **Toeristenbelasting**: wie Lumina binnenkomt betaalt 20 LumiCoins (zie *Stadsbelasting*). Elytra's mogen overal weer.
 - **Woningen**: appartementen kopen en verkopen met LumiCoins via een menu (geen commando's nodig), met optionele bescherming.
 - **Handelshal**: dorpelingen waar elke ruil LumiCoins kost.
+- **Community**: fan art (map art) en builds posten, liken en bekijken (`/gallery`).
+- **Parkour**, **dierentuin en kinderboerderij**, **zitten op trappen en halve blokken**, **eigen winkels** met kisten, en **side bases** (plots bij Lumina).
 - **Lumina Railway**: eigen treinen in plaats van TrainCarts, gebouwd zoals de MTR mod (rails tussen nodes met vloeiende bochten, perrons, opstelsporen, depots en routes, treinen die zelf rijden), met extra's zoals de Joban Client Mod (PIDS, omroepberichten, perrondeuren). Zie *Lumina Railway*.
 
 ## Installeren
@@ -252,6 +254,42 @@ Alleen staf (`lumina.admin.signs`) kan deze borden maken. Vrienden toevoegen gaa
 ## Handelshal
 
 Dorpelingen waar spelers LumiCoins voor betalen om mee te handelen. Kijk als staf naar een dorpeling en doe `/lumina trader <prijs> [naam]`, bijv. `/lumina trader 5` of `/lumina trader 5 &bBibliothecaris`. Elke ruil met die dorpeling kost dan 5 LumiCoins, bovenop zijn eigen prijs in emeralds. Spelers zien de prijs als ze het handelsscherm openen en na elke ruil hun saldo; zonder genoeg LumiCoins gaat de ruil niet door. Shift-klikken (veel ruilen tegelijk) kan niet bij deze dorpelingen: één ruil per klik, zodat elke ruil betaald wordt. Handelaars kunnen niet gewond raken, verdwijnen niet, houden hun beroep en worden geen heks of zombie. De prijs staat op de dorpeling zelf (geen bestand). `/lumina trader info` toont de prijs, `/lumina trader remove` maakt hem weer gratis.
+
+## Community (`/gallery`)
+
+Spelers delen hun fan art en builds. `/gallery` of een `[Gallery]`-bord opent het menu:
+
+- **Builds & projects:** goedgekeurde builds met titel, maker, beschrijving en likes. Klik: *wijs me de weg* (kompas). Rechtsklik: liken.
+- **Fan art:** map art van spelers. Klik: waar het hangt. Rechtsklik: liken.
+- **Post your build** (ga bij je build staan) en **Post your fan art** (houd je map art vast): titel typen, staf keurt het goed.
+- Staf (`lumina.admin.gallery`) ziet **To review**: klik = goedkeuren, rechtsklik = afwijzen, shift-klik = erheen. De maker krijgt dan 10 LumiCoins (`gallery.reward`).
+- **Galerijlijsten:** hang lege item frames op in de community-ruimte, kijk ernaar en doe `/lumina gallery frame`. Goedgekeurde fan art hangt er vanzelf in, met titel en maker; niemand kan hem pakken of draaien. Maker of staf kan een post weghalen (shift + rechtsklik).
+
+## Parkour
+
+Leg drukplaten neer voor de start, checkpoints (op volgorde) en de finish. Ga op elke plaat staan: `/lumina parkour start <baan>`, `/lumina parkour checkpoint <baan>`, `/lumina parkour finish <baan>`. Spelers starten door op de startplaat te stappen; de tijd staat in de actiebalk. Wie ver onder het laatste checkpoint valt, of twee keer snel sneakt, gaat terug naar dat checkpoint. Vliegen, elytra of teleporteren stopt de run. Bij de finish: persoonlijk record, plek in de top 10, en 10 LumiCoins voor de eerste finish van de dag (`parkour.daily-reward`). Een `[Parkour]`-bord met de baannaam op regel 2 toont het klassement.
+
+## Dierentuin en kinderboerderij
+
+Voor een dierentuin zoals Blijdorp (met een loop-door-oceaan) en een kinderboerderij. Kijk naar een dier (ook vissen, dolfijnen, schildpadden) en doe `/lumina zoo add <naam> | <weetje>`, bijv. `/lumina zoo add Luna | Dolfijnen slapen met één helft van hun hersenen`. Het dier krijgt een naambordje, kan niet gewond raken, niet aan een lijn, niet geschoren, gefokt, bereden of meegenomen worden, en verdwijnt niet. Spelers aaien het met een lege hand (hartjes en geluid) en zien een kaartje met naam, soort en weetje. Babydieren blijven baby (kinderboerderij). `/lumina zoo remove` en `/lumina zoo info`.
+
+## Zitten
+
+In Lumina kan iedereen op een trap of halve plaat (onderste helft) gaan zitten: rechtsklik met een lege hand, sneak om op te staan. Handig voor de hangplek, cafés, het zwembad en de dierentuin. Uit te zetten met `chairs.enabled`, of overal toe te staan met `chairs.only-in-lumina: false`.
+
+## Eigen winkels
+
+Spelers verkopen spullen voor LumiCoins vanuit hun eigen kist of ton. Zet een bord op de kist (of erop):
+```
+[Sell]
+16      ← hoeveel per aankoop
+5       ← prijs in LumiCoins
+```
+De winkel verkoopt het eerste item in de kist. Kopers rechtsklikken het bord; de spullen gaan naar hun inventaris en de LumiCoins direct naar de eigenaar (ook als die offline is). De eigenaar ziet met rechtsklik de voorraad. Alleen de eigenaar en staf kunnen de kist openen of het bord en de kist breken (ook de andere helft van een dubbele kist), en explosies laten ze heel. In een woning of side base kan alleen de eigenaar (en wie hij vertrouwt) er een winkel openen.
+
+## Side bases
+
+Een side base is een plot bij Lumina waar een speler zijn eigen basis bouwt, zodat er een reden is om in de buurt te zijn. Maak hem zoals een woning (`/lumina pos1`, `/lumina pos2`, `/lumina property create <id> <prijs> [wijk]`) en doe daarna `/lumina property kind <id> base`. In het woningenmenu staan side bases in hun eigen tab, met een eigen limiet (`property.max-bases`, standaard 1) naast de appartementen. Bouwbescherming werkt hetzelfde als bij woningen.
 
 ## Winkel
 

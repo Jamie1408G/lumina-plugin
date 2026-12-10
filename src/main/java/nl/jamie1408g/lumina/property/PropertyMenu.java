@@ -27,10 +27,10 @@ import java.util.UUID;
  */
 public final class PropertyMenu implements InventoryHolder {
 
-    public enum Page { FOR_SALE, MINE, DETAIL, SELL }
+    public enum Page { FOR_SALE, BASES, MINE, DETAIL, SELL }
 
     private static final int SIZE = 54;
-    private static final int TAB_SALE = 45, TAB_MINE = 46, BACK = 45, CLOSE = 53;
+    private static final int TAB_SALE = 45, TAB_BASES = 46, TAB_MINE = 47, BACK = 45, CLOSE = 53;
     private static final int BUY = 31, WAY = 29, SELL = 33, CONFIRM = 30, CANCEL = 32;
 
     private Inventory inventory;
@@ -53,6 +53,7 @@ public final class PropertyMenu implements InventoryHolder {
         menu.id = id;
         String title = switch (page) {
             case FOR_SALE -> plugin.msg().get("property.menu-title");
+            case BASES -> plugin.msg().get("property.menu-bases-title");
             case MINE -> plugin.msg().get("property.menu-mine-title");
             case DETAIL, SELL -> plugin.msg().get("property.menu-detail-title", "id", id);
         };
@@ -107,11 +108,12 @@ public final class PropertyMenu implements InventoryHolder {
         }
         inventory.setItem(CLOSE, item(Material.BARRIER, plugin.msg().get("property.menu-close"), false, List.of()));
         switch (page) {
-            case FOR_SALE, MINE -> {
-                boolean sale = page == Page.FOR_SALE;
+            case FOR_SALE, BASES, MINE -> {
+                boolean sale = page != Page.MINE;
+                boolean bases = page == Page.BASES;
                 List<Property> list = new ArrayList<>();
                 for (Property pr : pm.all()) {
-                    if (sale ? pr.forSale() : pr.isMember(p.getUniqueId())) {
+                    if (sale ? pr.forSale() && pr.isBase() == bases : pr.isMember(p.getUniqueId())) {
                         list.add(pr);
                     }
                 }
@@ -132,19 +134,21 @@ public final class PropertyMenu implements InventoryHolder {
                         lore.add(ChatColor.RESET + plugin.msg().get("property.menu-trusted-in", "owner", pr.ownerName()));
                     }
                     lore.add(ChatColor.RESET + plugin.msg().get(sale ? "property.menu-click-buy" : "property.menu-click-open"));
-                    Material icon = sale ? Material.OAK_DOOR : Material.BIRCH_DOOR;
+                    Material icon = pr.isBase() ? Material.GRASS_BLOCK : sale ? Material.OAK_DOOR : Material.BIRCH_DOOR;
                     inventory.setItem(slots.size(), item(icon, plugin.msg().get("property.menu-name", "id", pr.id()), !sale, lore));
                     slots.add(pr.id());
                 }
                 if (list.isEmpty()) {
-                    inventory.setItem(22, item(Material.PAPER, plugin.msg().get(sale ? "property.menu-none-for-sale"
-                            : "property.menu-none-mine"), false, List.of()));
+                    inventory.setItem(22, item(Material.PAPER, plugin.msg().get(bases ? "property.menu-none-bases"
+                            : sale ? "property.menu-none-for-sale" : "property.menu-none-mine"), false, List.of()));
                 }
-                inventory.setItem(TAB_SALE, item(Material.OAK_DOOR, plugin.msg().get("property.menu-tab-sale"), sale,
-                        lines(plugin, "property.menu-tab-sale-lore", "count", countForSale(pm))));
+                inventory.setItem(TAB_SALE, item(Material.OAK_DOOR, plugin.msg().get("property.menu-tab-sale"), page == Page.FOR_SALE,
+                        lines(plugin, "property.menu-tab-sale-lore", "count", countForSale(pm, false))));
+                inventory.setItem(TAB_BASES, item(Material.GRASS_BLOCK, plugin.msg().get("property.menu-tab-bases"), bases,
+                        lines(plugin, "property.menu-tab-bases-lore", "count", countForSale(pm, true))));
                 inventory.setItem(TAB_MINE, item(Material.BIRCH_DOOR, plugin.msg().get("property.menu-tab-mine"), !sale,
-                        lines(plugin, "property.menu-tab-mine-lore", "count", pm.ownedBy(p.getUniqueId()).size(),
-                                "max", pm.maxPerPlayer())));
+                        lines(plugin, "property.menu-tab-mine-lore", "count", pm.owned(p.getUniqueId(), false),
+                                "max", pm.maxPerPlayer(), "bases", pm.owned(p.getUniqueId(), true), "maxbases", pm.maxBases())));
                 inventory.setItem(49, item(Material.SUNFLOWER, plugin.msg().get("property.menu-wallet",
                         "balance", Money.format(plugin.economy().balance(p.getUniqueId()))), false, List.of()));
             }
@@ -163,7 +167,7 @@ public final class PropertyMenu implements InventoryHolder {
                 if (st != null) {
                     lore.add(ChatColor.RESET + st);
                 }
-                inventory.setItem(13, item(pr.forSale() ? Material.OAK_DOOR : Material.BIRCH_DOOR,
+                inventory.setItem(13, item(pr.isBase() ? Material.GRASS_BLOCK : pr.forSale() ? Material.OAK_DOOR : Material.BIRCH_DOOR,
                         plugin.msg().get("property.menu-name", "id", pr.id()), false, lore));
                 boolean mine = p.getUniqueId().equals(pr.owner());
                 if (page == Page.SELL && mine) {
@@ -178,11 +182,11 @@ public final class PropertyMenu implements InventoryHolder {
                         lines(plugin, "property.menu-way-lore")));
                 if (pr.forSale()) {
                     long balance = plugin.economy().balance(p.getUniqueId());
-                    boolean full = pm.ownedBy(p.getUniqueId()).size() >= pm.maxPerPlayer();
+                    boolean full = pm.owned(p.getUniqueId(), pr.isBase()) >= pm.max(pr.isBase());
                     String key = full ? "property.menu-buy-full" : balance < pr.price() ? "property.menu-buy-poor" : "property.menu-buy-lore";
                     inventory.setItem(BUY, item(full || balance < pr.price() ? Material.GRAY_CONCRETE : Material.LIME_CONCRETE,
                             plugin.msg().get("property.menu-buy", "price", Money.format(pr.price())), false,
-                            lines(plugin, key, "balance", Money.format(balance), "max", pm.maxPerPlayer())));
+                            lines(plugin, key, "balance", Money.format(balance), "max", pm.max(pr.isBase()))));
                 } else if (mine) {
                     List<String> names = new ArrayList<>();
                     for (UUID u : pr.trusted()) {
@@ -200,10 +204,10 @@ public final class PropertyMenu implements InventoryHolder {
         }
     }
 
-    private static int countForSale(PropertyManager pm) {
+    private static int countForSale(PropertyManager pm, boolean bases) {
         int n = 0;
         for (Property pr : pm.all()) {
-            if (pr.forSale()) {
+            if (pr.forSale() && pr.isBase() == bases) {
                 n++;
             }
         }
@@ -217,9 +221,11 @@ public final class PropertyMenu implements InventoryHolder {
             return;
         }
         switch (page) {
-            case FOR_SALE, MINE -> {
+            case FOR_SALE, BASES, MINE -> {
                 if (slot == TAB_SALE) {
                     open(plugin, p, Page.FOR_SALE, null);
+                } else if (slot == TAB_BASES) {
+                    open(plugin, p, Page.BASES, null);
                 } else if (slot == TAB_MINE) {
                     open(plugin, p, Page.MINE, null);
                 } else if (slot < slots.size()) {
@@ -230,7 +236,8 @@ public final class PropertyMenu implements InventoryHolder {
                 Property pr = pm.get(id);
                 if (slot == BACK || pr == null) {
                     if (slot == BACK) {
-                        open(plugin, p, pr != null && pr.isMember(p.getUniqueId()) ? Page.MINE : Page.FOR_SALE, null);
+                        open(plugin, p, pr != null && pr.isMember(p.getUniqueId()) ? Page.MINE
+                                : pr != null && pr.isBase() ? Page.BASES : Page.FOR_SALE, null);
                     }
                     return;
                 }

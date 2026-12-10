@@ -60,6 +60,7 @@ public final class PropertyManager implements Listener {
     /** /lumina pos1 to pos20, kept over restarts. */
     private final File positionsFile;
     private int maxPerPlayer = 2;
+    private int maxBases = 1;
     private int sellBackPercent = 75;
     private boolean protection = true;
 
@@ -71,6 +72,7 @@ public final class PropertyManager implements Listener {
 
     public void loadSettings() {
         maxPerPlayer = Math.max(1, plugin.getConfig().getInt("property.max-per-player", 2));
+        maxBases = Math.max(1, plugin.getConfig().getInt("property.max-bases", 1));
         sellBackPercent = Math.max(0, Math.min(100, plugin.getConfig().getInt("property.sell-back-percent", 75)));
         protection = plugin.getConfig().getBoolean("property.protection", true);
     }
@@ -93,6 +95,7 @@ public final class PropertyManager implements Listener {
                     s.getInt("min.x"), s.getInt("min.y"), s.getInt("min.z"),
                     s.getInt("max.x"), s.getInt("max.y"), s.getInt("max.z"),
                     s.getLong("price"), s.getString("district", ""));
+            property.setBase(s.getBoolean("base", false));
             String owner = s.getString("owner");
             if (owner != null && !owner.isEmpty()) {
                 try {
@@ -122,6 +125,9 @@ public final class PropertyManager implements Listener {
             yaml.set(base + "max.z", p.maxZ());
             yaml.set(base + "price", p.price());
             yaml.set(base + "district", p.district());
+            if (p.isBase()) {
+                yaml.set(base + "base", true);
+            }
             if (p.owner() != null) {
                 yaml.set(base + "owner", p.owner().toString());
                 yaml.set(base + "owner-name", p.ownerName());
@@ -176,6 +182,26 @@ public final class PropertyManager implements Listener {
 
     public int maxPerPlayer() {
         return maxPerPlayer;
+    }
+
+    public int maxBases() {
+        return maxBases;
+    }
+
+    /** How many apartments (or side bases) this player owns. */
+    public int owned(UUID uuid, boolean bases) {
+        int n = 0;
+        for (Property p : ownedBy(uuid)) {
+            if (p.isBase() == bases) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** The limit for this kind: apartments max-per-player, side bases max-bases. */
+    public int max(boolean bases) {
+        return bases ? maxBases : maxPerPlayer;
     }
 
     // ------------------------------------------------------------ menu and signs (no commands needed)
@@ -437,8 +463,8 @@ public final class PropertyManager implements Listener {
             plugin.msg().send(player, "property.not-for-sale", "id", property.id(), "owner", property.ownerName());
             return;
         }
-        if (ownedBy(player.getUniqueId()).size() >= maxPerPlayer) {
-            plugin.msg().send(player, "property.max-owned", "max", maxPerPlayer);
+        if (owned(player.getUniqueId(), property.isBase()) >= max(property.isBase())) {
+            plugin.msg().send(player, property.isBase() ? "property.max-bases" : "property.max-owned", "max", max(property.isBase()));
             return;
         }
         PlayerData data = plugin.data(player);

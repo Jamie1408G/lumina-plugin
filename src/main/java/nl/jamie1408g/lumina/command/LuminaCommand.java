@@ -199,6 +199,26 @@ public final class LuminaCommand implements TabExecutor {
             }
             case "tax", "entrytax" -> tax(sender, args);
             case "trader", "traders", "tradinghall" -> trader(sender, args);
+            case "gallery" -> {
+                if (check(sender, "lumina.admin.gallery") && sender instanceof Player player) {
+                    String a = args.length >= 2 ? args[1].toLowerCase(Locale.ROOT) : "";
+                    if (a.equals("frame") || a.equals("unframe")) {
+                        plugin.gallery().markFrame(player, a.equals("frame"));
+                    } else {
+                        plugin.msg().send(sender, "gallery.admin-usage", "frames", plugin.gallery().frameCount());
+                    }
+                }
+            }
+            case "parkour" -> {
+                if (check(sender, "lumina.admin.city") && sender instanceof Player player) {
+                    plugin.parkour().command(player, args);
+                }
+            }
+            case "zoo" -> {
+                if (check(sender, "lumina.admin.city") && sender instanceof Player player) {
+                    plugin.zoo().command(player, args);
+                }
+            }
             case "district", "districts" -> district(sender, args);
             case "planner", "journeyplanner" -> {
                 if (!(sender instanceof Player player)) {
@@ -349,6 +369,16 @@ public final class LuminaCommand implements TabExecutor {
                 p.setPrice(price);
                 plugin.properties().save();
                 plugin.msg().send(sender, "admin.property-price", "id", p.id(), "price", Money.format(price));
+            }
+            case "kind", "type" -> {
+                String kind = args.length >= 4 ? args[3].toLowerCase(Locale.ROOT) : "";
+                if (!kind.equals("base") && !kind.equals("apartment")) {
+                    plugin.msg().send(sender, "admin.property-kind-usage");
+                    return;
+                }
+                p.setBase(kind.equals("base"));
+                plugin.properties().save();
+                plugin.msg().send(sender, "admin.property-kind", "id", p.id(), "kind", kind);
             }
             case "evict" -> {
                 plugin.properties().evict(p);
@@ -1846,7 +1876,7 @@ public final class LuminaCommand implements TabExecutor {
         if (args.length == 1) {
             List<String> subs = new ArrayList<>(List.of("help", "where", "shop", "walkthrough", "planner"));
             if (sender.hasPermission("lumina.admin")) {
-                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "pilot", "transport", "walkway", "update", "version", "job", "questreset", "exit", "entrance", "sign", "light", "tax", "trader"));
+                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "pilot", "transport", "walkway", "update", "version", "job", "questreset", "exit", "entrance", "sign", "light", "tax", "trader", "gallery", "parkour", "zoo"));
             }
             return Cmd.filter(subs, args[0]);
         }

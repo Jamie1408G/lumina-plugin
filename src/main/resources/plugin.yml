@@ -62,6 +62,11 @@ commands:
     usage: /railway [tool|status|trains|pids|rename|destination|deploy|clear|save|reload]
     aliases: [rw, raildashboard, dashboard]
     permission: lumina.admin.rail
+  gallery:
+    description: The community area - fan art and builds (post yours, like others)
+    usage: /gallery
+    aliases: [community, showcase]
+    permission: lumina.use
   property:
     description: Apartments and property in Lumina
     usage: /property <list|info|buy|sell|mine|trust|untrust>
@@ -92,6 +97,7 @@ permissions:
       lumina.admin.jobs: true
       lumina.admin.quests: true
       lumina.admin.property: true
+      lumina.admin.gallery: true
       lumina.admin.city: true
       lumina.admin.update: true
       lumina.admin.lag: true
@@ -143,6 +149,9 @@ permissions:
     default: op
   lumina.admin.quests:
     description: Reset quest progress
+    default: op
+  lumina.admin.gallery:
+    description: Approve and remove gallery posts, mark gallery frames
     default: op
   lumina.admin.property:
     description: Create and manage properties

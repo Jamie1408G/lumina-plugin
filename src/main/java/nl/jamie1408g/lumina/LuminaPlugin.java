@@ -64,6 +64,11 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
     private CityManager city;
     private ShopManager shop;
     private TraderManager traders;
+    private nl.jamie1408g.lumina.community.Gallery gallery;
+    private nl.jamie1408g.lumina.games.Parkour parkour;
+    private nl.jamie1408g.lumina.zoo.Zoo zoo;
+    private nl.jamie1408g.lumina.city.Chairs chairs;
+    private nl.jamie1408g.lumina.shop.PlayerShops playerShops;
     private Updater updater;
     private JourneyGuide guide;
     private PlannerMenu planner;
@@ -139,6 +144,13 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         walkways.load();
         shop = new ShopManager(this);
         traders = new TraderManager(this);
+        gallery = new nl.jamie1408g.lumina.community.Gallery(this);
+        gallery.load();
+        parkour = new nl.jamie1408g.lumina.games.Parkour(this);
+        parkour.load();
+        zoo = new nl.jamie1408g.lumina.zoo.Zoo(this);
+        chairs = new nl.jamie1408g.lumina.city.Chairs(this);
+        playerShops = new nl.jamie1408g.lumina.shop.PlayerShops(this);
         shop.load();
         updater = new Updater(this);
         updater.load();
@@ -186,6 +198,12 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(city, this);
         Bukkit.getPluginManager().registerEvents(shop, this);
         Bukkit.getPluginManager().registerEvents(traders, this);
+        Bukkit.getPluginManager().registerEvents(gallery, this);
+        Bukkit.getPluginManager().registerEvents(parkour, this);
+        Bukkit.getPluginManager().registerEvents(zoo, this);
+        Bukkit.getPluginManager().registerEvents(chairs, this);
+        Bukkit.getPluginManager().registerEvents(playerShops, this);
+        parkour.start();
         Bukkit.getPluginManager().registerEvents(updater, this);
         Bukkit.getPluginManager().registerEvents(guide, this);
         Bukkit.getPluginManager().registerEvents(planner, this);
@@ -210,6 +228,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         register("lulaws", new LawsCommand(this));
         register("build", new nl.jamie1408g.lumina.build.BuildCommand(this));
         register("events", new nl.jamie1408g.lumina.command.EventsCommand(this));
+        register("gallery", new nl.jamie1408g.lumina.command.GalleryCommand(this));
         if (rail != null) {
             register("railway", new nl.jamie1408g.lumina.rail.RailCommand(rail));
         }
@@ -238,6 +257,9 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         }
         if (build != null) {
             build.stop();
+        }
+        if (chairs != null) {
+            chairs.clear(); // everyone stands up, no seats left behind
         }
         if (events != null) {
             events.stop();
@@ -363,6 +385,18 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
 
     public Updater updater() {
         return updater;
+    }
+
+    public nl.jamie1408g.lumina.community.Gallery gallery() {
+        return gallery;
+    }
+
+    public nl.jamie1408g.lumina.games.Parkour parkour() {
+        return parkour;
+    }
+
+    public nl.jamie1408g.lumina.zoo.Zoo zoo() {
+        return zoo;
     }
 
     public TraderManager traders() {
