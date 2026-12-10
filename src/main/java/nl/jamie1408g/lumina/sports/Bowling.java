@@ -5,7 +5,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
-import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Transformation;
 import org.joml.AxisAngle4f;
@@ -30,16 +30,17 @@ final class Bowling extends Game {
     private static final class Pin {
         double lat, fwd, vLat, vFwd;
         boolean down, gone;
-        BlockDisplay body;
+        ItemDisplay body;
     }
 
     private final Pin[] pins = new Pin[10];
-    private BlockDisplay ballShow;
+    private ItemDisplay ballShow;
     // the ball
     private boolean rolling;
     private double bLat, bFwd, vLat, vFwd, spin;
     private float releaseYaw;
     private boolean gutter;
+    private double pinH;
     private int rollTicks;
     // the score
     private final List<Integer> rolls = new ArrayList<>();
@@ -49,8 +50,9 @@ final class Bowling extends Game {
     Bowling(Sports sports, Venue venue, List<Player> players) {
         super(sports, venue, players);
         length = Math.max(8, plugin.getConfig().getDouble("sports.bowling.length", 18));
-        width = Math.max(1, plugin.getConfig().getDouble("sports.bowling.width", 2));
-        ballR = width * 0.104;
+        width = Math.max(1, plugin.getConfig().getDouble("sports.bowling.width", 3));
+        ballR = Math.min(width * 0.104, 0.24);
+        pinH = Math.min(width * 0.36, 0.8);
         pinR = width * 0.06;
         spacing = width * 0.29;
     }
@@ -62,14 +64,8 @@ final class Bowling extends Game {
     @Override
     void start() {
         setPins(true);
-        ballShow = venue.world().spawn(venue.at(-0.5, 0, 0.1), BlockDisplay.class, d -> {
-            d.setBlock(Material.BLUE_CONCRETE.createBlockData());
-            float s = (float) (ballR * 2);
-            d.setTransformation(new Transformation(new Vector3f(-s / 2, 0, -s / 2), new AxisAngle4f(),
-                    new Vector3f(s, s, s), new AxisAngle4f()));
-            d.setTeleportDuration(1);
-            d.setPersistent(false);
-        });
+        // the 3D bowling ball (16 units across), its bottom on the lane
+        ballShow = SportModels.stand(venue.at(-0.5, 0, 0.1), Material.HEART_OF_THE_SEA, "bowling_ball", (float) (ballR * 2), 0.5f);
         spawned.add(ballShow);
         tell("sports.bowling-start", "name", venue.name);
         scoreCard();
@@ -100,15 +96,8 @@ final class Bowling extends Game {
                 p.lat = (i - first - row / 2.0) * spacing;
                 p.fwd = length - 3 * spacing * 0.866 + row * spacing * 0.866;
                 Location at = pinSpot(i);
-                float w = (float) (pinR * 2), h = (float) (width * 0.36);
-                p.body = venue.world().spawn(at, BlockDisplay.class, d -> {
-                    d.setBlock(Material.WHITE_CONCRETE.createBlockData());
-                    d.setTransformation(new Transformation(new Vector3f(-w / 2, 0, -w / 2), new AxisAngle4f(),
-                            new Vector3f(w, h, w), new AxisAngle4f()));
-                    d.setTeleportDuration(1);
-                    d.setInterpolationDuration(4);
-                    d.setPersistent(false);
-                });
+                // the 3D pin is 16 units tall: scale it to the pin height
+                p.body = SportModels.stand(at, Material.WHITE_CONCRETE, "bowling_pin", (float) pinH, 0f);
                 spawned.add(p.body);
             } else if (p.down && !p.gone) {
                 p.gone = true;
@@ -317,10 +306,12 @@ final class Bowling extends Game {
     private void knock(Pin pin) {
         pin.down = true;
         double dir = Math.atan2(pin.vLat, pin.vFwd);
-        float w = (float) (pinR * 2), h = (float) (width * 0.36);
-        // lie down in the direction it was hit
-        AxisAngle4f fall = new AxisAngle4f((float) Math.toRadians(85), (float) Math.cos(dir), 0f, (float) Math.sin(dir));
-        pin.body.setTransformation(new Transformation(new Vector3f(-w / 2, 0.02f, -w / 2), fall, new Vector3f(w, h, w), new AxisAngle4f()));
+        float h = (float) pinH;
+        // lie down in the direction it was hit, tipping over its foot
+        AxisAngle4f fall = new AxisAngle4f((float) Math.toRadians(80), (float) Math.cos(dir), 0f, (float) Math.sin(dir));
+        Transformation lying = SportModels.upright(h, 0f, fall);
+        lying.getTranslation().add(0, 0.12f, 0);
+        pin.body.setTransformation(lying);
         pin.body.setInterpolationDelay(0);
         Location at = venue.at(pin.fwd, pin.lat, 0.3);
         at.getWorld().playSound(at, Sound.BLOCK_BAMBOO_WOOD_HIT, 1f, 1.3f + (float) Math.random() * 0.4f);

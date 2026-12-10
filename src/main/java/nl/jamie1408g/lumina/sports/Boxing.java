@@ -5,7 +5,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
-import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Interaction;
 import org.bukkit.entity.Player;
@@ -33,7 +33,7 @@ final class Boxing extends Game {
     private final int[] score = new int[2];
     private final long[] lastPunch = new long[2];
     private int round = 1, clock, breakTicks;
-    private BlockDisplay bag;
+    private ItemDisplay bag;
     private Interaction bagHit;
     private int bagWobble;
 
@@ -47,14 +47,10 @@ final class Boxing extends Game {
     void start() {
         if (solo) {
             Location c = venue.at(0, 0, 0);
-            bag = c.getWorld().spawn(c.clone().add(0, 0.4, 0), BlockDisplay.class, d -> {
-                d.setBlock(Material.RED_WOOL.createBlockData());
-                d.setTransformation(new Transformation(new Vector3f(-0.35f, 0, -0.35f), new AxisAngle4f(),
-                        new Vector3f(0.7f, 1.5f, 0.7f), new AxisAngle4f()));
-                d.setInterpolationDuration(3);
-                d.setPersistent(false);
-            });
-            bagHit = c.getWorld().spawn(c.clone().add(0, 0.4, 0), Interaction.class, i -> {
+            // the free-standing 3D bag (0.7 x 1.5 blocks at scale 1, its base at model y -4)
+            bag = SportModels.stand(c, Material.RED_WOOL, "punching_bag", 1f, -4f);
+            bag.setInterpolationDuration(3);
+            bagHit = c.getWorld().spawn(c.clone(), Interaction.class, i -> {
                 i.setInteractionWidth(0.8f);
                 i.setInteractionHeight(1.6f);
                 i.setPersistent(false);
@@ -115,8 +111,7 @@ final class Boxing extends Game {
             float lean = (float) Math.toRadians(power ? 14 : 8);
             Vector away = target.getLocation().toVector().subtract(p.getLocation().toVector()).setY(0).normalize();
             bag.setInterpolationDelay(0);
-            bag.setTransformation(new Transformation(new Vector3f(-0.35f, 0, -0.35f),
-                    new AxisAngle4f(lean, (float) away.getZ(), 0, (float) -away.getX()), new Vector3f(0.7f, 1.5f, 0.7f), new AxisAngle4f()));
+            bag.setTransformation(SportModels.upright(1f, -4f, new AxisAngle4f(lean, (float) away.getZ(), 0, (float) -away.getX())));
             p.playSound(target.getLocation(), Sound.ENTITY_PLAYER_ATTACK_STRONG, 0.9f, power ? 0.7f : 1.0f);
             card();
             return;
@@ -164,8 +159,7 @@ final class Boxing extends Game {
             clock++;
             if (bagWobble > 0 && --bagWobble == 0) {
                 bag.setInterpolationDelay(0);
-                bag.setTransformation(new Transformation(new Vector3f(-0.35f, 0, -0.35f), new AxisAngle4f(),
-                        new Vector3f(0.7f, 1.5f, 0.7f), new AxisAngle4f()));
+                bag.setTransformation(SportModels.upright(1f, -4f, new AxisAngle4f()));
             }
             if (clock % 20 == 0) {
                 bar(players.get(0), "sports.boxing-bag-bar", "seconds", (BAG_TICKS - clock) / 20, "punches", score[0]);

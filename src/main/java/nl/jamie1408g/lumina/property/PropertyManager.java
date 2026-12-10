@@ -451,6 +451,19 @@ public final class PropertyManager implements Listener {
         return property;
     }
 
+    /** A property from two corners (used by prebuilt buildings); false if the id is taken. */
+    public boolean createAt(String id, Location a, Location b, long price, boolean base) {
+        if (get(id) != null || a.getWorld() == null || !a.getWorld().equals(b.getWorld())) {
+            return false;
+        }
+        Property property = new Property(id, a.getWorld().getName(), a.getBlockX(), a.getBlockY(), a.getBlockZ(),
+                b.getBlockX(), b.getBlockY(), b.getBlockZ(), price, null);
+        property.setBase(base);
+        properties.put(id.toLowerCase(Locale.ROOT), property);
+        save();
+        return true;
+    }
+
     public void delete(Property property) {
         properties.remove(property.id().toLowerCase(Locale.ROOT));
         save();

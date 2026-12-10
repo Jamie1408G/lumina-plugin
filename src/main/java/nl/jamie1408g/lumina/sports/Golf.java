@@ -40,6 +40,8 @@ final class Golf extends Game {
         return venue.holes.get(hole);
     }
 
+    private org.bukkit.entity.ItemDisplay flag;
+
     @Override
     void start() {
         tell("sports.golf-start", "name", venue.name, "holes", venue.holes.size());
@@ -50,7 +52,7 @@ final class Golf extends Game {
         strokes = 0;
         Location tee = Venue.loc(current().tee).add(0, 0.15, 0);
         if (ball == null) {
-            ball = new Ball(tee, Material.SNOWBALL, 0.35f, 0.07);
+            ball = new Ball(tee, Material.SNOWBALL, "golf_ball", 0.17f, 0.07);
             ball.bounce = 0.35;
             spawned.add(ball.display);
         } else {
@@ -59,6 +61,14 @@ final class Golf extends Game {
         lastLie = tee.clone();
         flying = false;
         Location cup = Venue.loc(current().cup);
+        // the flag stands in the cup of the hole you are playing (pole bottom at model y -16)
+        Location pole = cup.clone().add(0.18, -0.35, 0.18);
+        if (flag == null || !flag.isValid()) {
+            flag = SportModels.stand(pole, Material.WHITE_BANNER, "golf_flag", 1f, -16f);
+            spawned.add(flag);
+        } else {
+            flag.teleport(pole);
+        }
         Player p = player();
         plugin.msg().send(p, "sports.golf-hole", "n", hole + 1, "par", current().par,
                 "distance", Math.round(tee.distance(cup)));

@@ -60,7 +60,7 @@ final class Tennis extends Game {
     @Override
     void start() {
         Location near = venue.at(-halfLen + 1, 0, 1.2);
-        ball = new Ball(near, Material.SLIME_BALL, 0.3f, 0.06);
+        ball = new Ball(near, Material.SLIME_BALL, "tennis_ball", 0.15f, 0.06);
         ball.bounce = 0.72;
         ball.gravity = 0.022;
         ball.drag = 0.995;
@@ -76,8 +76,8 @@ final class Tennis extends Game {
                 a.setPersistent(false);
                 a.setCustomName(ChatColor.AQUA + plugin.msg().get("sports.tennis-bot"));
                 a.setCustomNameVisible(true);
-                a.getEquipment().setItem(EquipmentSlot.HAND, new ItemStack(Material.BRUSH));
-                a.getEquipment().setItem(EquipmentSlot.HEAD, new ItemStack(Material.LIGHT_BLUE_CONCRETE));
+                a.getEquipment().setItem(EquipmentSlot.HAND, SportModels.item(Material.BRUSH, "racket"));
+                a.getEquipment().setItem(EquipmentSlot.HEAD, SportModels.item(Material.LIGHT_BLUE_CONCRETE, "bot_head"));
             });
             spawned.add(bot);
         }

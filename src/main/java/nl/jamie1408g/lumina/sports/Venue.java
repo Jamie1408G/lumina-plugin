@@ -16,7 +16,7 @@ import java.util.List;
  */
 public final class Venue {
 
-    public enum Type { BOWLING, GOLF, BASEBALL, TENNIS, BOXING }
+    public enum Type { BOWLING, GOLF, BASEBALL, TENNIS, BOXING, POOL, BEERPONG }
 
     /** A golf hole: where you tee off and where the cup is. */
     public static final class Hole {

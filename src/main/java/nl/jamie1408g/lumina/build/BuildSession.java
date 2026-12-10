@@ -76,6 +76,11 @@ public final class BuildSession {
     public java.util.UUID outline; // the glowing outline past the game's 64-block reach (never saved)
     public long textureSeed = new java.util.Random().nextLong(); // the random mix (a new one after every build)
     public Pos pasteAt; // pasting: the pinned paste point (null: the copy follows where you look)
+    /** Dragging a pinned copy along one axis ('x', 'y' or 'z'; 0 = not dragging). */
+    public char dragAxis;
+    public Pos dragFrom;
+    public double dragGrab;
+    public long confirmUntil; // big pastes: right-click again before this to build
 
     public final Deque<Operation> undo = new ArrayDeque<>();
     public final Deque<Operation> redo = new ArrayDeque<>();
@@ -100,10 +105,10 @@ public final class BuildSession {
      * is kept for Mirror left / right, which puts a mirrored copy right next to it.
      */
     public record Clipboard(Map<Pos, BlockData> blocks, List<EntityCopy> entities, int turns, boolean flipX,
-                            boolean flipZ, String world, Pos from, Pos min, Pos max) {
+                            boolean flipZ, String world, Pos from, Pos min, Pos max, Prebuilt prebuilt) {
 
         public Clipboard with(int turns, boolean flipX, boolean flipZ) {
-            return new Clipboard(blocks, entities, Math.floorMod(turns, 4), flipX, flipZ, world, from, min, max);
+            return new Clipboard(blocks, entities, Math.floorMod(turns, 4), flipX, flipZ, world, from, min, max, prebuilt);
         }
 
         /** Mirrored once (east-west or north-south, not both). */
@@ -132,6 +137,7 @@ public final class BuildSession {
         points.clear();
         breaking = false;
         pasteAt = null;
+        dragAxis = 0;
         if (task == Task.COPY) {
             task = Task.BUILD;
         }
