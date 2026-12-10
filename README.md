@@ -8,7 +8,8 @@ Eén plugin voor Minecraft Lumina (Spigot/Paper/Purpur 1.21.x, getest tegen de 1
 - **Reizen zonder kaartjes**: poortjes (faregates) die vanzelf opengaan als je ernaartoe loopt, met een tarief op basis van afstand dat bij het uitgaan van je LumiCoins gaat. Plus een Monthly Pass voor onbeperkt reizen.
 - **Stadsbanen**: LUPA Builder, Lumina Authority en MRT Staff. Spelers kiezen zelf een baan, melden zich aan of af (beschikbaarheid) en krijgen salaris.
 - **Quests**: spelers verdienen LumiCoins met ritten, bezochte stations, afstand en werktijd.
-- **Woningen**: appartementen kopen en verkopen met LumiCoins, met optionele bescherming.
+- **Woningen**: appartementen kopen en verkopen met LumiCoins via een menu (geen commando's nodig), met optionele bescherming.
+- **Handelshal**: dorpelingen waar elke ruil LumiCoins kost.
 - **Lumina Railway**: eigen treinen in plaats van TrainCarts, gebouwd zoals de MTR mod (rails tussen nodes met vloeiende bochten, perrons, opstelsporen, depots en routes, treinen die zelf rijden), met extra's zoals de Joban Client Mod (PIDS, omroepberichten, perrondeuren). Zie *Lumina Railway*.
 
 ## Installeren
@@ -34,7 +35,7 @@ Eén plugin voor Minecraft Lumina (Spigot/Paper/Purpur 1.21.x, getest tegen de 1
    **Eenrichtingspoortjes en niet de verkeerde kant op:** elk poortje heeft alleen een kaartlezer en een groen vinkje aan de kant waar je erin loopt, en een rood kruis aan de andere kant. Bestaande poortjes worden vanzelf opnieuw gebouwd met het nieuwe model zodra hun chunk geladen is (zelfde plek, station en richting). Niemand komt er de verkeerde kant door: wie door een baan loopt terwijl die dicht is, of tegen de richting in van wie hem opende, wordt teruggezet (ook bij lag of duwen), en enderpearls en chorus fruit over een baan heen worden geannuleerd. Dit geldt ook voor de oude bordpoortjes (hekken en deuren) zolang ze open staan. Spectators en spelers met `lumina.gate.bypass` (standaard niemand, ook ops niet) mogen er wel door.
 
    **Steeds poortjes overslaan:** de boete voor een reis zonder in- of uitchecken (6 LC) wordt na 10 keer **200 LC** per keer (`fares.abuse` in `config.yml`). `/lumina trips <speler>` toont hoe vaak iemand beboet is, `/lumina trips <speler> forgive` zet het terug op 0.
-4. **Woningen:** ga in de ene hoek staan en doe `/lumina pos1`, dan in de andere hoek `/lumina pos2`. Doe daarna `/lumina property create LM-A01 250 Virelia` (id, prijs, wijk).
+4. **Woningen:** ga in de ene hoek staan en doe `/lumina pos1`, dan in de andere hoek `/lumina pos2`. Doe daarna `/lumina property create LM-A01 250 Virelia` (id, prijs, wijk). Zet een bord met `[Apartment]` en het id (`LM-A01`) op regel 2 bij de deur, en een `[Apartments]`-bord in het woningbureau (zie *Woningen zonder commando's*).
 
 ## Lumina Railway (treinen zoals de MTR mod)
 
@@ -94,9 +95,9 @@ Bestanden: `railway.yml` (instellingen, hoe de rails eruitzien en de treintypes,
 | `/luminajob list \| join \| leave \| duty \| who \| info` | Stadsbanen |
 | `/luminajob request <baan> <wat je nodig hebt> \| requests \| accept [id] \| done [id] \| drop \| cancel [id]` | Klussen aanvragen en aannemen |
 | `/lquests` | Quests en voortgang |
-| `/property list \| info \| buy \| sell \| mine \| trust \| untrust` | Woningen |
+| `/property` | Woningenmenu (ook: `list \| info \| buy \| sell \| mine \| trust \| untrust`) |
 
-Admin: `/lumina reload | network | setstation | pos1 … pos20 | pos [done|clear] | city set|show | district … | property … | trips <speler> [reset] | lag … (ook `lag datapacks`) | job | questreset` en `/lumicoins give|take|set`. Alle admin-rechten zitten onder `lumina.admin` (standaard alleen voor ops).
+Admin: `/lumina reload | network | setstation | pos1 … pos20 | pos [done|clear] | city set|show | district … | property … | trader <prijs> [naam] \| remove \| info | trips <speler> [reset] | lag … (ook `lag datapacks`) | job | questreset` en `/lumicoins give|take|set`. Alle admin-rechten zitten onder `lumina.admin` (standaard alleen voor ops).
 
 **Banen met permissie:** Lumina Authority vraagt standaard `lumina.job.authority`. Geef die permissie aan wie het mag worden, of maak `permission: ""` leeg in `config.yml`.
 
@@ -228,6 +229,21 @@ Daarna staat de jar in `target/Lumina.jar`. Je hebt Java 21 nodig.
     Met de hand mag je er ook meer (of minder, minimaal 3) zetten; doe daarna `/lumina reload`.
 - **Wijken:** zelfde hoeken, dan `/lumina district add Civic Skyline`. De naam verschijnt in de actiebalk zodra je de wijk inloopt; een kleine wijk binnen een grotere wint. `/lumina district list` en `/lumina district remove <naam>` voor beheer. Spelers zien met `/lumina where` waar ze zijn.
 - Teksten staan in `messages.yml` onder `city:`, instellingen in `config.yml` onder `city:`.
+
+## Woningen zonder commando's
+
+Spelers hoeven niets te typen om een woning te vinden en te kopen:
+
+- **`[Apartments]`-bord** (bijv. in een woningbureau of bij een station): rechtsklik opent het woningenmenu met alles wat te koop is: wijk, grootte, prijs, waar het ligt en het dichtstbijzijnde MRT-station. Klik er een aan voor de eigen pagina met **Kopen** en **Wijs me de weg** (coördinaten, richting en station; het kompas wijst erheen).
+- **`[Apartment]`-bord** met het id op regel 2, bij de deur van een woning: toont de prijs of de eigenaar (werkt zichzelf bij als iemand koopt of verkoopt) en opent de pagina van die woning.
+- **Jouw woningen** (tab in het menu): de weg ernaartoe, wie er mag bouwen, en terugverkopen aan de stad (met bevestiging).
+- `/property` zonder iets erachter opent hetzelfde menu.
+
+Alleen staf (`lumina.admin.signs`) kan deze borden maken. Vrienden toevoegen gaat nog met `/property trust <naam>` (het menu legt uit hoe), omdat je daar een naam voor moet typen.
+
+## Handelshal
+
+Dorpelingen waar spelers LumiCoins voor betalen om mee te handelen. Kijk als staf naar een dorpeling en doe `/lumina trader <prijs> [naam]`, bijv. `/lumina trader 5` of `/lumina trader 5 &bBibliothecaris`. Elke ruil met die dorpeling kost dan 5 LumiCoins, bovenop zijn eigen prijs in emeralds. Spelers zien de prijs als ze het handelsscherm openen en na elke ruil hun saldo; zonder genoeg LumiCoins gaat de ruil niet door. Shift-klikken (veel ruilen tegelijk) kan niet bij deze dorpelingen: één ruil per klik, zodat elke ruil betaald wordt. Handelaars kunnen niet gewond raken, verdwijnen niet, houden hun beroep en worden geen heks of zombie. De prijs staat op de dorpeling zelf (geen bestand). `/lumina trader info` toont de prijs, `/lumina trader remove` maakt hem weer gratis.
 
 ## Winkel
 

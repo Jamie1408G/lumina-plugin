@@ -9,6 +9,7 @@ import nl.jamie1408g.lumina.lag.DatapackGuard;
 import nl.jamie1408g.lumina.lag.LagMonitor;
 import nl.jamie1408g.lumina.city.CityManager;
 import nl.jamie1408g.lumina.shop.ShopManager;
+import nl.jamie1408g.lumina.shop.TraderManager;
 import nl.jamie1408g.lumina.update.Updater;
 import nl.jamie1408g.lumina.command.TravelCommand;
 import nl.jamie1408g.lumina.command.JobCommand;
@@ -62,6 +63,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
     private PropertyManager properties;
     private CityManager city;
     private ShopManager shop;
+    private TraderManager traders;
     private Updater updater;
     private JourneyGuide guide;
     private PlannerMenu planner;
@@ -134,6 +136,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         walkways = new nl.jamie1408g.lumina.pilot.Walkways(this);
         walkways.load();
         shop = new ShopManager(this);
+        traders = new TraderManager(this);
         shop.load();
         updater = new Updater(this);
         updater.load();
@@ -180,6 +183,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(properties, this);
         Bukkit.getPluginManager().registerEvents(city, this);
         Bukkit.getPluginManager().registerEvents(shop, this);
+        Bukkit.getPluginManager().registerEvents(traders, this);
         Bukkit.getPluginManager().registerEvents(updater, this);
         Bukkit.getPluginManager().registerEvents(guide, this);
         Bukkit.getPluginManager().registerEvents(planner, this);
@@ -355,6 +359,10 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
 
     public Updater updater() {
         return updater;
+    }
+
+    public TraderManager traders() {
+        return traders;
     }
 
     public ShopManager shop() {

@@ -197,6 +197,7 @@ public final class LuminaCommand implements TabExecutor {
                             "id", item.key());
                 }
             }
+            case "trader", "traders", "tradinghall" -> trader(sender, args);
             case "district", "districts" -> district(sender, args);
             case "planner", "journeyplanner" -> {
                 if (!(sender instanceof Player player)) {
@@ -1744,6 +1745,50 @@ public final class LuminaCommand implements TabExecutor {
         return sender instanceof Player player ? player.getWorld() : Bukkit.getWorlds().get(0);
     }
 
+    /** /lumina trader <price> [name] | remove | info, looking at a villager: the trading hall. */
+    private void trader(CommandSender sender, String[] args) {
+        if (!check(sender, "lumina.admin.eco")) {
+            return;
+        }
+        if (!(sender instanceof Player player)) {
+            playersOnly(sender);
+            return;
+        }
+        if (args.length < 2) {
+            plugin.msg().send(sender, "trader.usage");
+            return;
+        }
+        org.bukkit.entity.AbstractVillager villager = plugin.traders().lookedAt(player);
+        if (villager == null) {
+            plugin.msg().send(sender, "trader.look");
+            return;
+        }
+        String action = args[1].toLowerCase(Locale.ROOT);
+        long current = plugin.traders().price(villager);
+        switch (action) {
+            case "remove", "off" -> {
+                if (current < 0) {
+                    plugin.msg().send(sender, "trader.not-a-trader");
+                    return;
+                }
+                plugin.traders().remove(villager);
+                plugin.msg().send(sender, "trader.removed");
+            }
+            case "info" -> plugin.msg().send(sender, current < 0 ? "trader.not-a-trader" : "trader.info",
+                    "price", Money.format(Math.max(0, current)));
+            default -> {
+                long price = Money.parse(args[1]);
+                if (price < 0) {
+                    plugin.msg().send(sender, "general.invalid-amount");
+                    return;
+                }
+                String name = args.length >= 3 ? Cmd.join(args, 2) : null;
+                plugin.traders().make(villager, price, name);
+                plugin.msg().send(sender, "trader.made", "price", Money.format(price));
+            }
+        }
+    }
+
     private boolean check(CommandSender sender, String permission) {
         if (sender.hasPermission(permission)) {
             return true;
@@ -1763,7 +1808,7 @@ public final class LuminaCommand implements TabExecutor {
         if (args.length == 1) {
             List<String> subs = new ArrayList<>(List.of("help", "where", "shop", "walkthrough", "planner"));
             if (sender.hasPermission("lumina.admin")) {
-                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "pilot", "transport", "walkway", "update", "version", "job", "questreset", "exit", "entrance", "sign", "light"));
+                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "pilot", "transport", "walkway", "update", "version", "job", "questreset", "exit", "entrance", "sign", "light", "trader"));
             }
             return Cmd.filter(subs, args[0]);
         }
