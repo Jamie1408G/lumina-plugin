@@ -25,6 +25,11 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataHolder;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Interaction;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import java.util.UUID;
 import org.bukkit.persistence.PersistentDataType;
 
 import java.util.ArrayList;
@@ -109,6 +114,34 @@ public final class Mart implements Listener {
         return true;
     }
 
+    /**
+     * A shelf without a block: an invisible interaction box (1 wide, 2 high) standing at {@code at}
+     * (bottom centre), for shelves drawn by a Lumissentials model. Used by the hangout prebuilt.
+     */
+    public boolean addShelf(Location at, String category) {
+        String cat = category.toLowerCase(Locale.ROOT);
+        if (!CATEGORIES.containsKey(cat) || at.getWorld() == null) {
+            return false;
+        }
+        at.getWorld().spawn(at, Interaction.class, i -> {
+            i.setInteractionWidth(1.05f);
+            i.setInteractionHeight(2.05f);
+            i.setResponsive(true);
+            i.setPersistent(true);
+            i.addScoreboardTag("lumina_mart_shelf");
+            i.getPersistentDataContainer().set(catKey, PersistentDataType.STRING, cat);
+            i.getPersistentDataContainer().set(timeKey, PersistentDataType.LONG, 0L);
+        });
+        return true;
+    }
+
+    /** Saves changes to a block shelf (entities save by themselves). */
+    private static void commit(PersistentDataHolder h) {
+        if (h instanceof TileState ts) {
+            ts.update(true, false);
+        }
+    }
+
     private String category(Block b) {
         BlockState st = b.getState();
         if (!(st instanceof TileState ts)) {
@@ -118,7 +151,7 @@ public final class Mart implements Listener {
     }
 
     /** The stock on this shelf (filled up again if it is time), as counts per goods index. */
-    private int[] stock(TileState ts, List<Goods> goods) {
+    private int[] stock(PersistentDataHolder ts, List<Goods> goods) {
         PersistentDataContainer pdc = ts.getPersistentDataContainer();
         long last = pdc.getOrDefault(timeKey, PersistentDataType.LONG, 0L);
         long now = System.currentTimeMillis();
@@ -143,7 +176,7 @@ public final class Mart implements Listener {
         return s;
     }
 
-    private void save(TileState ts, int[] s) {
+    private void save(PersistentDataHolder ts, int[] s) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < s.length; i++) {
             if (i > 0) {
@@ -152,10 +185,10 @@ public final class Mart implements Listener {
             sb.append(s[i]);
         }
         ts.getPersistentDataContainer().set(stockKey, PersistentDataType.STRING, sb.toString());
-        ts.update(true, false);
+        commit(ts);
     }
 
-    private long minutesLeft(TileState ts) {
+    private long minutesLeft(PersistentDataHolder ts) {
         long last = ts.getPersistentDataContainer().getOrDefault(timeKey, PersistentDataType.LONG, 0L);
         return Math.max(0, (last + everyMs() - System.currentTimeMillis()) / 60_000L + 1);
     }
@@ -165,7 +198,16 @@ public final class Mart implements Listener {
     static final class MartMenu implements InventoryHolder {
         Inventory inventory;
         Location shelf;
+        UUID entity;
         String category;
+
+        PersistentDataHolder holder() {
+            if (entity != null) {
+                Entity e = Bukkit.getEntity(entity);
+                return e != null && e.isValid() ? e : null;
+            }
+            return shelf.getBlock().getState() instanceof TileState ts ? ts : null;
+        }
 
         @Override
         public Inventory getInventory() {
@@ -178,13 +220,18 @@ public final class Mart implements Listener {
     }
 
     private void open(Player p, Block b, String cat) {
-        if (!(b.getState() instanceof TileState ts)) {
+        MartMenu m = new MartMenu();
+        m.shelf = b.getLocation();
+        open(p, m, cat);
+    }
+
+    private void open(Player p, MartMenu m, String cat) {
+        PersistentDataHolder ts = m.holder();
+        if (ts == null) {
             return;
         }
         List<Goods> goods = CATEGORIES.get(cat);
         int[] s = stock(ts, goods);
-        MartMenu m = new MartMenu();
-        m.shelf = b.getLocation();
         m.category = cat;
         m.inventory = Bukkit.createInventory(m, 27, plugin.msg().get("mart.title", "category", pretty(cat)));
         for (int i = 0; i < goods.size() && i < 18; i++) {
@@ -220,6 +267,21 @@ public final class Mart implements Listener {
         open(event.getPlayer(), event.getClickedBlock(), cat);
     }
 
+    @EventHandler(priority = EventPriority.LOW)
+    public void onShelfEntity(PlayerInteractEntityEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND || !(event.getRightClicked() instanceof Interaction i)) {
+            return;
+        }
+        String cat = i.getPersistentDataContainer().get(catKey, PersistentDataType.STRING);
+        if (cat == null || !CATEGORIES.containsKey(cat)) {
+            return;
+        }
+        event.setCancelled(true);
+        MartMenu m = new MartMenu();
+        m.entity = i.getUniqueId();
+        open(event.getPlayer(), m, cat);
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void onClick(InventoryClickEvent event) {
         if (!(event.getView().getTopInventory().getHolder() instanceof MartMenu m)) {
@@ -235,8 +297,8 @@ public final class Mart implements Listener {
             return;
         }
         List<Goods> goods = CATEGORIES.get(m.category);
-        Block b = m.shelf.getBlock();
-        if (goods == null || slot >= goods.size() || !(b.getState() instanceof TileState ts)) {
+        PersistentDataHolder ts = m.holder();
+        if (goods == null || slot >= goods.size() || ts == null) {
             return;
         }
         int[] s = stock(ts, goods);
@@ -268,7 +330,10 @@ public final class Mart implements Listener {
                 "balance", Money.format(plugin.economy().balance(p.getUniqueId())));
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (p.getOpenInventory().getTopInventory() == m.inventory) {
-                open(p, b, m.category); // refresh the stock numbers
+                MartMenu fresh = new MartMenu();
+                fresh.shelf = m.shelf;
+                fresh.entity = m.entity;
+                open(p, fresh, m.category); // refresh the stock numbers
             }
         });
     }
@@ -299,6 +364,12 @@ public final class Mart implements Listener {
                             n++;
                         }
                     }
+                }
+            }
+            for (Entity e : p.getNearbyEntities(64, 32, 64)) {
+                if (e instanceof Interaction i && i.getPersistentDataContainer().has(catKey, PersistentDataType.STRING)) {
+                    i.getPersistentDataContainer().remove(stockKey);
+                    n++;
                 }
             }
             plugin.msg().send(p, "mart.restocked", "count", n);
