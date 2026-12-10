@@ -113,6 +113,22 @@ public final class TrainSpec {
     public final List<Part> parts = new ArrayList<>();
     /** How far each door leaf slides when open. */
     public double doorSlide = 0.75;
+    /**
+     * Plug doors (like the MTR mod's PLUG doors): how far each door leaf first moves out of the body
+     * before it slides (blocks; 0 = the leaves only slide), and how far into the slide (0-1) it is
+     * all the way out. Closing does the same backwards: the leaves slide shut, then pull in.
+     */
+    public double doorPlug = 0;
+    public double doorPlugAt = 0.08;
+
+    /** How far out of the body a plug door leaf is when the doors are this far open (0-1). */
+    public double plugOut(double open) {
+        if (doorPlug <= 0 || open <= 0) {
+            return 0;
+        }
+        return doorPlug * Math.min(1, open / Math.max(0.001, doorPlugAt));
+    }
+
     /** Seconds the doors take to open or close. */
     public double doorMoveSeconds = 3;
     /** Seconds between the "doors closing" warning and the doors starting to close. */

@@ -474,11 +474,15 @@ public final class TrainRenderer implements Listener {
 
     /**
      * Places a model in a frame: {@code base} is where the frame's origin is (from the carrier) and
-     * {@code frame} its rotation; the part's own offset (plus dz along the frame), turn and size come on top.
+     * {@code frame} its rotation; the part's own offset (plus dx and dz along the frame), turn and size come on top.
      */
     static void place(Fake f, Part part, Vec3 base, Quat frame, double dz) {
+        place(f, part, base, frame, 0, dz);
+    }
+
+    static void place(Fake f, Part part, Vec3 base, Quat frame, double dx, double dz) {
         Quat rot = frame.mul(Quat.euler(part.yaw, part.pitch, part.roll));
-        Vec3 t = base.add(frame.rotate(new Vec3(part.x, part.y, part.z + dz)));
+        Vec3 t = base.add(frame.rotate(new Vec3(part.x + dx, part.y, part.z + dz)));
         if (part.isBlock()) {
             t = t.sub(rot.rotate(new Vec3(part.sx / 2, 0, part.sz / 2)));
         }
@@ -589,6 +593,9 @@ public final class TrainRenderer implements Listener {
         DoorPhase phase = t.doorPhase();
         double slide = spec.doorSlide * t.doors();
         double slideLeft = open[0] ? slide : 0, slideRight = open[1] ? slide : 0;
+        // plug doors: the leaves first move out of the body (to the car's left on the left, +x)
+        double plug = spec.plugOut(t.doors());
+        double outLeft = open[0] ? plug : 0, outRight = open[1] ? -plug : 0;
         boolean anyOpen = phase != DoorPhase.CLOSED && (open[0] || open[1]);
         boolean lampsLit = phase == DoorPhase.OPENING || phase == DoorPhase.OPEN;
         boolean flashing = phase == DoorPhase.WARNING ? (now / 500) % 2 == 0
@@ -627,13 +634,25 @@ public final class TrainRenderer implements Listener {
                     pv.fake.setLight(Math.max(cv.lightBlock, spec.interiorLight), cv.lightSky);
                 }
                 Part part = pv.part;
-                double dz = 0;
+                double dx = 0, dz = 0;
                 boolean visible = true;
                 switch (part.role) {
-                    case "door-left+" -> dz = slideLeft;
-                    case "door-left-" -> dz = -slideLeft;
-                    case "door-right+" -> dz = slideRight;
-                    case "door-right-" -> dz = -slideRight;
+                    case "door-left+" -> {
+                        dx = outLeft;
+                        dz = slideLeft;
+                    }
+                    case "door-left-" -> {
+                        dx = outLeft;
+                        dz = -slideLeft;
+                    }
+                    case "door-right+" -> {
+                        dx = outRight;
+                        dz = slideRight;
+                    }
+                    case "door-right-" -> {
+                        dx = outRight;
+                        dz = -slideRight;
+                    }
                     case "lamp-left" -> visible = open[0] && lampsLit;
                     case "lamp-right" -> visible = open[1] && lampsLit;
                     case "closing-left" -> visible = open[0] && flashing;
@@ -655,7 +674,7 @@ public final class TrainRenderer implements Listener {
                 pv.fake.setVisible(visible);
                 pv.fake.setTransformTicks(interp);
                 if (part.anchor.isEmpty()) {
-                    place(pv.fake, part, DOWN, frame, dz);
+                    place(pv.fake, part, DOWN, frame, dx, dz);
                 } else {
                     // a bogie: at its own point of the track, turning with it
                     boolean front = part.anchor.startsWith("front");
@@ -667,7 +686,7 @@ public final class TrainRenderer implements Listener {
                     if (t.flipped()) {
                         dir = dir.mul(-1);
                     }
-                    place(pv.fake, part, point.sub(pose.center()).add(DOWN), Quat.euler(dir.yaw(), dir.pitch(), 0), dz);
+                    place(pv.fake, part, point.sub(pose.center()).add(DOWN), Quat.euler(dir.yaw(), dir.pitch(), 0), dx, dz);
                 }
             }
             if (!cv.screens.isEmpty() && !cv.liveViewers.isEmpty()) {
