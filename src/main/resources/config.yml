@@ -83,7 +83,9 @@ lag:
   # the next restart). With the guard on, every 5 seconds while
   # the server can't keep up it lets the datapacks that cost the most run their tick functions less
   # often (every 2nd tick, 3rd, ... up to max-interval), as many as it takes to get the server
-  # under the limit again, and back once it keeps up. svm (the powers) is never slowed down: its
+  # under the limit again, and back once it keeps up. ONLY datapacks staff allowed in-game
+  # (/lumina lag datapacks allow <name>, kept in datapack-guard.yml) are ever slowed down: slowing a
+  # datapack slows its timers too (item abilities, charge-ups, armour effects). svm (the powers) is never slowed down: its
   # cooldowns and power speeds always run every tick, whatever is set here.
   # Only how often a datapack's tick functions run changes: no datapack files, worlds or other
   # plugins are touched, and when Lumina stops everything runs every tick again.
