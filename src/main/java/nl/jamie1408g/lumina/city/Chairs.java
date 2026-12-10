@@ -113,6 +113,33 @@ public final class Chairs implements Listener {
         plugin.msg().actionBar(p, "chairs.sit");
     }
 
+    /** Sits the player down on the ground right where they stand (the sit emote). False if that isn't possible. */
+    public boolean sitHere(Player p) {
+        if (p.isInsideVehicle() || p.isFlying() || p.isGliding() || p.isSwimming()) {
+            return false;
+        }
+        Location feet = p.getLocation();
+        Block below = feet.clone().add(0, -0.05, 0).getBlock();
+        if (below.isPassable()) {
+            return false; // in the air
+        }
+        String k = "emote:" + p.getUniqueId();
+        Location at = feet.clone().add(0, -0.4, 0);
+        ArmorStand seat = p.getWorld().spawn(at, ArmorStand.class, s -> {
+            s.setInvisible(true);
+            s.setMarker(true);
+            s.setSmall(true);
+            s.setGravity(false);
+            s.setInvulnerable(true);
+            s.setPersistent(false);
+            s.getPersistentDataContainer().set(seatKey, PersistentDataType.STRING, k);
+        });
+        seat.addPassenger(p);
+        seats.put(k, seat);
+        plugin.msg().actionBar(p, "chairs.sit");
+        return true;
+    }
+
     private void standUp(Entity seat, Entity rider) {
         String k = seat.getPersistentDataContainer().get(seatKey, PersistentDataType.STRING);
         if (k != null) {
