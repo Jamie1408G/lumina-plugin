@@ -144,7 +144,8 @@ final class PrebuiltSetup {
                     case "mart" -> {
                         Location l = where(w, c, at, m, 0);
                         boolean ok = l.getBlock().getState() instanceof org.bukkit.block.TileState
-                                ? plugin.mart().setShelf(l.getBlock(), d[0]) : plugin.mart().addShelf(l, d[0]);
+                                ? plugin.mart().setShelf(l.getBlock(), d[0])
+                                : plugin.mart().addShelf(l, d[0], d.length > 1 ? Float.parseFloat(d[1]) : 2.05f);
                         if (ok) {
                             shelves++;
                         }
