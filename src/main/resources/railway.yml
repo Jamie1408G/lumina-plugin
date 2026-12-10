@@ -24,8 +24,7 @@ detail-distance: 32
 hide-unseen-trains: true
 
 # The train new depots get. "placeholder" is a plain block train that is always there.
-# Also: e11s (Wuhan E11) and l11s (Wuhan Line 11 driverless), 3 short cars each; they need the
-# Lumina_Wuhan resource pack next to Lumissentials.
+# Also: e11s (Wuhan E11) and l11s (Wuhan Line 11 driverless), 3 short cars each (Lumissentials v24.15).
 default-train: t251
 
 rails:
@@ -332,7 +331,7 @@ trains:
   e11s:
     name: "Wuhan E11 (2-door short)"
     # Wuhan Metro Line 5 E11 driverless train, short 2-door cars, converted from lanoel's Wuhan Rail Transit add-on (MTR mod)
-    # (models in the Lumina_Wuhan pack, namespace lumina_wuhan). 10 blocks from car to car like in
+    # (models in Lumissentials v24.15, namespace lumina_wuhan). 10 blocks from car to car like in
     # the MTR mod: 9.5-block cars and a 0.5 gangway, bogies 5.6 apart, two door sets per side at
     # +-2.5 (where the T251's are, so the same PSDs fit), doors slide 0.8125 in 3 s. The models are
     # made at a quarter of their size: every part has scale 4 and y 1.75 (and the cab cars
@@ -405,7 +404,7 @@ trains:
   l11s:
     name: "Wuhan Line 11 driverless (2-door short)"
     # Wuhan Metro Line 11 train, driverless version with the E11 front, short 2-door cars, converted from lanoel's Wuhan Rail Transit add-on (MTR mod)
-    # (models in the Lumina_Wuhan pack, namespace lumina_wuhan). 10 blocks from car to car like in
+    # (models in Lumissentials v24.15, namespace lumina_wuhan). 10 blocks from car to car like in
     # the MTR mod: 9.5-block cars and a 0.5 gangway, bogies 5.6 apart, two door sets per side at
     # +-2.5 (where the T251's are, so the same PSDs fit), doors slide 0.8125 in 3 s. The models are
     # made at a quarter of their size: every part has scale 4 and y 1.75 (and the cab cars
