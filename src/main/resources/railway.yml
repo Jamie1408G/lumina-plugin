@@ -333,8 +333,9 @@ trains:
     # Wuhan Metro Line 5 E11 driverless train, short 2-door cars, converted from lanoel's Wuhan Rail Transit add-on (MTR mod)
     # (models in Lumissentials v24.15, namespace lumina_wuhan). 10 blocks from car to car like in
     # the MTR mod: 9.5-block cars and a 0.5 gangway, bogies 5.6 apart, two door sets per side at
-    # +-2.5 (where the T251's are, so the same PSDs fit), doors slide 0.8125 in 3 s. The models are
-    # made at a quarter of their size: every part has scale 4 and y 1.75 (and the cab cars
+    # +-2.5 (where the T251's are, so the same PSDs fit), plug doors: each leaf moves 0.066 out
+    # of the body first (in the first part of the 3 s, like MTR's PLUG_SLOW_3), then slides 0.8125.
+    # The models are made at a quarter of their size: every part has scale 4 and y 1.75 (and the cab cars
     # z +-0.3846: their noses are moved into the model's 3-block limit).
     cars: 3
     car-length: 9.5
@@ -354,6 +355,9 @@ trains:
     doors: [-2.5, 2.5]
     door-width: 1.75
     door-slide: 0.8125
+    # plug doors: out of the body first (blocks), all the way out this far into the slide (0-1)
+    door-plug: 0.066
+    door-plug-at: 0.08
     door-move-seconds: 3
     door-warn-seconds: 3
     gangways: true
@@ -406,8 +410,9 @@ trains:
     # Wuhan Metro Line 11 train, driverless version with the E11 front, short 2-door cars, converted from lanoel's Wuhan Rail Transit add-on (MTR mod)
     # (models in Lumissentials v24.15, namespace lumina_wuhan). 10 blocks from car to car like in
     # the MTR mod: 9.5-block cars and a 0.5 gangway, bogies 5.6 apart, two door sets per side at
-    # +-2.5 (where the T251's are, so the same PSDs fit), doors slide 0.8125 in 3 s. The models are
-    # made at a quarter of their size: every part has scale 4 and y 1.75 (and the cab cars
+    # +-2.5 (where the T251's are, so the same PSDs fit), doors slide 0.75 in 3 s
+    # (normal sliding doors, not plug doors).
+    # The models are made at a quarter of their size: every part has scale 4 and y 1.75 (and the cab cars
     # z +-0.3846: their noses are moved into the model's 3-block limit).
     cars: 3
     car-length: 9.5
@@ -426,7 +431,7 @@ trains:
     flare-brake: 0.3
     doors: [-2.5, 2.5]
     door-width: 1.75
-    door-slide: 0.8125
+    door-slide: 0.75
     door-move-seconds: 3
     door-warn-seconds: 3
     gangways: true
