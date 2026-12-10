@@ -40,6 +40,7 @@ final class Bowling extends Game {
     private double bLat, bFwd, vLat, vFwd, spin;
     private float releaseYaw;
     private boolean gutter;
+    private double pinH;
     private int rollTicks;
     // the score
     private final List<Integer> rolls = new ArrayList<>();
@@ -49,8 +50,9 @@ final class Bowling extends Game {
     Bowling(Sports sports, Venue venue, List<Player> players) {
         super(sports, venue, players);
         length = Math.max(8, plugin.getConfig().getDouble("sports.bowling.length", 18));
-        width = Math.max(1, plugin.getConfig().getDouble("sports.bowling.width", 2));
-        ballR = width * 0.104;
+        width = Math.max(1, plugin.getConfig().getDouble("sports.bowling.width", 3));
+        ballR = Math.min(width * 0.104, 0.24);
+        pinH = Math.min(width * 0.36, 0.8);
         pinR = width * 0.06;
         spacing = width * 0.29;
     }
@@ -95,7 +97,7 @@ final class Bowling extends Game {
                 p.fwd = length - 3 * spacing * 0.866 + row * spacing * 0.866;
                 Location at = pinSpot(i);
                 // the 3D pin is 16 units tall: scale it to the pin height
-                p.body = SportModels.stand(at, Material.WHITE_CONCRETE, "bowling_pin", (float) (width * 0.36), 0f);
+                p.body = SportModels.stand(at, Material.WHITE_CONCRETE, "bowling_pin", (float) pinH, 0f);
                 spawned.add(p.body);
             } else if (p.down && !p.gone) {
                 p.gone = true;
@@ -304,7 +306,7 @@ final class Bowling extends Game {
     private void knock(Pin pin) {
         pin.down = true;
         double dir = Math.atan2(pin.vLat, pin.vFwd);
-        float h = (float) (width * 0.36);
+        float h = (float) pinH;
         // lie down in the direction it was hit, tipping over its foot
         AxisAngle4f fall = new AxisAngle4f((float) Math.toRadians(80), (float) Math.cos(dir), 0f, (float) Math.sin(dir));
         Transformation lying = SportModels.upright(h, 0f, fall);

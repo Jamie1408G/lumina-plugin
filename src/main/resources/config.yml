@@ -248,7 +248,7 @@ sports:
   daily-reward: 10
   bowling:
     length: 18     # foul line to the back row of pins
-    width: 2       # between the gutters
+    width: 3       # between the gutters (the Lumina Bowl schematic has 3-block lanes)
   baseball:
     fence: 60      # home plate to the fence
   tennis:
