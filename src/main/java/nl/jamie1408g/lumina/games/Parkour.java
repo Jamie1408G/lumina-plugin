@@ -178,6 +178,33 @@ public final class Parkour implements Listener {
     // ------------------------------------------------------------ staff
 
     /** /lumina parkour start|checkpoint|finish|remove|list [course] */
+    public boolean exists(String name) {
+        return courses.containsKey(id(name));
+    }
+
+    /** Sets a course's start, a checkpoint (in order) or its finish on this pressure plate. Used by prebuilts. */
+    public boolean setPoint(String name, Block plate, String what) {
+        if (!Tag.PRESSURE_PLATES.isTagged(plate.getType())) {
+            return false;
+        }
+        Course c = courses.computeIfAbsent(id(name), k -> new Course(name));
+        String k = key(plate);
+        switch (what.toLowerCase(Locale.ROOT)) {
+            case "start" -> c.start = k;
+            case "checkpoint", "cp" -> {
+                if (!c.checkpoints.contains(k)) {
+                    c.checkpoints.add(k);
+                }
+            }
+            case "finish", "end" -> c.finish = k;
+            default -> {
+                return false;
+            }
+        }
+        save();
+        return true;
+    }
+
     public void command(Player staff, String[] args) {
         if (args.length < 2 || args[1].equalsIgnoreCase("list")) {
             plugin.msg().send(staff, "parkour.list-header", "count", courses.size());

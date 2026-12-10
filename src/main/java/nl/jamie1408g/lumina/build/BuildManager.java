@@ -132,6 +132,7 @@ public final class BuildManager implements Listener {
     int placeBlocks = 10; // placing: this many blocks...
     int placeTicks = 10;  // ...every this many ticks (0.5 s)
     int breakTicks = 16;  // breaking: this many ticks per block (0.8 s)
+    int prebuiltMax = 150000; // prebuilt buildings (they are big, so their own limit)
 
     public BuildManager(LuminaPlugin plugin) {
         this.plugin = plugin;
@@ -150,6 +151,7 @@ public final class BuildManager implements Listener {
         placeBlocks = Math.max(1, c.getInt("build.place-blocks", 10));
         placeTicks = Math.max(1, (int) Math.round(c.getDouble("build.place-every-seconds", 0.5) * 20));
         breakTicks = Math.max(1, (int) Math.round(c.getDouble("build.break-seconds-per-block", 0.8) * 20));
+        prebuiltMax = Math.max(1000, c.getInt("build.prebuilt-max-blocks", 150000));
         if (previewTask != null) {
             previewTask.cancel();
         }
@@ -587,10 +589,18 @@ public final class BuildManager implements Listener {
                 return; // the same click, reported twice
             }
             s.lastClick = now;
+            if (leftClick && s.dragAxis != 0) {
+                s.pasteAt = s.dragFrom; // left-click while dragging: put it back where it was
+                s.dragAxis = 0;
+                s.previewKey = "";
+                plugin.msg().actionBar(p, "build.drag-cancelled");
+                return;
+            }
             if (leftClick) {
                 nudge(p, s, p.isSneaking()); // left-click: push it 1 block away; sneak: pull it 1 block closer
             } else {
                 s.pasteAt = null; // sneak + right-click: let go, it follows where you look again
+                s.dragAxis = 0;
                 s.previewKey = "";
                 plugin.msg().actionBar(p, "build.paste-unpinned");
             }
@@ -652,6 +662,25 @@ public final class BuildManager implements Listener {
                 plugin.msg().send(p, "build.paste-pinned");
                 return;
             }
+            if (s.dragAxis != 0) { // dragging: right-click drops it here (still pinned)
+                s.dragAxis = 0;
+                s.previewKey = "";
+                plugin.msg().actionBar(p, "build.drag-dropped");
+                return;
+            }
+            char axis = handleAt(p, s);
+            if (axis != 0) { // right-click on an arrow: drag the copy along that axis
+                startDrag(p, s, axis);
+                return;
+            }
+            long nowMs = System.currentTimeMillis();
+            if (s.clipboard.blocks().size() > 2000 && nowMs > s.confirmUntil) {
+                s.confirmUntil = nowMs + 5000; // big pastes: one more right-click to be sure
+                plugin.msg().send(p, "build.paste-confirm", "count", s.clipboard.blocks().size(),
+                        "minutes", Math.max(1, Math.round(s.clipboard.blocks().size() / (20.0 * placeBlocks / placeTicks) / 60)));
+                return;
+            }
+            s.confirmUntil = 0;
             Pos origin = s.pasteAt; // second right-click: build it there
             s.pasteAt = null;
             paste(p, s, origin);
@@ -1436,6 +1465,233 @@ public final class BuildManager implements Listener {
         plugin.msg().actionBar(p, "build.paste-moved", "dir", dir.name().toLowerCase(java.util.Locale.ROOT));
     }
 
+    // ------------------------------------------------------------------ prebuilt buildings
+
+    /** Picks a prebuilt: it goes on the clipboard and you paste it like a copy (point, pin, drag, build). */
+    public void startPrebuilt(Player p, String key) {
+        Prebuilt pb = Prebuilt.get(key, plugin.getLogger());
+        if (pb == null) {
+            plugin.msg().send(p, "build.prebuilt-unknown", "name", key, "list", String.join(", ", Prebuilt.keys()));
+            return;
+        }
+        BuildSession s = session(p);
+        s.clipboard = new Clipboard(pb.blocks, List.of(), 0, false, false, p.getWorld().getName(), null, null, null, pb);
+        s.points.clear();
+        s.task = Task.PASTE;
+        s.pasteAt = null;
+        s.dragAxis = 0;
+        s.confirmUntil = 0;
+        s.previewKey = "";
+        plugin.msg().send(p, "build.prebuilt-picked", "name", pb.name, "x", pb.sizeX, "y", pb.sizeY, "z", pb.sizeZ,
+                "count", pb.blocks.size(), "markers", pb.markers.size());
+    }
+
+    public void openPrebuilts(Player p) {
+        PrebuiltMenu.open(plugin, p);
+    }
+
+    /** min x, y, z and max x, y, z (relative to the paste point) of the clipboard as it will be pasted. */
+    private static int[] bounds(Clipboard c) {
+        int[] r = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+        for (Pos k : c.blocks().keySet()) {
+            Pos q = PasteMath.place(k, c.turns(), c.flipX(), c.flipZ());
+            r[0] = Math.min(r[0], q.x());
+            r[1] = Math.min(r[1], q.y());
+            r[2] = Math.min(r[2], q.z());
+            r[3] = Math.max(r[3], q.x());
+            r[4] = Math.max(r[4], q.y());
+            r[5] = Math.max(r[5], q.z());
+        }
+        return r;
+    }
+
+    private Clipboard boundsOf; // the last clipboard measured (by identity: clipboards are big)
+    private int[] boundsValue;
+
+    private int[] cachedBounds(Clipboard c) {
+        if (c != boundsOf) {
+            boundsValue = bounds(c);
+            boundsOf = c;
+        }
+        return boundsValue;
+    }
+
+    /** Big prebuilts: the edges of the box it fills (light blue glass) plus the frame it lines up with. */
+    private void prebuiltOutline(BuildSession s, Pos at, Map<Pos, BlockData> want) {
+        int[] r = cachedBounds(s.clipboard);
+        Pos a = new Pos(at.x() + r[0], at.y() + r[1], at.z() + r[2]);
+        Pos b = new Pos(at.x() + r[3], at.y() + r[4], at.z() + r[5]);
+        List<Pos> edges = Shapes.shape(BuildMode.CUBE, List.of(a, new Pos(b.x(), a.y(), b.z()), b), Shapes.Fill.SKELETON,
+                true, Axis.Y, previewMax);
+        if (edges != null) {
+            BlockData glass = Material.LIGHT_BLUE_STAINED_GLASS.createBlockData();
+            for (Pos q : edges) {
+                want.put(q, glass);
+            }
+        }
+        prebuiltFrame(s, at, want);
+        // the setup spots (lanes, tees, tables...) as little lime markers
+        BlockData spot = Material.LIME_STAINED_GLASS.createBlockData();
+        Clipboard c = s.clipboard;
+        for (Prebuilt.Marker m : c.prebuilt().markers) {
+            if (m.kind().equals("venue") || m.kind().equals("tee") || m.kind().equals("booth")) {
+                Pos q = PasteMath.place(m.pos(), c.turns(), c.flipX(), c.flipZ());
+                want.put(new Pos(at.x() + q.x(), at.y() + q.y() - 1, at.z() + q.z()), spot);
+            }
+        }
+    }
+
+    /**
+     * A prebuilt made to go around something that is already there (the Civic Skyline hangout goes
+     * around the station concourse) shows that thing's outline in white glass: line it up with the walls.
+     */
+    private void prebuiltFrame(BuildSession s, Pos at, Map<Pos, BlockData> want) {
+        Clipboard c = s.clipboard;
+        BlockData white = Material.WHITE_STAINED_GLASS.createBlockData();
+        for (Prebuilt.Marker m : c.prebuilt().markers) {
+            if (!m.kind().equals("frame")) {
+                continue;
+            }
+            String[] d = m.data().split("\\|");
+            Pos size = new Pos(Integer.parseInt(d[0]), Integer.parseInt(d[1]), Integer.parseInt(d[2]));
+            Pos p1 = PasteMath.place(m.pos(), c.turns(), c.flipX(), c.flipZ());
+            Pos p2 = PasteMath.place(new Pos(m.pos().x() + size.x(), m.pos().y() + size.y(), m.pos().z() + size.z()),
+                    c.turns(), c.flipX(), c.flipZ());
+            Pos a = new Pos(at.x() + Math.min(p1.x(), p2.x()), at.y() + p1.y(), at.z() + Math.min(p1.z(), p2.z()));
+            Pos b = new Pos(at.x() + Math.max(p1.x(), p2.x()), at.y() + p2.y(), at.z() + Math.max(p1.z(), p2.z()));
+            List<Pos> edges = Shapes.shape(BuildMode.CUBE, List.of(a, new Pos(b.x(), a.y(), b.z()), b), Shapes.Fill.SKELETON,
+                    true, Axis.Y, previewMax);
+            if (edges != null) {
+                for (Pos q : edges) {
+                    want.put(q, white);
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ dragging a pinned copy along an axis
+
+    private static Vector axisVector(char axis) {
+        return switch (axis) {
+            case 'x' -> new Vector(1, 0, 0);
+            case 'y' -> new Vector(0, 1, 0);
+            default -> new Vector(0, 0, 1);
+        };
+    }
+
+    /** The bottom centre of the pinned copy (where the arrows start), and how long each arrow is. */
+    private double[] gizmo(BuildSession s) {
+        int[] r = cachedBounds(s.clipboard);
+        Pos at = s.pasteAt;
+        double cx = at.x() + (r[0] + r[3] + 1) / 2.0;
+        double cy = at.y() + r[1];
+        double cz = at.z() + (r[2] + r[5] + 1) / 2.0;
+        double lx = (r[3] - r[0] + 1) / 2.0 + 3;
+        double ly = (r[4] - r[1] + 1) + 3;
+        double lz = (r[5] - r[2] + 1) / 2.0 + 3;
+        return new double[]{cx, cy, cz, lx, ly, lz};
+    }
+
+    /**
+     * Closest points between your line of sight (eye + s * dir) and an arrow (start + t * axis):
+     * returns {distance between them, s, t}.
+     */
+    private static double[] closest(Vector eye, Vector dir, Vector start, Vector axis) {
+        Vector w0 = eye.clone().subtract(start);
+        double b = dir.dot(axis), d = dir.dot(w0), e = axis.dot(w0);
+        double denom = 1 - b * b;
+        if (denom < 1e-6) {
+            return new double[]{Double.MAX_VALUE, 0, 0};
+        }
+        double sp = (b * e - d) / denom;
+        double tp = (e - b * d) / denom;
+        Vector a = eye.clone().add(dir.clone().multiply(sp));
+        Vector q = start.clone().add(axis.clone().multiply(tp));
+        return new double[]{a.distance(q), sp, tp};
+    }
+
+    /** The arrow you look at ('x', 'y' or 'z'), or 0. */
+    private char handleAt(Player p, BuildSession s) {
+        double[] g = gizmo(s);
+        Vector start = new Vector(g[0], g[1] + 0.5, g[2]);
+        Vector eye = p.getEyeLocation().toVector();
+        Vector dir = p.getEyeLocation().getDirection().normalize();
+        char best = 0;
+        double bestDist = 0.9;
+        for (char axis : new char[]{'x', 'y', 'z'}) {
+            double len = axis == 'x' ? g[3] : axis == 'y' ? g[4] : g[5];
+            double[] c = closest(eye, dir, start, axisVector(axis));
+            boolean onArrow = axis == 'y' ? c[2] >= 0 && c[2] <= len : Math.abs(c[2]) <= len;
+            if (c[1] > 0 && c[1] < reach(p, s) + 64 && onArrow && c[0] < bestDist) {
+                best = axis;
+                bestDist = c[0];
+            }
+        }
+        return best;
+    }
+
+    private void startDrag(Player p, BuildSession s, char axis) {
+        double[] g = gizmo(s);
+        double[] c = closest(p.getEyeLocation().toVector(), p.getEyeLocation().getDirection().normalize(),
+                new Vector(g[0], g[1] + 0.5, g[2]), axisVector(axis));
+        s.dragAxis = axis;
+        s.dragFrom = s.pasteAt;
+        s.dragGrab = c[2];
+        plugin.msg().send(p, "build.drag-start", "axis", String.valueOf(axis).toUpperCase(java.util.Locale.ROOT));
+    }
+
+    /** While dragging: the copy follows where you look, along the arrow you grabbed only. */
+    private void drag(Player p, BuildSession s) {
+        Pos from = s.dragFrom;
+        int[] r = cachedBounds(s.clipboard);
+        double cx = from.x() + (r[0] + r[3] + 1) / 2.0, cy = from.y() + r[1] + 0.5, cz = from.z() + (r[2] + r[5] + 1) / 2.0;
+        double[] c = closest(p.getEyeLocation().toVector(), p.getEyeLocation().getDirection().normalize(),
+                new Vector(cx, cy, cz), axisVector(s.dragAxis));
+        if (c[0] == Double.MAX_VALUE || c[1] <= 0) {
+            return;
+        }
+        int by = (int) Math.round(c[2] - s.dragGrab);
+        by = Math.max(-512, Math.min(512, by));
+        Pos to = switch (s.dragAxis) {
+            case 'x' -> new Pos(from.x() + by, from.y(), from.z());
+            case 'y' -> new Pos(from.x(), from.y() + by, from.z());
+            default -> new Pos(from.x(), from.y(), from.z() + by);
+        };
+        if (!to.equals(s.pasteAt)) {
+            s.pasteAt = to;
+            s.previewKey = "";
+        }
+        plugin.msg().actionBar(p, "build.dragging", "axis", String.valueOf(s.dragAxis).toUpperCase(java.util.Locale.ROOT),
+                "by", (by > 0 ? "+" : "") + by);
+    }
+
+    /** The three arrows on a pinned copy (only you see them): red X, green Y, blue Z. */
+    private void handles(Player p, BuildSession s) {
+        double[] g = gizmo(s);
+        if (!p.getWorld().getName().equals(s.clipboard.world()) && s.clipboard.prebuilt() == null) {
+            return;
+        }
+        double y0 = g[1] + 0.5;
+        Color[] colors = {Color.fromRGB(240, 60, 60), Color.fromRGB(70, 220, 90), Color.fromRGB(60, 130, 255)};
+        char[] axes = {'x', 'y', 'z'};
+        for (int i = 0; i < 3; i++) {
+            char axis = axes[i];
+            boolean active = s.dragAxis == axis;
+            Particle.DustOptions dust = new Particle.DustOptions(active ? Color.WHITE : colors[i], active ? 1.6f : 1.1f);
+            double len = axis == 'x' ? g[3] : axis == 'y' ? g[4] : g[5];
+            double from = axis == 'y' ? 0 : -len;
+            Vector v = axisVector(axis);
+            double step = Math.max(0.5, len / 40);
+            for (double t = from; t <= len; t += step) {
+                Location l = new Location(p.getWorld(), g[0] + v.getX() * t, y0 + v.getY() * t, g[2] + v.getZ() * t);
+                p.spawnParticle(Particle.DUST, l, 1, 0, 0, 0, 0, dust);
+            }
+            // arrow tips
+            Location tip = new Location(p.getWorld(), g[0] + v.getX() * len, y0 + v.getY() * len, g[2] + v.getZ() * len);
+            p.spawnParticle(Particle.DUST, tip, 6, 0.15, 0.15, 0.15, 0, new Particle.DustOptions(colors[i], 2f));
+        }
+    }
+
     /** Where a copy goes when you look at {@code target}: its bottom centre on that block. */
     private static Pos pasteOrigin(Clipboard c, Pos target) {
         return PasteMath.originFor(target, c.blocks().keySet(), c.turns(), c.flipX(), c.flipZ());
@@ -1494,7 +1750,7 @@ public final class BuildManager implements Listener {
         }
         Pos min = new Pos(Math.min(a.x(), b.x()), Math.min(a.y(), b.y()), Math.min(a.z(), b.z()));
         Pos max = new Pos(Math.max(a.x(), b.x()), Math.max(a.y(), b.y()), Math.max(a.z(), b.z()));
-        s.clipboard = new Clipboard(blocks, entities, 0, false, false, w.getName(), a, min, max);
+        s.clipboard = new Clipboard(blocks, entities, 0, false, false, w.getName(), a, min, max, null);
         s.pasteAt = null;
         plugin.msg().send(p, "build.copied", "count", blocks.size(), "entities", entities.size());
     }
@@ -1514,16 +1770,21 @@ public final class BuildManager implements Listener {
             BlockData d = BlockTurn.transform(e.getValue(), false, false, false, c.turns());
             data.add(BlockTurn.transform(d, c.flipX(), false, c.flipZ(), 0));
         }
-        List<Placement> pl = Shapes.transform(shape, s.array(), s.mirror(), s.radial(), max);
+        List<Placement> pl = c.prebuilt() != null
+                ? Shapes.transform(shape, new Shapes.Array(false, 1, 0, 0, 1), new Shapes.Mirror(false, false, false, null, false),
+                        new Shapes.Radial(false, null, 4, false), max)
+                : Shapes.transform(shape, s.array(), s.mirror(), s.radial(), max);
         return pl == null ? null : new PastePlan(data, pl);
     }
 
     private void paste(Player p, BuildSession s, Pos at) {
         Clipboard clip = s.clipboard; // as it is now (it can be turned while this is being built)
-        PastePlan plan = pastePlan(s, at, maxBlocks(p));
+        Prebuilt pb = clip.prebuilt();
+        int limit = pb != null ? prebuiltMax : maxBlocks(p);
+        PastePlan plan = pastePlan(s, at, limit);
         clearPreview(p, s);
         if (plan == null) {
-            plugin.msg().send(p, "build.too-big", "max", maxBlocks(p));
+            plugin.msg().send(p, "build.too-big", "max", limit);
             return;
         }
         boolean survival = p.getGameMode() != GameMode.CREATIVE;
@@ -1536,11 +1797,31 @@ public final class BuildManager implements Listener {
                 return true;
             }
             Block b = w.getBlockAt(pl.pos().x(), pl.pos().y(), pl.pos().z());
+            BlockData data = BlockTurn.transform(plan.data().get(pl.src()), pl.mx(), pl.my(), pl.mz(), pl.turns());
+            Material m = data.getMaterial();
+            if (pb != null && !survival) {
+                // a prebuilt in creative: it is cut out of whatever is there (not bedrock or Lumina lights)
+                Material was = b.getType();
+                if (was == Material.BEDROCK || (was == Material.LIGHT && plugin.lights().at(b, null) != null)
+                        || b.getBlockData().equals(data) || (m.isAir() && was.isAir())) {
+                    return true;
+                }
+                if (!mayPlace(p, b, BlockFace.UP, new ItemStack(m.isItem() && !m.isAir() ? m : Material.STONE))) {
+                    stats[1]++;
+                    return true;
+                }
+                BlockData before = b.getBlockData();
+                b.setBlockData(data, false);
+                changes.add(new Change(b.getX(), b.getY(), b.getZ(), before, b.getBlockData()));
+                stats[0]++;
+                return true;
+            }
+            if (m.isAir()) {
+                return true; // survival: digging out the space is up to you
+            }
             if (!replaceable(b, s.replace, survival, offhand)) {
                 return true;
             }
-            BlockData data = BlockTurn.transform(plan.data().get(pl.src()), pl.mx(), pl.my(), pl.mz(), pl.turns());
-            Material m = data.getMaterial();
             if (survival && (!m.isItem() || !has(p, m))) {
                 stats[2]++;
                 return true; // paste what you have; the rest is left out
@@ -1596,6 +1877,10 @@ public final class BuildManager implements Listener {
             }
             plugin.msg().send(p, stats[2] > 0 ? "build.pasted-missing" : "build.pasted", "count", stats[0],
                     "missing", stats[2], "entities", spawned.size());
+            if (pb != null && !stopped && p.isOnline()) {
+                // make it work: venues, holes, lights, shelves, booths, signs, apartments
+                Bukkit.getScheduler().runTaskLater(plugin, () -> new PrebuiltSetup(plugin).apply(p, w, clip, at), 2L);
+            }
         });
     }
 
@@ -1611,6 +1896,14 @@ public final class BuildManager implements Listener {
             try {
                 if (tick % 5 == 0) {
                     syncReach(p, s); // mode, game mode, permission or reach changed: the outline follows
+                }
+                if (s.task == Task.PASTE && s.pasteAt != null && s.clipboard != null) {
+                    if (s.dragAxis != 0) {
+                        drag(p, s);
+                    }
+                    if (tick % 2 == 0) {
+                        handles(p, s);
+                    }
                 }
                 preview(p, s);
                 outline(p, s);
@@ -1643,12 +1936,20 @@ public final class BuildManager implements Listener {
                 return;
             }
             if (at != null) {
-                PastePlan plan = pastePlan(s, at, previewMax);
-                if (plan == null) {
+                PastePlan plan = c.prebuilt() != null && c.blocks().size() > previewMax ? null : pastePlan(s, at, previewMax);
+                if (plan == null && c.prebuilt() != null) {
+                    prebuiltOutline(s, at, want); // too big to show block by block: its outline and what it lines up with
+                } else if (plan == null) {
                     plugin.msg().actionBar(p, "build.too-big-preview");
                 } else {
                     for (Placement pl : plan.placements()) {
-                        want.put(pl.pos(), BlockTurn.transform(plan.data().get(pl.src()), pl.mx(), pl.my(), pl.mz(), pl.turns()));
+                        BlockData d = BlockTurn.transform(plan.data().get(pl.src()), pl.mx(), pl.my(), pl.mz(), pl.turns());
+                        if (!d.getMaterial().isAir()) {
+                            want.put(pl.pos(), d);
+                        }
+                    }
+                    if (c.prebuilt() != null) {
+                        prebuiltFrame(s, at, want);
                     }
                 }
             }
@@ -1848,6 +2149,14 @@ public final class BuildManager implements Listener {
             }
             return;
         }
+        if (event.getView().getTopInventory().getHolder() instanceof PrebuiltMenu menu) {
+            event.setCancelled(true);
+            if (event.getWhoClicked() instanceof Player p && event.getClickedInventory() == event.getView().getTopInventory()
+                    && p.hasPermission(PERMISSION)) {
+                menu.click(this, p, event.getSlot());
+            }
+            return;
+        }
         if (!(event.getView().getTopInventory().getHolder() instanceof BuildMenu)) {
             return;
         }
@@ -1861,6 +2170,7 @@ public final class BuildManager implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onMenuDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
         if (event.getView().getTopInventory().getHolder() instanceof BuildMenu
+                || event.getView().getTopInventory().getHolder() instanceof PrebuiltMenu
                 || event.getView().getTopInventory().getHolder() instanceof TextureMenu) {
             event.setCancelled(true);
         }
@@ -1868,6 +2178,11 @@ public final class BuildManager implements Listener {
 
     public void openMenu(Player p) {
         BuildMenu.open(plugin, p, session(p));
+    }
+
+    /** Opens the build menu next tick (from inside another menu's click). */
+    public void openMenuLater(Player p) {
+        Bukkit.getScheduler().runTask(plugin, () -> openMenu(p));
     }
 
     @EventHandler

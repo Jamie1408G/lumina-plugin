@@ -70,6 +70,9 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
     private nl.jamie1408g.lumina.city.Chairs chairs;
     private nl.jamie1408g.lumina.shop.PlayerShops playerShops;
     private nl.jamie1408g.lumina.sports.Sports sports;
+    private nl.jamie1408g.lumina.shop.Mart mart;
+    private nl.jamie1408g.lumina.community.Emotes emotes;
+    private nl.jamie1408g.lumina.community.PhotoBooths booths;
     private Updater updater;
     private JourneyGuide guide;
     private PlannerMenu planner;
@@ -154,6 +157,10 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         playerShops = new nl.jamie1408g.lumina.shop.PlayerShops(this);
         sports = new nl.jamie1408g.lumina.sports.Sports(this);
         sports.load();
+        mart = new nl.jamie1408g.lumina.shop.Mart(this);
+        emotes = new nl.jamie1408g.lumina.community.Emotes(this);
+        booths = new nl.jamie1408g.lumina.community.PhotoBooths(this);
+        booths.load();
         shop.load();
         updater = new Updater(this);
         updater.load();
@@ -208,6 +215,9 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(playerShops, this);
         parkour.start();
         Bukkit.getPluginManager().registerEvents(sports, this);
+        Bukkit.getPluginManager().registerEvents(mart, this);
+        Bukkit.getPluginManager().registerEvents(emotes, this);
+        Bukkit.getPluginManager().registerEvents(booths, this);
         sports.start();
         Bukkit.getPluginManager().registerEvents(updater, this);
         Bukkit.getPluginManager().registerEvents(guide, this);
@@ -235,6 +245,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         register("events", new nl.jamie1408g.lumina.command.EventsCommand(this));
         register("gallery", new nl.jamie1408g.lumina.command.GalleryCommand(this));
         register("sports", new nl.jamie1408g.lumina.command.SportsCommand(this));
+        register("emote", emotes);
         if (rail != null) {
             register("railway", new nl.jamie1408g.lumina.rail.RailCommand(rail));
         }
@@ -266,6 +277,9 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         }
         if (chairs != null) {
             chairs.clear(); // everyone stands up, no seats left behind
+        }
+        if (emotes != null) {
+            emotes.clear();
         }
         if (sports != null) {
             sports.stop(); // games end, balls and pins go, sports gear is taken back
@@ -402,6 +416,22 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
 
     public nl.jamie1408g.lumina.games.Parkour parkour() {
         return parkour;
+    }
+
+    public nl.jamie1408g.lumina.city.Chairs chairs() {
+        return chairs;
+    }
+
+    public nl.jamie1408g.lumina.community.Emotes emotes() {
+        return emotes;
+    }
+
+    public nl.jamie1408g.lumina.shop.Mart mart() {
+        return mart;
+    }
+
+    public nl.jamie1408g.lumina.community.PhotoBooths booths() {
+        return booths;
     }
 
     public nl.jamie1408g.lumina.sports.Sports sports() {

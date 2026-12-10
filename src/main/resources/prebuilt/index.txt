@@ -1,0 +1,15 @@
+civic-hangout
+ballpark
+boxing-gym
+cafe
+gallery
+golf-park
+heights
+lido
+lumina-bowl
+market
+side-base
+skyrun
+tennis-centre
+trading-hall
+zoo
