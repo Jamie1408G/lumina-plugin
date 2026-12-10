@@ -143,7 +143,9 @@ public final class BuildMenu implements InventoryHolder {
                 "to paste a mirrored copy anywhere"));
         inv.setItem(52, item(Material.STRUCTURE_VOID, "Start over", false, "Forget the points you clicked"));
         inv.setItem(53, item(Material.OAK_DOOR, "Close", false));
-        Arrays.asList(23, 32, 41, 42, 43, 14).forEach(i -> inv.setItem(i,
+        inv.setItem(14, item(Material.BELL, "Prebuilt buildings...", false, "Ready-made Lumina buildings: sports,",
+                "the zoo, apartments, the Civic Skyline hangout...", "They set themselves up when pasted"));
+        Arrays.asList(23, 32, 41, 42, 43).forEach(i -> inv.setItem(i,
                 item(Material.GRAY_STAINED_GLASS_PANE, " ", false)));
     }
 
@@ -209,6 +211,11 @@ public final class BuildMenu implements InventoryHolder {
             case 44 -> {
                 p.closeInventory();
                 build.flipClipboard(p);
+                return;
+            }
+            case 14 -> {
+                p.closeInventory();
+                Bukkit.getScheduler().runTask(plugin, () -> build.openPrebuilts(p)); // after this click
                 return;
             }
             case 47, 51 -> {

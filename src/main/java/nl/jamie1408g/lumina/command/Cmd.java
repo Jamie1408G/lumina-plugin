@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Locale;
 
 /** Small helpers shared by the commands. */
-final class Cmd {
+public final class Cmd {
 
     private Cmd() {
     }
@@ -27,7 +27,7 @@ final class Cmd {
         return filter(Arrays.asList(options), prefix);
     }
 
-    static String join(String[] args, int from) {
+    public static String join(String[] args, int from) {
         return join(args, from, args.length);
     }
 
@@ -48,7 +48,7 @@ final class Cmd {
     }
 
     /** 1234 blocks -> "1.2 km", 300 -> "300 m". */
-    static String distance(long blocks) {
+    public static String distance(long blocks) {
         if (blocks < 1000) {
             return blocks + " m";
         }
@@ -56,7 +56,7 @@ final class Cmd {
     }
 
     /** Compass direction from (x1, z1) towards (x2, z2). */
-    static String compass(double x1, double z1, double x2, double z2) {
+    public static String compass(double x1, double z1, double x2, double z2) {
         double angle = Math.toDegrees(Math.atan2(x2 - x1, -(z2 - z1)));
         if (angle < 0) {
             angle += 360;

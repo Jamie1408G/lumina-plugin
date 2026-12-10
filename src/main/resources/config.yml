@@ -234,6 +234,55 @@ shop:
 # ---------- City ----------
 # The city border and districts are set in game: /lumina pos1, /lumina pos2, then
 # /lumina city set or /lumina district add <name>. Texts are in messages.yml (city:).
+# Community area (/gallery): LumiCoins for an approved post, and how many posts one player may
+# have waiting for staff at a time.
+gallery:
+  reward: 10
+  max-pending: 3
+
+# Parkour courses (/lumina parkour): LumiCoins for the first finish of a course each day.
+parkour:
+  daily-reward: 10
+
+# Lumina Sports (/sports, /lumina sports): sizes in blocks, and LumiCoins for the first finished
+# game of each sport each day.
+sports:
+  daily-reward: 10
+  bowling:
+    length: 18     # foul line to the back row of pins
+    width: 3       # between the gutters (the Lumina Bowl schematic has 3-block lanes)
+  baseball:
+    fence: 60      # home plate to the fence
+  tennis:
+    length: 24
+    width: 9
+    games: 2       # games to win the match
+    bot-skill: 0.85
+  boxing:
+    size: 6
+  pool:
+    length: 5      # the felt, along the table
+    width: 3
+  beerpong:
+    length: 7
+
+# Lumi Mart shelves (/lumina mart): each shelf fills up again this often.
+mart:
+  restock-minutes: 30
+
+# Sitting on stairs and bottom slabs (right-click with an empty hand).
+chairs:
+  enabled: true
+  only-in-lumina: true
+
+# Entry tax: LumiCoins every time someone comes into Lumina (across the city border). Coming back
+# in within grace-minutes after paying is free. Change in-game with /lumina tax <amount> | off | on
+# | grace <minutes>. Creative, spectator and the permission lumina.tax.free don't pay.
+entry-tax:
+  enabled: true
+  amount: 20
+  grace-minutes: 10
+
 city:
   enabled: true
   # "Welcome to Lumina" at most once per this many seconds per player.
@@ -304,6 +353,8 @@ quests:
 
 # ---------- Property ----------
 property:
+  # side bases (plots near Lumina, /lumina property kind <id> base) one player may own
+  max-bases: 1
   max-per-player: 2
   # Part of the price you get back with /property sell.
   sell-back-percent: 75
@@ -320,6 +371,8 @@ autosave-minutes: 5
 # breaking, so protection decides where. In survival the blocks come from the inventory.
 # Only /build opens the menu (no key shortcut).
 build:
+  # Prebuilt buildings (/build prebuilt) may be this big; they are pasted at the normal build speed.
+  prebuilt-max-blocks: 150000
   # Most blocks one build may place or break, in every mode.
   max-blocks: 5000
   # How far away players can build (each player picks their own reach in the build menu, up to this).

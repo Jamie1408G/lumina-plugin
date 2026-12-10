@@ -197,6 +197,43 @@ public final class LuminaCommand implements TabExecutor {
                             "id", item.key());
                 }
             }
+            case "tax", "entrytax" -> tax(sender, args);
+            case "trader", "traders", "tradinghall" -> trader(sender, args);
+            case "gallery" -> {
+                if (check(sender, "lumina.admin.gallery") && sender instanceof Player player) {
+                    String a = args.length >= 2 ? args[1].toLowerCase(Locale.ROOT) : "";
+                    if (a.equals("frame") || a.equals("unframe")) {
+                        plugin.gallery().markFrame(player, a.equals("frame"));
+                    } else {
+                        plugin.msg().send(sender, "gallery.admin-usage", "frames", plugin.gallery().frameCount());
+                    }
+                }
+            }
+            case "parkour" -> {
+                if (check(sender, "lumina.admin.city") && sender instanceof Player player) {
+                    plugin.parkour().command(player, args);
+                }
+            }
+            case "sports", "sport" -> {
+                if (check(sender, "lumina.admin.city") && sender instanceof Player player) {
+                    plugin.sports().command(player, args);
+                }
+            }
+            case "mart", "lumimart" -> {
+                if (check(sender, "lumina.admin.city") && sender instanceof Player player) {
+                    plugin.mart().command(player, args);
+                }
+            }
+            case "booth", "photobooth" -> {
+                if (check(sender, "lumina.admin.city") && sender instanceof Player player) {
+                    plugin.booths().command(player, args);
+                }
+            }
+            case "zoo" -> {
+                if (check(sender, "lumina.admin.city") && sender instanceof Player player) {
+                    plugin.zoo().command(player, args);
+                }
+            }
             case "district", "districts" -> district(sender, args);
             case "planner", "journeyplanner" -> {
                 if (!(sender instanceof Player player)) {
@@ -347,6 +384,16 @@ public final class LuminaCommand implements TabExecutor {
                 p.setPrice(price);
                 plugin.properties().save();
                 plugin.msg().send(sender, "admin.property-price", "id", p.id(), "price", Money.format(price));
+            }
+            case "kind", "type" -> {
+                String kind = args.length >= 4 ? args[3].toLowerCase(Locale.ROOT) : "";
+                if (!kind.equals("base") && !kind.equals("apartment")) {
+                    plugin.msg().send(sender, "admin.property-kind-usage");
+                    return;
+                }
+                p.setBase(kind.equals("base"));
+                plugin.properties().save();
+                plugin.msg().send(sender, "admin.property-kind", "id", p.id(), "kind", kind);
             }
             case "evict" -> {
                 plugin.properties().evict(p);
@@ -1760,6 +1807,87 @@ public final class LuminaCommand implements TabExecutor {
         return sender instanceof Player player ? player.getWorld() : Bukkit.getWorlds().get(0);
     }
 
+    /** /lumina tax [amount | off | on | grace <minutes>]: the entry tax for coming into Lumina. */
+    private void tax(CommandSender sender, String[] args) {
+        if (!check(sender, "lumina.admin.eco")) {
+            return;
+        }
+        var tax = plugin.entryTax();
+        if (args.length >= 2) {
+            String a = args[1].toLowerCase(Locale.ROOT);
+            if (a.equals("off") || a.equals("on")) {
+                plugin.getConfig().set("entry-tax.enabled", a.equals("on"));
+            } else if (a.equals("grace") && args.length >= 3) {
+                int minutes;
+                try {
+                    minutes = Integer.parseInt(args[2]);
+                } catch (NumberFormatException e) {
+                    minutes = -1;
+                }
+                if (minutes < 0) {
+                    plugin.msg().send(sender, "tax.usage");
+                    return;
+                }
+                plugin.getConfig().set("entry-tax.grace-minutes", minutes);
+            } else {
+                long amount = Money.parse(args[1]);
+                if (amount < 0) {
+                    plugin.msg().send(sender, "tax.usage");
+                    return;
+                }
+                plugin.getConfig().set("entry-tax.amount", amount / 100.0);
+                plugin.getConfig().set("entry-tax.enabled", true);
+            }
+            plugin.saveConfig();
+        }
+        plugin.msg().send(sender, "tax.status", "state", plugin.msg().get(tax.enabled() ? "tax.state-on" : "tax.state-off"),
+                "amount", Money.format(tax.amount()), "minutes", tax.graceMinutes());
+    }
+
+    /** /lumina trader <price> [name] | remove | info, looking at a villager: the trading hall. */
+    private void trader(CommandSender sender, String[] args) {
+        if (!check(sender, "lumina.admin.eco")) {
+            return;
+        }
+        if (!(sender instanceof Player player)) {
+            playersOnly(sender);
+            return;
+        }
+        if (args.length < 2) {
+            plugin.msg().send(sender, "trader.usage");
+            return;
+        }
+        org.bukkit.entity.AbstractVillager villager = plugin.traders().lookedAt(player);
+        if (villager == null) {
+            plugin.msg().send(sender, "trader.look");
+            return;
+        }
+        String action = args[1].toLowerCase(Locale.ROOT);
+        long current = plugin.traders().price(villager);
+        switch (action) {
+            case "remove", "off" -> {
+                if (current < 0) {
+                    plugin.msg().send(sender, "trader.not-a-trader");
+                    return;
+                }
+                plugin.traders().remove(villager);
+                plugin.msg().send(sender, "trader.removed");
+            }
+            case "info" -> plugin.msg().send(sender, current < 0 ? "trader.not-a-trader" : "trader.info",
+                    "price", Money.format(Math.max(0, current)));
+            default -> {
+                long price = Money.parse(args[1]);
+                if (price < 0) {
+                    plugin.msg().send(sender, "general.invalid-amount");
+                    return;
+                }
+                String name = args.length >= 3 ? Cmd.join(args, 2) : null;
+                plugin.traders().make(villager, price, name);
+                plugin.msg().send(sender, "trader.made", "price", Money.format(price));
+            }
+        }
+    }
+
     private boolean check(CommandSender sender, String permission) {
         if (sender.hasPermission(permission)) {
             return true;
@@ -1779,7 +1907,7 @@ public final class LuminaCommand implements TabExecutor {
         if (args.length == 1) {
             List<String> subs = new ArrayList<>(List.of("help", "where", "shop", "walkthrough", "planner"));
             if (sender.hasPermission("lumina.admin")) {
-                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "pilot", "transport", "walkway", "update", "version", "job", "questreset", "exit", "entrance", "sign", "light"));
+                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "pilot", "transport", "walkway", "update", "version", "job", "questreset", "exit", "entrance", "sign", "light", "tax", "trader", "gallery", "parkour", "zoo", "sports", "mart", "booth"));
             }
             return Cmd.filter(subs, args[0]);
         }

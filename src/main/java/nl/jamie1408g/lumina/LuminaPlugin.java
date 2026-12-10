@@ -9,6 +9,7 @@ import nl.jamie1408g.lumina.lag.DatapackGuard;
 import nl.jamie1408g.lumina.lag.LagMonitor;
 import nl.jamie1408g.lumina.city.CityManager;
 import nl.jamie1408g.lumina.shop.ShopManager;
+import nl.jamie1408g.lumina.shop.TraderManager;
 import nl.jamie1408g.lumina.update.Updater;
 import nl.jamie1408g.lumina.command.TravelCommand;
 import nl.jamie1408g.lumina.command.JobCommand;
@@ -62,12 +63,23 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
     private PropertyManager properties;
     private CityManager city;
     private ShopManager shop;
+    private TraderManager traders;
+    private nl.jamie1408g.lumina.community.Gallery gallery;
+    private nl.jamie1408g.lumina.games.Parkour parkour;
+    private nl.jamie1408g.lumina.zoo.Zoo zoo;
+    private nl.jamie1408g.lumina.city.Chairs chairs;
+    private nl.jamie1408g.lumina.shop.PlayerShops playerShops;
+    private nl.jamie1408g.lumina.sports.Sports sports;
+    private nl.jamie1408g.lumina.shop.Mart mart;
+    private nl.jamie1408g.lumina.community.Emotes emotes;
+    private nl.jamie1408g.lumina.community.PhotoBooths booths;
     private Updater updater;
     private JourneyGuide guide;
     private PlannerMenu planner;
     private PassManager passes;
     private nl.jamie1408g.lumina.pilot.ElytraPilot pilot;
     private nl.jamie1408g.lumina.pilot.TransportRules transport;
+    private nl.jamie1408g.lumina.city.EntryTax entryTax;
     private nl.jamie1408g.lumina.pilot.Walkways walkways;
     private LagMonitor lag;
     private DatapackGuard datapacks;
@@ -129,11 +141,26 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         city.load();
         transport = new nl.jamie1408g.lumina.pilot.TransportRules(this);
         transport.load();
+        entryTax = new nl.jamie1408g.lumina.city.EntryTax(this);
         pilot = new nl.jamie1408g.lumina.pilot.ElytraPilot(this);
         pilot.load();
         walkways = new nl.jamie1408g.lumina.pilot.Walkways(this);
         walkways.load();
         shop = new ShopManager(this);
+        traders = new TraderManager(this);
+        gallery = new nl.jamie1408g.lumina.community.Gallery(this);
+        gallery.load();
+        parkour = new nl.jamie1408g.lumina.games.Parkour(this);
+        parkour.load();
+        zoo = new nl.jamie1408g.lumina.zoo.Zoo(this);
+        chairs = new nl.jamie1408g.lumina.city.Chairs(this);
+        playerShops = new nl.jamie1408g.lumina.shop.PlayerShops(this);
+        sports = new nl.jamie1408g.lumina.sports.Sports(this);
+        sports.load();
+        mart = new nl.jamie1408g.lumina.shop.Mart(this);
+        emotes = new nl.jamie1408g.lumina.community.Emotes(this);
+        booths = new nl.jamie1408g.lumina.community.PhotoBooths(this);
+        booths.load();
         shop.load();
         updater = new Updater(this);
         updater.load();
@@ -180,6 +207,18 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(properties, this);
         Bukkit.getPluginManager().registerEvents(city, this);
         Bukkit.getPluginManager().registerEvents(shop, this);
+        Bukkit.getPluginManager().registerEvents(traders, this);
+        Bukkit.getPluginManager().registerEvents(gallery, this);
+        Bukkit.getPluginManager().registerEvents(parkour, this);
+        Bukkit.getPluginManager().registerEvents(zoo, this);
+        Bukkit.getPluginManager().registerEvents(chairs, this);
+        Bukkit.getPluginManager().registerEvents(playerShops, this);
+        parkour.start();
+        Bukkit.getPluginManager().registerEvents(sports, this);
+        Bukkit.getPluginManager().registerEvents(mart, this);
+        Bukkit.getPluginManager().registerEvents(emotes, this);
+        Bukkit.getPluginManager().registerEvents(booths, this);
+        sports.start();
         Bukkit.getPluginManager().registerEvents(updater, this);
         Bukkit.getPluginManager().registerEvents(guide, this);
         Bukkit.getPluginManager().registerEvents(planner, this);
@@ -189,6 +228,8 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(signs, this);
         Bukkit.getPluginManager().registerEvents(pilot, this);
         Bukkit.getPluginManager().registerEvents(transport, this);
+        Bukkit.getPluginManager().registerEvents(entryTax, this);
+        entryTax.start();
         Bukkit.getPluginManager().registerEvents(walkways, this);
 
         register("lumina", new LuminaCommand(this));
@@ -202,6 +243,9 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         register("lulaws", new LawsCommand(this));
         register("build", new nl.jamie1408g.lumina.build.BuildCommand(this));
         register("events", new nl.jamie1408g.lumina.command.EventsCommand(this));
+        register("gallery", new nl.jamie1408g.lumina.command.GalleryCommand(this));
+        register("sports", new nl.jamie1408g.lumina.command.SportsCommand(this));
+        register("emote", emotes);
         if (rail != null) {
             register("railway", new nl.jamie1408g.lumina.rail.RailCommand(rail));
         }
@@ -230,6 +274,15 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         }
         if (build != null) {
             build.stop();
+        }
+        if (chairs != null) {
+            chairs.clear(); // everyone stands up, no seats left behind
+        }
+        if (emotes != null) {
+            emotes.clear();
+        }
+        if (sports != null) {
+            sports.stop(); // games end, balls and pins go, sports gear is taken back
         }
         if (events != null) {
             events.stop();
@@ -357,6 +410,42 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         return updater;
     }
 
+    public nl.jamie1408g.lumina.community.Gallery gallery() {
+        return gallery;
+    }
+
+    public nl.jamie1408g.lumina.games.Parkour parkour() {
+        return parkour;
+    }
+
+    public nl.jamie1408g.lumina.city.Chairs chairs() {
+        return chairs;
+    }
+
+    public nl.jamie1408g.lumina.community.Emotes emotes() {
+        return emotes;
+    }
+
+    public nl.jamie1408g.lumina.shop.Mart mart() {
+        return mart;
+    }
+
+    public nl.jamie1408g.lumina.community.PhotoBooths booths() {
+        return booths;
+    }
+
+    public nl.jamie1408g.lumina.sports.Sports sports() {
+        return sports;
+    }
+
+    public nl.jamie1408g.lumina.zoo.Zoo zoo() {
+        return zoo;
+    }
+
+    public TraderManager traders() {
+        return traders;
+    }
+
     public ShopManager shop() {
         return shop;
     }
@@ -374,6 +463,11 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
     }
 
     /** The transport update: elytras in Lumina only at launch spots, no speed powers in Lumina, the MRT free. */
+    /** The entry tax: LumiCoins every time someone comes into Lumina. */
+    public nl.jamie1408g.lumina.city.EntryTax entryTax() {
+        return entryTax;
+    }
+
     public nl.jamie1408g.lumina.pilot.TransportRules transport() {
         return transport;
     }
