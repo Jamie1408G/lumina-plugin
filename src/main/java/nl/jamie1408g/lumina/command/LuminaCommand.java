@@ -1219,8 +1219,8 @@ public final class LuminaCommand implements TabExecutor {
                     }
                     rank++;
                     String every = p.interval() > 1 ? plugin.msg().get("lag.dp-every", "n", p.interval())
-                            : p.keepNormal() || DatapackTimer.isProtected(p.name, settings)
-                            ? plugin.msg().get("lag.dp-kept-tag") : "";
+                            : dp.allowed().contains(p.name) && !p.keepNormal() ? plugin.msg().get("lag.dp-may-tag")
+                            : plugin.msg().get("lag.dp-kept-tag");
                     plugin.msg().line(sender, "lag.dp-entry", "rank", rank, "name", p.name,
                             "ms", DatapackGuard.ms(p.perTickMs()), "every", every,
                             "pack", p.source() == null || p.source().isEmpty() ? ""
@@ -1230,7 +1230,7 @@ public final class LuminaCommand implements TabExecutor {
                 if (rank == 0) {
                     plugin.msg().line(sender, "lag.dp-quiet");
                 }
-                plugin.msg().line(sender, "lag.dp-footer");
+                plugin.msg().line(sender, "lag.dp-footer-2");
             }
             case "reset" -> {
                 dp.resetAll();
@@ -1248,13 +1248,29 @@ public final class LuminaCommand implements TabExecutor {
                     plugin.msg().send(sender, "lag.dp-kept", "name", p.name);
                 }
             }
+            case "allow", "slow", "may-slow" -> {
+                if (args.length < 4) {
+                    plugin.msg().send(sender, "lag.dp-usage-2");
+                    return;
+                }
+                dp.allow(args[3]);
+                plugin.msg().send(sender, "lag.dp-allowed", "name", args[3].toLowerCase(Locale.ROOT));
+            }
+            case "protect", "never", "always" -> {
+                if (args.length < 4) {
+                    plugin.msg().send(sender, "lag.dp-usage-2");
+                    return;
+                }
+                dp.protect(args[3]);
+                plugin.msg().send(sender, "lag.dp-protected", "name", args[3].toLowerCase(Locale.ROOT));
+            }
             case "guard" -> {
                 boolean on = args.length < 4 ? !dp.guardOn() : !args[3].equalsIgnoreCase("off");
                 dp.setGuard(on);
                 plugin.msg().send(sender, on ? "lag.dp-guard-now-on" : "lag.dp-guard-now-off",
                         "above", DatapackGuard.ms(dp.settings().slowDownAboveMs()), "max", dp.settings().maxInterval());
             }
-            default -> plugin.msg().send(sender, "lag.dp-usage");
+            default -> plugin.msg().send(sender, "lag.dp-usage-2");
         }
     }
 
@@ -1977,13 +1993,14 @@ public final class LuminaCommand implements TabExecutor {
         boolean dpSub = args.length >= 3 && List.of("datapacks", "datapack", "dp", "functions")
                 .contains(args[1].toLowerCase(Locale.ROOT));
         if (lagSub && args.length == 3 && dpSub) {
-            return Cmd.filter(args[2], "reset", "normal", "guard");
+            return Cmd.filter(args[2], "reset", "normal", "allow", "protect", "guard");
         }
         if (lagSub && args.length == 4 && dpSub) {
             if (args[2].equalsIgnoreCase("guard")) {
                 return Cmd.filter(args[3], "on", "off");
             }
-            if (args[2].equalsIgnoreCase("normal") || args[2].equalsIgnoreCase("keep")) {
+            if (args[2].equalsIgnoreCase("normal") || args[2].equalsIgnoreCase("keep")
+                    || args[2].equalsIgnoreCase("allow") || args[2].equalsIgnoreCase("protect")) {
                 List<String> names = new ArrayList<>();
                 for (DatapackTimer.Pack p : plugin.datapacks().timer().ranked()) {
                     names.add(p.name);

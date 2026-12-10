@@ -192,7 +192,7 @@ jobs:
                      "route LM1 CT3" "route tanjong gateway vivora" "route LM1" "metro places" "metro station awards center" \
                      "route tanjong gateway awards center" "route the gateway skyline plaza" "lumina place list" "route stop" "lumicoins top" \
                      "lumina trips Tester" "lumicoins top" "travel" "lumina card" "route" "lumina planner" \
-                     "lumina lag" "lumina lag scan" "lumina lag history" "lumina lag datapacks" \
+                     "lumina lag" "lumina lag scan" "lumina lag history" "lumina lag datapacks" "lumina lag datapacks allow luminatest" \
                      "luminajob list" "luminajob who" "luminajob requests" "lumina gate list" "lulaws" "lulaws griefing" "lumina city" "lumina district list" "lumina shop" "lumina fares" "lumina walkthrough" "lumina version" "property list" "lquests" "lumina reload" "lumina help" \
                      "railway status" "railway" "railway reload" "railway deploy all" "railway pids list" \
                      "forceload add -110 30 400 50" "railway selftest 0 -60 40" "railway trains"; do

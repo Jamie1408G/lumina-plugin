@@ -66,7 +66,9 @@ public final class DatapackGuard {
     private final boolean guardEnabled = true; // always on after a (re)start
     private Boolean guardOverride; // set with /lumina lag datapacks guard on|off, until restart
     private DatapackTimer.Settings settings =
-            new DatapackTimer.Settings(40, 30, 0.5, 5, Set.of());
+            new DatapackTimer.Settings(40, 30, 0.5, 5, Set.of(), Set.of());
+    /** Datapacks staff allowed to be slowed down (kept in datapack-guard.yml, set in-game). */
+    private final Set<String> maySlowDown = new java.util.TreeSet<>();
 
     // The server's ServerFunctionManager and its list of tick functions.
     private Object functionManager;
@@ -94,9 +96,10 @@ public final class DatapackGuard {
         for (String s : c.getStringList("lag.datapacks.never-slow-down")) {
             never.add(s.toLowerCase(Locale.ROOT).trim());
         }
+        loadAllowed();
         settings = new DatapackTimer.Settings(above, below,
                 Math.max(0.1, c.getDouble("lag.datapacks.min-ms", 0.5)),
-                Math.max(1, Math.min(20, c.getInt("lag.datapacks.max-interval", 5))), never);
+                Math.max(1, Math.min(20, c.getInt("lag.datapacks.max-interval", 5))), never, Set.copyOf(maySlowDown));
 
         if (watchTask != null) {
             watchTask.cancel();
@@ -442,6 +445,62 @@ public final class DatapackGuard {
 
     public void resetAll() {
         putAllBack("reset by staff");
+    }
+
+    // ------------------------------------------------------------ which datapacks may be slowed down
+
+    private File allowedFile() {
+        return new File(plugin.getDataFolder(), "datapack-guard.yml");
+    }
+
+    private void loadAllowed() {
+        maySlowDown.clear();
+        File f = allowedFile();
+        if (f.isFile()) {
+            for (String s : org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(f).getStringList("may-slow-down")) {
+                maySlowDown.add(s.toLowerCase(Locale.ROOT).trim());
+            }
+        }
+    }
+
+    private void saveAllowed() {
+        org.bukkit.configuration.file.YamlConfiguration y = new org.bukkit.configuration.file.YamlConfiguration();
+        y.options().setHeader(List.of("Datapacks the lag guard may slow down (set in-game with /lumina lag datapacks allow|protect).",
+                "Everything not listed always runs every tick, so item abilities and timers stay exact."));
+        y.set("may-slow-down", new ArrayList<>(maySlowDown));
+        try {
+            y.save(allowedFile());
+        } catch (IOException e) {
+            plugin.getLogger().warning("Couldn't save datapack-guard.yml: " + e.getMessage());
+        }
+    }
+
+    private void refreshSettings() {
+        settings = new DatapackTimer.Settings(settings.slowDownAboveMs(), settings.speedUpBelowMs(), settings.minMs(),
+                settings.maxInterval(), settings.neverSlowDown(), Set.copyOf(maySlowDown));
+    }
+
+    public Set<String> allowed() {
+        return java.util.Collections.unmodifiableSet(maySlowDown);
+    }
+
+    /** Lets the guard slow this datapack down when the server lags (kept over restarts). */
+    public void allow(String name) {
+        maySlowDown.add(name.toLowerCase(Locale.ROOT).trim());
+        saveAllowed();
+        refreshSettings();
+        log(name + " may be slowed down when the server lags (staff)");
+    }
+
+    /** This datapack always runs every tick (kept over restarts); back to every tick right away. */
+    public boolean protect(String name) {
+        String n = name.toLowerCase(Locale.ROOT).trim();
+        boolean was = maySlowDown.remove(n);
+        saveAllowed();
+        refreshSettings();
+        timer.runNormally(n);
+        log(n + " always runs every tick (staff)");
+        return was;
     }
 
     /** Back to every tick, and not slowed down again until the server restarts. */
