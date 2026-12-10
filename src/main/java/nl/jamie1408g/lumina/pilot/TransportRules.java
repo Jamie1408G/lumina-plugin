@@ -49,18 +49,15 @@ import java.util.logging.Level;
  * The transport update (from Wednesday 9 December 2026 20:00, Amsterdam time, unless changed with
  * /lumina transport from):
  * <ul>
- *     <li>In Lumina an elytra only opens at a launch spot: on an MRT station, or at an elytra hub
- *     in an area without the MRT. A flight from a launch spot may go anywhere until it lands (to a
- *     hub and back). Any other flight that comes into Lumina is stopped, with a few seconds of slow
- *     falling so nobody gets hurt.</li>
  *     <li>Speed powers don't work in Lumina: speed effects given by commands and datapacks (the
  *     powers), and speed boosts datapacks put on a player's movement speed. The powers themselves
  *     aren't touched, they only don't work inside Lumina; beacons and potions still do.</li>
  *     <li>The MRT (and the LRT) is free.</li>
  * </ul>
- * Until then the elytra pilot runs (100 LumiCoins per flight); at that moment it ends without a
- * word about fares coming back. Launch spots are placed with /lumina transport spot add. Creative,
- * spectator and lumina.elytra.free aren't held to the elytra rule.
+ * Elytras are allowed everywhere again (10 Dec 2026): the rule that they only opened at launch
+ * spots is gone; coming into Lumina costs the entry tax instead ({@link nl.jamie1408g.lumina.city.EntryTax}).
+ * Launch spots can still be listed and removed, but nothing uses them any more.
+ * Until the update the elytra pilot ran (100 LumiCoins per flight); at that moment it ended.
  */
 public final class TransportRules implements Listener {
 
@@ -286,46 +283,11 @@ public final class TransportRules implements Listener {
         return best;
     }
 
-    /** Opening an elytra: at a launch spot it's a flight that may go anywhere; elsewhere in Lumina it doesn't open. */
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    /** Elytras are free again: only remembers who is gliding (nothing is blocked). */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onGlide(EntityToggleGlideEvent event) {
-        if (!(event.getEntity() instanceof Player p)) {
-            return;
-        }
-        UUID id = p.getUniqueId();
-        if (!event.isGliding()) {
-            launched.remove(id);
-            return;
-        }
-        if (!active()) {
-            return;
-        }
-        Spot at = spotAt(p.getLocation());
-        if (at != null || exempt(p)) {
-            launched.add(id);
-            if (at != null) {
-                plugin.msg().actionBar(p, "transport.launched", "spot", at.name());
-            }
-            return;
-        }
-        if (inLumina(p.getLocation())) {
-            event.setCancelled(true);
-            tellNoFlying(p, "transport.elytra-blocked");
-        }
-    }
-
-    private void tellNoFlying(Player p, String key) {
-        long now = System.currentTimeMillis();
-        Long before = toldFly.get(p.getUniqueId());
-        if (before != null && now - before < 4000) {
-            return; // trying again and again: once is enough
-        }
-        toldFly.put(p.getUniqueId(), now);
-        Spot near = nearest(p.getLocation());
-        if (near != null) {
-            plugin.msg().send(p, key, "spot", near.name(), "distance", Math.round(near.distance(p.getLocation())));
-        } else {
-            plugin.msg().send(p, key + "-nospot");
+        if (event.getEntity() instanceof Player p && !event.isGliding()) {
+            launched.remove(p.getUniqueId());
         }
     }
 
@@ -393,9 +355,7 @@ public final class TransportRules implements Listener {
         if (!active()) {
             return;
         }
-        boolean showSpots = ticks % 4 == 0 && !spots.isEmpty();
         for (Player p : Bukkit.getOnlinePlayers()) {
-            UUID id = p.getUniqueId();
             Location l = p.getLocation();
             boolean inLumina = inLumina(l);
             if (!inLumina) {
@@ -404,49 +364,12 @@ public final class TransportRules implements Listener {
             if (exempt(p)) {
                 continue;
             }
-            if (p.isGliding()) {
-                if (!launched.contains(id)) {
-                    // came into Lumina on an elytra that didn't open at a launch spot: down, gently
-                    p.setGliding(false);
-                    p.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, SLOW_FALL_TICKS, 0, false, false, true));
-                    tellNoFlying(p, "transport.elytra-stopped");
-                }
-            } else {
-                launched.remove(id);
-            }
             if (stripSpeedPowers(p)) {
                 tellPower(p);
-            }
-            if (showSpots && wearsElytra(p)) {
-                showSpotsTo(p);
             }
         }
         if (dirty && ticks % 240 == 0) {
             save(); // about once a minute when something changed
-        }
-    }
-
-    private static boolean wearsElytra(Player p) {
-        ItemStack chest = p.getInventory().getChestplate();
-        if (chest == null) {
-            return false;
-        }
-        return chest.getType() == Material.ELYTRA || (chest.hasItemMeta() && chest.getItemMeta().isGlider());
-    }
-
-    /** A ring of light at the launch spots within 48 blocks, for someone wearing an elytra. */
-    private void showSpotsTo(Player p) {
-        Location l = p.getLocation();
-        World w = l.getWorld();
-        for (Spot s : spots.values()) {
-            if (w == null || !w.getName().equals(s.world()) || s.distance(l) > 48) {
-                continue;
-            }
-            int n = (int) Math.max(12, s.radius() * 6);
-            for (int i = 0; i < n; i++) {
-                double a = 2 * Math.PI * i / n + ticks * 0.05;
-                p.spawnParticle(Particle.END_ROD, s.x() + Math.cos(a) * s.radius(), s.y() + 0.2, s.z() + Math.sin(a) * s.radius(), 1, 0, 0, 0, 0);
-            }
         }
     }
 
@@ -458,7 +381,7 @@ public final class TransportRules implements Listener {
         for (Player p : Bukkit.getOnlinePlayers()) {
             plugin.msg().send(p, "transport.notice");
         }
-        plugin.getLogger().info("Transport update started: elytras in Lumina only at launch spots, speed powers off in Lumina, the MRT is free.");
+        plugin.getLogger().info("Transport update started: speed powers off in Lumina, the MRT is free.");
     }
 
     @EventHandler

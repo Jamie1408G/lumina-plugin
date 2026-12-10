@@ -5,7 +5,7 @@
 
 # Goes up when the texts change: an older messages.yml on the server is then put aside as
 # messages-old.yml and replaced by the new texts. Leave it as it is.
-version: 11
+version: 12
 
 prefix: "&8[&bLumina&8] &7"
 
@@ -723,7 +723,7 @@ admin:
   overview: "&b&lLumina &7- welcome, &f{player}\n &7Wallet: &b{balance} &8| &7Monthly Pass: {card}\n &7Job: {job} &8| &7Properties: &f{properties}\n &7Trips: &f{trips} &8| &7Travelled: &f{distance} &8| &7Stations: &f{stations}"
   overview-no-job: "&8none"
   player-help: "&b&lCommands\n &f/route <from> <to> &8- &7plan a journey (stations or places)\n &f/metro &8- &7lines, stations and places\n &f/lumicoins &8- &7your wallet\n &f/travel &8- &7your trips and the Monthly Pass\n &f/luminajob &8- &7city jobs\n &f/lquests &8- &7quests\n &f/property &8- &7apartments\n &f/lulaws &8- &7Lumina's laws\n &f/lumina where &8- &7which district you're in\n &f/lumina shop &8- &7what the city sells\n &f/lumina walkthrough &8- &7a tour of how Lumina works"
-  admin-help: "&c&lAdmin\n &f/lumina reload &8| &fnetwork &8| &fsetstation <station>\n &f/lumina place add <station> <place> &8| &fplace here <place> &8| &fplace remove <place> &8| &fplace list\n &f/lumina exit add|link|list &8- &7exits (platform level) to places and lines\n &f/lumina entrance add|link|list &8- &7entrances (ground level) where trips start\n &f/lumina gate place <station> [in|out|both] &8| &fgate remove|rebuild|list\n &f/lumina sign place <sign> &8| &fsign remove|list &8- &7signs on walls, no resource pack\n &f/lumina light place <type> [level] [length] &8| &flight pillar|give|remove|level|list &8- &7modern lights with real light\n &f/lumina trips <player> [reset] &8- &7someone's trips (reset lets them out)\n &f/lumina lag &8| &flag scan|history|tp <n>|guard|datapacks &8- &7find where lag comes from\n &f/lumina fares &8| &ffares set <name> <amount>\n &f/lumina pilot &8| &fpilot start [days]|extend <days>|stop|price <amount> &8- &7elytra pilot: results\n &f/lumina transport &8| &ftransport from <date time|now> &8| &ftransport spot add|remove|list &8- &7elytra launch spots\n &f/lumina walkway from &8| &fwalkway to <name> [blocks/s] &8| &fwalkway speed|reverse|remove|list &8- &7escalators and moving walkways (on a 2 wide staircase)\n &f/lumina pos1 &8... &fpos20 &8| &fpos done|clear &8| &fcity set|show &8| &fdistrict add|remove|list <name>\n &f/lumina property create <id> <price> [district]\n &f/lumina property delete|price|evict <id>\n &f/lumina planner &8- &7get the Journey Planner compass again\n &f/lumina job <player> <job|none> &8| &fquestreset <player> [quest]\n &f/lumicoins give|take|set <player> <amount>\n &f/lumina update &8| &fversion &8- &7new versions from GitHub"
+  admin-help: "&c&lAdmin\n &f/lumina reload &8| &fnetwork &8| &fsetstation <station>\n &f/lumina place add <station> <place> &8| &fplace here <place> &8| &fplace remove <place> &8| &fplace list\n &f/lumina exit add|link|list &8- &7exits (platform level) to places and lines\n &f/lumina entrance add|link|list &8- &7entrances (ground level) where trips start\n &f/lumina gate place <station> [in|out|both] &8| &fgate remove|rebuild|list\n &f/lumina sign place <sign> &8| &fsign remove|list &8- &7signs on walls, no resource pack\n &f/lumina light place <type> [level] [length] &8| &flight pillar|give|remove|level|list &8- &7modern lights with real light\n &f/lumina trips <player> [reset] &8- &7someone's trips (reset lets them out)\n &f/lumina lag &8| &flag scan|history|tp <n>|guard|datapacks &8- &7find where lag comes from\n &f/lumina tax &8| &ftax <amount>|off|on|grace <minutes> &8- &7entry tax for coming into Lumina\n &f/lumina fares &8| &ffares set <name> <amount>\n &f/lumina pilot &8| &fpilot start [days]|extend <days>|stop|price <amount> &8- &7elytra pilot: results\n &f/lumina transport &8| &ftransport from <date time|now> &8| &ftransport spot add|remove|list &8- &7elytra launch spots\n &f/lumina walkway from &8| &fwalkway to <name> [blocks/s] &8| &fwalkway speed|reverse|remove|list &8- &7escalators and moving walkways (on a 2 wide staircase)\n &f/lumina pos1 &8... &fpos20 &8| &fpos done|clear &8| &fcity set|show &8| &fdistrict add|remove|list <name>\n &f/lumina property create <id> <price> [district]\n &f/lumina property delete|price|evict <id>\n &f/lumina planner &8- &7get the Journey Planner compass again\n &f/lumina job <player> <job|none> &8| &fquestreset <player> [quest]\n &f/lumicoins give|take|set <player> <amount>\n &f/lumina update &8| &fversion &8- &7new versions from GitHub"
   reloaded: "&aReloaded: {lines} lines, {stations} stations, {jobs} jobs, {quests} quests."
   station-set: "&aLocation of &f{station}&a set to {x}, {y}, {z}."
   platform-set: "&aPlatform &f{code}&a ({line}&a) at {station} set to {x}, {y}, {z}. Passengers changing here are guided to it."
@@ -1090,8 +1090,17 @@ pilot:
 
 # The transport update: in Lumina an elytra only opens at a launch spot (MRT stations, elytra hubs),
 # speed powers don't work in Lumina, and the MRT is free.
+tax:
+  paid: "&bWelcome to Lumina! &7Entry tax: &f{amount}&7. Wallet: &b{balance}&7. Coming back in within {minutes} minutes is free."
+  paid-debt: "&bWelcome to Lumina! &7Entry tax: &f{amount}&7. &cWallet: {balance}&7: earn it back with jobs and quests."
+  welcome-back: "&bWelcome back to Lumina &8| &7no entry tax this time"
+  status: "&b&lEntry tax &8- {state}\n &7Coming into Lumina costs &f{amount}&7; coming back in within &f{minutes}&7 minutes is free.\n &8/lumina tax <amount> | off | on | grace <minutes>"
+  state-on: "&aon"
+  state-off: "&coff"
+  usage: "&7/lumina tax &8- &7status &8| &ftax <amount> &8| &ftax off &8| &ftax on &8| &ftax grace <minutes>"
+
 transport:
-  notice: "&b&lTransport update &8| &fIn Lumina your elytra only opens at a &blaunch spot&f (MRT stations and elytra hubs), and speed powers don't work in Lumina. &aThe MRT is free, with a train every 50 seconds!\n&7Plan a trip with the Journey Planner."
+  notice: "&b&lTransport update &8| &fSpeed powers don't work in Lumina. &aThe MRT is free, with a train every 50 seconds!\n&7Plan a trip with the Journey Planner."
   launched: "&aLaunched from {spot} &8| &7fly to an elytra hub or a station"
   elytra-blocked: "&cIn Lumina your elytra only opens at a launch spot. &7Nearest: &f{spot}&7 ({distance} blocks). &aThe MRT is free!"
   elytra-blocked-nospot: "&cIn Lumina your elytra only opens at a launch spot (MRT stations and elytra hubs). &aThe MRT is free!"

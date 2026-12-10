@@ -69,6 +69,9 @@ commands:
     permission: lumina.use
 
 permissions:
+  lumina.tax.free:
+    description: Doesn't pay the entry tax when coming into Lumina
+    default: false
   lumina.use:
     description: Use the normal Lumina features
     default: true

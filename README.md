@@ -9,6 +9,7 @@ Eén plugin voor Minecraft Lumina (Spigot/Paper/Purpur 1.21.x, getest tegen de 1
 - **Stadsbanen**: LUPA Builder, Lumina Authority en MRT Staff. Spelers kiezen zelf een baan, melden zich aan of af (beschikbaarheid) en krijgen salaris.
 - **Quests**: spelers verdienen LumiCoins met ritten, bezochte stations, afstand en werktijd.
 - **Woningen**: appartementen kopen en verkopen met LumiCoins, met optionele bescherming.
+- **Toeristenbelasting**: wie Lumina binnenkomt betaalt 20 LumiCoins (zie *Stadsbelasting*). Elytra's mogen overal weer.
 - **Lumina Railway**: eigen treinen in plaats van TrainCarts, gebouwd zoals de MTR mod (rails tussen nodes met vloeiende bochten, perrons, opstelsporen, depots en routes, treinen die zelf rijden), met extra's zoals de Joban Client Mod (PIDS, omroepberichten, perrondeuren). Zie *Lumina Railway*.
 
 ## Installeren
@@ -228,6 +229,14 @@ Daarna staat de jar in `target/Lumina.jar`. Je hebt Java 21 nodig.
     Met de hand mag je er ook meer (of minder, minimaal 3) zetten; doe daarna `/lumina reload`.
 - **Wijken:** zelfde hoeken, dan `/lumina district add Civic Skyline`. De naam verschijnt in de actiebalk zodra je de wijk inloopt; een kleine wijk binnen een grotere wint. `/lumina district list` en `/lumina district remove <naam>` voor beheer. Spelers zien met `/lumina where` waar ze zijn.
 - Teksten staan in `messages.yml` onder `city:`, instellingen in `config.yml` onder `city:`.
+
+## Stadsbelasting
+
+Elke keer dat iemand Lumina binnenkomt (over de stadsgrens: lopend, vliegend, met de trein of door te teleporteren) gaat er **20 LumiCoins** van zijn portemonnee. Binnen 10 minuten na betalen weer binnenkomen is gratis, zodat langs de grens lopen of even naar buiten stappen niet dubbel kost. Inloggen terwijl je al in Lumina staat telt niet als binnenkomen. Heeft iemand te weinig, dan gaat het er toch af en komt zijn portemonnee onder nul (terugverdienen met banen en quests). Creative, spectator en spelers met `lumina.tax.free` betalen niet.
+
+In het spel aan te passen: `/lumina tax` (status), `/lumina tax 25` (bedrag), `/lumina tax off` / `on`, `/lumina tax grace 5` (gratis-terugkomtijd in minuten).
+
+**Elytra's:** de regel dat een elytra in Lumina alleen bij een launch spot openging is weg; elytra's werken overal weer. Snelheidspowers werken in Lumina nog steeds niet en de MRT blijft gratis. Launch spots bestaan nog in `/lumina transport spot list`, maar doen niets meer.
 
 ## Winkel
 

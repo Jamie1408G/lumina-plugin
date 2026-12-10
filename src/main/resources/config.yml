@@ -232,6 +232,14 @@ shop:
 # ---------- City ----------
 # The city border and districts are set in game: /lumina pos1, /lumina pos2, then
 # /lumina city set or /lumina district add <name>. Texts are in messages.yml (city:).
+# Entry tax: LumiCoins every time someone comes into Lumina (across the city border). Coming back
+# in within grace-minutes after paying is free. Change in-game with /lumina tax <amount> | off | on
+# | grace <minutes>. Creative, spectator and the permission lumina.tax.free don't pay.
+entry-tax:
+  enabled: true
+  amount: 20
+  grace-minutes: 10
+
 city:
   enabled: true
   # "Welcome to Lumina" at most once per this many seconds per player.

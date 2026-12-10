@@ -197,6 +197,7 @@ public final class LuminaCommand implements TabExecutor {
                             "id", item.key());
                 }
             }
+            case "tax", "entrytax" -> tax(sender, args);
             case "district", "districts" -> district(sender, args);
             case "planner", "journeyplanner" -> {
                 if (!(sender instanceof Player player)) {
@@ -1744,6 +1745,43 @@ public final class LuminaCommand implements TabExecutor {
         return sender instanceof Player player ? player.getWorld() : Bukkit.getWorlds().get(0);
     }
 
+    /** /lumina tax [amount | off | on | grace <minutes>]: the entry tax for coming into Lumina. */
+    private void tax(CommandSender sender, String[] args) {
+        if (!check(sender, "lumina.admin.eco")) {
+            return;
+        }
+        var tax = plugin.entryTax();
+        if (args.length >= 2) {
+            String a = args[1].toLowerCase(Locale.ROOT);
+            if (a.equals("off") || a.equals("on")) {
+                plugin.getConfig().set("entry-tax.enabled", a.equals("on"));
+            } else if (a.equals("grace") && args.length >= 3) {
+                int minutes;
+                try {
+                    minutes = Integer.parseInt(args[2]);
+                } catch (NumberFormatException e) {
+                    minutes = -1;
+                }
+                if (minutes < 0) {
+                    plugin.msg().send(sender, "tax.usage");
+                    return;
+                }
+                plugin.getConfig().set("entry-tax.grace-minutes", minutes);
+            } else {
+                long amount = Money.parse(args[1]);
+                if (amount < 0) {
+                    plugin.msg().send(sender, "tax.usage");
+                    return;
+                }
+                plugin.getConfig().set("entry-tax.amount", amount / 100.0);
+                plugin.getConfig().set("entry-tax.enabled", true);
+            }
+            plugin.saveConfig();
+        }
+        plugin.msg().send(sender, "tax.status", "state", plugin.msg().get(tax.enabled() ? "tax.state-on" : "tax.state-off"),
+                "amount", Money.format(tax.amount()), "minutes", tax.graceMinutes());
+    }
+
     private boolean check(CommandSender sender, String permission) {
         if (sender.hasPermission(permission)) {
             return true;
@@ -1763,7 +1801,7 @@ public final class LuminaCommand implements TabExecutor {
         if (args.length == 1) {
             List<String> subs = new ArrayList<>(List.of("help", "where", "shop", "walkthrough", "planner"));
             if (sender.hasPermission("lumina.admin")) {
-                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "pilot", "transport", "walkway", "update", "version", "job", "questreset", "exit", "entrance", "sign", "light"));
+                subs.addAll(List.of("reload", "setstation", "network", "trips", "lag", "pos1", "pos2", "pos3", "pos", "city", "place", "district", "property", "gate", "fares", "pilot", "transport", "walkway", "update", "version", "job", "questreset", "exit", "entrance", "sign", "light", "tax"));
             }
             return Cmd.filter(subs, args[0]);
         }
