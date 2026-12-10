@@ -168,9 +168,73 @@ public final class Sports implements Listener {
 
     public void start() {
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            for (Venue v : venues.values()) {
+                showIdlePins(v);
+            }
+        }, 100L);
+    }
+
+    // ------------------------------------------------------------ pins standing on free lanes
+
+    private final Map<String, List<org.bukkit.entity.Entity>> idlePins = new HashMap<>();
+
+    /** A bowling lane nobody plays on shows its ten pins standing (gone while a game runs there). */
+    void showIdlePins(Venue v) {
+        hideIdlePins(v);
+        if (v.type != Venue.Type.BOWLING || v.origin() == null || running.containsKey(v.id)) {
+            return;
+        }
+        double length = Math.max(8, plugin.getConfig().getDouble("sports.bowling.length", 18));
+        double width = Math.max(1, plugin.getConfig().getDouble("sports.bowling.width", 3));
+        double spacing = width * 0.29;
+        float h = (float) Math.min(width * 0.36, 0.8);
+        List<org.bukkit.entity.Entity> list = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            int row = i == 0 ? 0 : i < 3 ? 1 : i < 6 ? 2 : 3;
+            int first = row == 0 ? 0 : row == 1 ? 1 : row == 2 ? 3 : 6;
+            double lat = (i - first - row / 2.0) * spacing;
+            double fwd = length - 3 * spacing * 0.866 + row * spacing * 0.866;
+            Location at = v.at(fwd, lat, 0);
+            if (at == null || !at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) {
+                continue;
+            }
+            org.bukkit.entity.ItemDisplay pin = SportModels.stand(at, Material.WHITE_CONCRETE, "bowling_pin", h, 0f);
+            pin.addScoreboardTag("lumina_idle_pin");
+            list.add(pin);
+        }
+        idlePins.put(v.id, list);
+    }
+
+    void hideIdlePins(Venue v) {
+        List<org.bukkit.entity.Entity> list = idlePins.remove(v.id);
+        if (list != null) {
+            for (org.bukkit.entity.Entity e : list) {
+                e.remove();
+            }
+        }
+    }
+
+    /** Chunks with a free lane come back: stand its pins up again. */
+    @EventHandler
+    public void onChunkLoad(org.bukkit.event.world.ChunkLoadEvent event) {
+        for (Venue v : venues.values()) {
+            Location o = v.origin();
+            if (v.type == Venue.Type.BOWLING && o != null && o.getWorld() == event.getWorld() && !running.containsKey(v.id)
+                    && Math.abs((o.getBlockX() >> 4) - event.getChunk().getX()) <= 2
+                    && Math.abs((o.getBlockZ() >> 4) - event.getChunk().getZ()) <= 2) {
+                List<org.bukkit.entity.Entity> list = idlePins.get(v.id);
+                if (list == null || list.isEmpty() || list.stream().anyMatch(e -> !e.isValid())) {
+                    Bukkit.getScheduler().runTask(plugin, () -> showIdlePins(v));
+                }
+            }
+        }
     }
 
     public void stop() {
+        for (Venue v : venues.values()) {
+            hideIdlePins(v);
+        }
         for (Game g : new ArrayList<>(running.values())) {
             g.end(null);
         }
@@ -216,6 +280,7 @@ public final class Sports implements Listener {
         }
         venues.put(id, v);
         save();
+        showIdlePins(v);
         return true;
     }
 
@@ -258,6 +323,9 @@ public final class Sports implements Listener {
         if (a.equals("remove") && args.length >= 3) {
             String name = Cmd.join(args, 2);
             Venue v = venues.remove(id(name));
+            if (v != null) {
+                hideIdlePins(v);
+            }
             if (v == null) {
                 plugin.msg().send(p, "sports.unknown", "name", name);
                 return;
@@ -302,6 +370,7 @@ public final class Sports implements Listener {
             }
             venues.put(id, v);
             save();
+            showIdlePins(v);
             plugin.msg().send(p, "sports.created-" + type.name().toLowerCase(Locale.ROOT), "name", name);
             return;
         }
@@ -437,6 +506,7 @@ public final class Sports implements Listener {
     }
 
     private void begin(Venue v, List<Player> who) {
+        hideIdlePins(v);
         for (Player p : who) {
             if (!giveItem(p, v.type)) {
                 plugin.msg().send(p, "sports.no-room");
@@ -466,6 +536,7 @@ public final class Sports implements Listener {
     void finished(Game g) {
         g.cleanup();
         running.remove(g.venue.id);
+        showIdlePins(g.venue);
         for (Player p : g.players) {
             playing.remove(p.getUniqueId());
             if (p.isOnline()) {
