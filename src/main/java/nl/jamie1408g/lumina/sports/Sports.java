@@ -416,7 +416,7 @@ public final class Sports implements Listener {
     }
 
     private boolean giveItem(Player p, Venue.Type t) {
-        ItemStack it = new ItemStack(itemFor(t));
+        ItemStack it = SportModels.item(itemFor(t), SportModels.gear(t));
         ItemMeta meta = it.getItemMeta();
         String sport = t.name().toLowerCase(Locale.ROOT);
         meta.setDisplayName(ChatColor.RESET + plugin.msg().get("sports.item-" + sport));

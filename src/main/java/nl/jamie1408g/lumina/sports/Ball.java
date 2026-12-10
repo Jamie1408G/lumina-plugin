@@ -32,12 +32,12 @@ final class Ball {
     int stillTicks;
     final ItemDisplay display;
 
-    Ball(Location at, Material item, float size, double radius) {
+    Ball(Location at, Material item, String model, float size, double radius) {
         this.world = at.getWorld();
         this.pos = at.toVector();
         this.radius = radius;
         this.display = world.spawn(at, ItemDisplay.class, d -> {
-            d.setItemStack(new ItemStack(item));
+            d.setItemStack(SportModels.item(item, model));
             d.setBillboard(Display.Billboard.CENTER);
             d.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(),
                     new Vector3f(size, size, size), new AxisAngle4f()));

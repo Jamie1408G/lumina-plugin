@@ -95,7 +95,7 @@ final class Baseball extends Game {
                     pitch++;
                     Location mound = venue.at(18, 0, 1.6);
                     if (ball == null) {
-                        ball = new Ball(mound, Material.SNOWBALL, 0.3f, 0.06);
+                        ball = new Ball(mound, Material.SNOWBALL, "baseball", 0.15f, 0.06);
                         spawned.add(ball.display);
                     } else {
                         ball.place(mound);
