@@ -28,10 +28,9 @@ import org.bukkit.event.player.PlayerRespawnEvent;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -57,6 +56,8 @@ public final class PsdManager implements Listener {
         final Vec3 pos;
         final Quat rot;
         final Vec3 forward;
+        /** Where along the platform rail this door set is (blocks from its start). */
+        double at;
         Fake doorLeft, doorRight, white, green, red, lightOff, lightOn;
         final List<String> doorBlocks = new ArrayList<>();
         final List<String> wallBlocks = new ArrayList<>();
@@ -76,8 +77,11 @@ public final class PsdManager implements Listener {
         final List<Module> modules = new ArrayList<>();
         Vec3 center = Vec3.ZERO;
         String type = "psd";
-        /** Players who were sent this row's barriers, and whether the doorways were open then. */
-        final Map<UUID, Boolean> sent = new HashMap<>();
+        /** Players who were sent this row's barriers, and which doorways were open then. */
+        final Map<UUID, String> sent = new HashMap<>();
+        double length;
+        /** Per train kind: which modules have one of that train's doors in front of them. */
+        final Map<String, boolean[]> served = new HashMap<>();
         final Map<UUID, Long> sentAt = new HashMap<>();
 
         Row(long platform, String world) {
@@ -175,18 +179,60 @@ public final class PsdManager implements Listener {
 
     // ------------------------------------------------------------ building the rows
 
-    /** The train kind that stops at a platform (the depot of a route through it), for the door layout. */
-    private TrainSpec specFor(Platform p) {
+    /**
+     * Every train kind that stops at a platform (the depots of the routes through it), longest first:
+     * the gates are laid out for all of them, so a short Line 11 and a long T251 both line up.
+     */
+    private List<TrainSpec> specsFor(Platform p) {
         RailNetwork net = rail.network();
+        Map<String, TrainSpec> found = new LinkedHashMap<>();
         for (Depot d : net.depots()) {
             for (long routeId : d.routes) {
                 Route r = net.route(routeId);
                 if (r != null && r.platforms.contains(p.railId)) {
-                    return rail.simulator().spec(d);
+                    TrainSpec spec = rail.simulator().spec(d);
+                    found.putIfAbsent(spec.id, spec);
                 }
             }
         }
-        return rail.spec("");
+        if (found.isEmpty()) {
+            TrainSpec spec = rail.spec("");
+            found.put(spec.id, spec);
+        }
+        List<TrainSpec> list = new ArrayList<>(found.values());
+        list.sort((a, b) -> Double.compare(b.totalLength(), a.totalLength()));
+        return list;
+    }
+
+    /** Where a train of this kind has its doors when it stops at a platform rail this long (it stops in the middle). */
+    private static List<Double> doorsAt(TrainSpec spec, double len) {
+        double head = Math.min(len, (len + spec.totalLength()) / 2);
+        List<Double> doors = new ArrayList<>();
+        for (int i = 0; i < spec.cars; i++) {
+            double center = head - spec.carFront(i) - spec.carLength / 2;
+            for (double dz : spec.doors) {
+                double d = center + dz;
+                if (d >= 0 && d <= len) {
+                    doors.add(d);
+                }
+            }
+        }
+        return doors;
+    }
+
+    /** Which modules of a row have a door of this train kind in front of them. */
+    private boolean[] served(Row row, TrainSpec spec) {
+        return row.served.computeIfAbsent(spec.id, k -> {
+            boolean[] out = new boolean[row.modules.size()];
+            for (double d : doorsAt(spec, row.length)) {
+                for (int i = 0; i < out.length; i++) {
+                    if (Math.abs(row.modules.get(i).at - d) < 1.0) {
+                        out[i] = true;
+                    }
+                }
+            }
+            return out;
+        });
     }
 
     private void rebuild() {
@@ -214,18 +260,23 @@ public final class PsdManager implements Listener {
     }
 
     private Row build(Platform p, Rail r, boolean right) {
-        TrainSpec spec = specFor(p);
+        List<TrainSpec> specs = specsFor(p);
+        TrainSpec spec = specs.get(0);
         Row row = new Row(p.railId, r.world());
         row.type = models.containsKey(p.psdType) ? p.psdType : "psd";
         double len = r.length();
-        double train = spec.totalLength();
-        double head = Math.min(len, (len + train) / 2);
-        List<Double> doors = new ArrayList<>();
-        for (int i = 0; i < spec.cars; i++) {
-            double center = head - spec.carFront(i) - spec.carLength / 2;
-            for (double dz : spec.doors) {
-                double d = center + dz;
-                if (d >= 0 && d <= len) {
+        row.length = len;
+        // the longest train's doors, plus the doors of shorter kinds that don't line up with those
+        // (where there is room for a whole gate set: they are 5 blocks wide)
+        List<Double> doors = new ArrayList<>(doorsAt(spec, len));
+        for (TrainSpec other : specs.subList(1, specs.size())) {
+            for (double d : doorsAt(other, len)) {
+                boolean lined = false, room = true;
+                for (double e : doors) {
+                    lined |= Math.abs(e - d) < 1.0;
+                    room &= Math.abs(e - d) >= 5.0;
+                }
+                if (!lined && room) {
                     doors.add(d);
                 }
             }
@@ -243,6 +294,7 @@ public final class PsdManager implements Listener {
             Vec3 flat = new Vec3(t.x(), 0, t.z()).normalize();
             Vec3 forward = right ? flat : flat.mul(-1);
             Module m = new Module(point(r, d, p.psdOffset, right, spec.floorHeight), forward);
+            m.at = d;
             row.add("module", m.pos, m.rot);
             m.doorLeft = row.add("door-left", m.pos, m.rot);
             m.doorRight = row.add("door-right", m.pos, m.rot);
@@ -367,7 +419,12 @@ public final class PsdManager implements Listener {
     }
 
     /** Keeps the barriers of a row up to date for the players near it. */
-    private void barriers(Row row, boolean passable, Collection<? extends Player> online, long now) {
+    private void barriers(Row row, boolean[] passable, Collection<? extends Player> online, long now) {
+        StringBuilder sb = new StringBuilder(passable.length);
+        for (boolean b : passable) {
+            sb.append(b ? '1' : '0');
+        }
+        String mask = sb.toString();
         for (Player p : online) {
             UUID id = p.getUniqueId();
             boolean near = p.getWorld().getName().equals(row.world) && TrainRenderer.near(p, row.center, barrierDistance);
@@ -376,21 +433,24 @@ public final class PsdManager implements Listener {
                 row.sentAt.remove(id);
                 continue;
             }
-            Boolean was = row.sent.get(id);
+            String was = row.sent.get(id);
             long at = row.sentAt.getOrDefault(id, 0L);
             boolean refresh = was == null || now - at > 5000; // after a chunk resend the client forgets them
             if (refresh) {
-                for (Module m : row.modules) {
+                for (int i = 0; i < row.modules.size(); i++) {
+                    Module m = row.modules.get(i);
                     send(p, m.wallBlocks, true);
-                    send(p, m.doorBlocks, !passable);
+                    send(p, m.doorBlocks, !passable[i]);
                 }
                 row.sentAt.put(id, now);
-                row.sent.put(id, passable);
-            } else if (was != passable) {
-                for (Module m : row.modules) {
-                    send(p, m.doorBlocks, !passable);
+                row.sent.put(id, mask);
+            } else if (!was.equals(mask)) {
+                for (int i = 0; i < row.modules.size(); i++) {
+                    if (was.charAt(i) != mask.charAt(i)) {
+                        send(p, row.modules.get(i).doorBlocks, !passable[i]);
+                    }
                 }
-                row.sent.put(id, passable);
+                row.sent.put(id, mask);
             }
         }
     }
@@ -405,7 +465,7 @@ public final class PsdManager implements Listener {
             return;
         }
         Map<Long, Train> stopped = new HashMap<>();
-        Set<Long> arriving = new HashSet<>();
+        Map<Long, Train> arriving = new HashMap<>();
         for (Train t : rail.simulator().trains()) {
             var stop = t.stop();
             if (stop == null || stop.platform == null) {
@@ -414,7 +474,7 @@ public final class PsdManager implements Listener {
             if (t.state() == Train.State.STOPPED) {
                 stopped.put(stop.platform.railId, t);
             } else if (t.arriving()) {
-                arriving.add(stop.platform.railId);
+                arriving.put(stop.platform.railId, t);
             }
         }
         long now = System.currentTimeMillis();
@@ -425,9 +485,18 @@ public final class PsdManager implements Listener {
             DoorPhase phase = t == null ? DoorPhase.CLOSED : t.doorPhase();
             boolean open = phase == DoorPhase.OPENING || phase == DoorPhase.OPEN;
             boolean flashRed = phase == DoorPhase.WARNING ? (now / 500) % 2 == 0 : phase == DoorPhase.CLOSING && (now / 125) % 2 == 0;
-            boolean flashGreen = t == null && arriving.contains(row.platform) && (now / 400) % 2 == 0;
-            for (Module m : row.modules) {
-                double s = slide * doors;
+            Train coming = arriving.get(row.platform);
+            boolean flashGreen = t == null && coming != null && (now / 400) % 2 == 0;
+            // only the gates with one of this train's doors in front of them work with it (a short
+            // Line 11 at a platform built for longer trains leaves the others shut)
+            Train which = t != null ? t : coming;
+            boolean[] used = which == null ? null : served(row, which.spec);
+            boolean[] passable = new boolean[row.modules.size()];
+            for (int i = 0; i < row.modules.size(); i++) {
+                Module m = row.modules.get(i);
+                boolean mine = used == null || used[i];
+                passable[i] = mine && doors > 0.3;
+                double s = mine ? slide * doors : 0;
                 if (m.doorLeft != null) {
                     m.doorLeft.setTransformTicks(interp);
                     m.doorLeft.setTransform(m.pos.sub(row.center).add(m.forward.mul(-s)), m.rot, new Vec3(1, 1, 1));
@@ -436,17 +505,18 @@ public final class PsdManager implements Listener {
                     m.doorRight.setTransformTicks(interp);
                     m.doorRight.setTransform(m.pos.sub(row.center).add(m.forward.mul(s)), m.rot, new Vec3(1, 1, 1));
                 }
-                boolean green = open || flashGreen;
-                boolean red = !open && flashRed;
+                boolean green = mine && (open || flashGreen);
+                boolean red = mine && !open && flashRed;
+                boolean lit = mine && (open || phase == DoorPhase.WARNING || phase == DoorPhase.CLOSING);
                 show(m.green, green);
                 show(m.red, red);
                 show(m.white, !green && !red);
-                show(m.lightOn, open || phase == DoorPhase.WARNING || phase == DoorPhase.CLOSING);
-                show(m.lightOff, !(open || phase == DoorPhase.WARNING || phase == DoorPhase.CLOSING));
+                show(m.lightOn, lit);
+                show(m.lightOff, !lit);
             }
             // doorways: open with the doors, shut again when they are nearly closed
             if (barriers) {
-                barriers(row, doors > 0.3, online, now);
+                barriers(row, passable, online, now);
             }
             for (Player p : online) {
                 if (p.getWorld().getName().equals(row.world) && TrainRenderer.near(p, row.center, viewDistance)) {
