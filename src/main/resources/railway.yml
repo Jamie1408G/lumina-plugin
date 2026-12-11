@@ -8,7 +8,7 @@
 
 # Goes up when this file changes in a new version: an older railway.yml is then put aside as
 # railway-old.yml and replaced by the new one. Leave it as it is.
-config-version: 20
+config-version: 21
 
 enabled: true
 
@@ -695,6 +695,7 @@ trains:
       - {item: structure_void, model: "lumina_urbos:fut/cab_lamp_right", cars: 0, scale: 4, y: 1.9, role: lamp-right, brightness: 15}
       - {item: structure_void, model: "lumina_urbos:fut/cab_light_front", cars: 0, scale: 4, y: 1.9, role: light-front, brightness: 15}
       - {item: structure_void, model: "lumina_urbos:fut/cab_light_rear", cars: 0, scale: 4, y: 1.9, role: light-rear, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_front", cars: 0, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:fut/door_solid", cars: 1, scale: 4, y: 1.9, role: far}
       - {item: structure_void, model: "lumina_urbos:fut/door_solid", cars: 1, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:fut/door_glass", cars: 1, scale: 4, y: 1.9}
@@ -731,6 +732,7 @@ trains:
       - {item: structure_void, model: "lumina_urbos:fut/cab_lamp_right", cars: 4, scale: 4, y: 1.9, role: lamp-left, brightness: 15, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:fut/cab_light_front", cars: 4, scale: 4, y: 1.9, role: light-front, brightness: 15, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:fut/cab_light_rear", cars: 4, scale: 4, y: 1.9, role: light-rear, brightness: 15, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_front", cars: 4, scale: 4, y: 1.9, yaw: 180}
 
   urbos3xmas:
     name: "CAF Urbos 3 Christmas (3-car)"
