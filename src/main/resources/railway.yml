@@ -8,7 +8,7 @@
 
 # Goes up when this file changes in a new version: an older railway.yml is then put aside as
 # railway-old.yml and replaced by the new one. Leave it as it is.
-config-version: 17
+config-version: 18
 
 enabled: true
 
@@ -657,23 +657,24 @@ trains:
     door-move-seconds: 3
     door-warn-seconds: 5
     gangways: true
-    # the pack's own OpenBVE motor sound (motor0-4 with its speed tables and the rolling noise), cut
-    # into speed pieces; braking plays the same table, like in OpenBVE
+    # The caf_urbos_3 OpenBVE sound set (its train.dat motor table: motor0 up to 15 km/h, motor1 up to
+    # 40 km/h falling in pitch, plus the rolling noise), cut into speed pieces; above 40 km/h a loop
+    # that keeps falling in pitch; braking plays the same table, like in OpenBVE
     motor-sound:
       enabled: true
       sound: "lumina:motor.urbos"
-      ramp-grains: 94
+      ramp-grains: 101
       loop-grains: 5
-      loop-speed: 69
+      loop-speed: 40
       top-speed: 70
-      top-pitch: 1.0
+      top-pitch: 0.75
       volume: 1.0
       inside-volume: 0.8
       hearing-distance: 40
       braking: true
       braking-volume: 0.8
       braking-end-speed: 0
-    # the pack's cabin noise loop
+    # the caf_urbos_3 cabin noise loop
     aircon-sound:
       enabled: true
       sound: "lumina:aircon.urbos"
@@ -747,23 +748,24 @@ trains:
     door-move-seconds: 3
     door-warn-seconds: 5
     gangways: true
-    # the pack's own OpenBVE motor sound (motor0-4 with its speed tables and the rolling noise), cut
-    # into speed pieces; braking plays the same table, like in OpenBVE
+    # The caf_urbos_3 OpenBVE sound set (its train.dat motor table: motor0 up to 15 km/h, motor1 up to
+    # 40 km/h falling in pitch, plus the rolling noise), cut into speed pieces; above 40 km/h a loop
+    # that keeps falling in pitch; braking plays the same table, like in OpenBVE
     motor-sound:
       enabled: true
       sound: "lumina:motor.urbos"
-      ramp-grains: 94
+      ramp-grains: 101
       loop-grains: 5
-      loop-speed: 69
+      loop-speed: 40
       top-speed: 70
-      top-pitch: 1.0
+      top-pitch: 0.75
       volume: 1.0
       inside-volume: 0.8
       hearing-distance: 40
       braking: true
       braking-volume: 0.8
       braking-end-speed: 0
-    # the pack's cabin noise loop
+    # the caf_urbos_3 cabin noise loop
     aircon-sound:
       enabled: true
       sound: "lumina:aircon.urbos"
