@@ -227,8 +227,8 @@ public final class PsdManager implements Listener {
         double head = Math.min(len, (len + train) / 2);
         List<Double> doors = new ArrayList<>();
         for (int i = 0; i < spec.cars; i++) {
-            double center = head - spec.carFront(i) - spec.carLength / 2;
-            for (double dz : spec.doors) {
+            double center = head - spec.carFront(i) - spec.lengthOf(i) / 2;
+            for (double dz : spec.doorsOf(i)) {
                 double d = center + dz;
                 if (d >= 0 && d <= len) {
                     doors.add(d);

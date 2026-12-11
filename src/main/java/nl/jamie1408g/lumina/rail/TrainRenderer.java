@@ -185,7 +185,7 @@ public final class TrainRenderer implements Listener {
                     cv.allIds = all.stream().mapToInt(Integer::intValue).toArray();
                 }
                 // the box the game checks to see whether a car is in sight holds the whole car
-                double cullWidth = Math.max(spec.carLength, spec.width) + 3, cullHeight = spec.height + 1.5;
+                double cullWidth = Math.max(spec.longestCar(), spec.width) + 3, cullHeight = spec.height + 1.5;
                 cv.carrier.setCulling(cullWidth, cullHeight);
                 for (PartView pv : cv.parts) {
                     pv.fake.setCulling(cullWidth, cullHeight);
@@ -295,7 +295,7 @@ public final class TrainRenderer implements Listener {
         /** The points of a car the sight lines go to: its middle, and the corners and middles of its sides. */
         List<Vec3> lookAt(CarView cv) {
             TrainSpec spec = train.spec;
-            double hw = spec.width / 2 + 0.2, hl = spec.carLength / 2 + 0.2;
+            double hw = spec.width / 2 + 0.2, hl = spec.longestCar() / 2 + 0.2;
             double low = Math.max(0.3, spec.floorHeight - 0.5), high = spec.height + 0.2, mid = (low + high) / 2;
             CarPose c = cv.pose;
             List<Vec3> out = new ArrayList<>(13);
@@ -598,6 +598,10 @@ public final class TrainRenderer implements Listener {
         double outLeft = open[0] ? plug : 0, outRight = open[1] ? -plug : 0;
         boolean anyOpen = phase != DoorPhase.CLOSED && (open[0] || open[1]);
         boolean lampsLit = phase == DoorPhase.OPENING || phase == DoorPhase.OPEN;
+        // parts with role night (e.g. Christmas lights) are on from sunset to sunrise, role day the rest
+        org.bukkit.World tw = t.world() == null ? null : Bukkit.getWorld(t.world());
+        long tod = tw == null ? 6000 : tw.getTime() % 24000;
+        boolean night = tod >= 12542 && tod <= 23460;
         boolean flashing = phase == DoorPhase.WARNING ? (now / 500) % 2 == 0
                 : phase == DoorPhase.CLOSING && (now / 125) % 2 == 0;
         String screen = screenModel(t);
@@ -658,6 +662,8 @@ public final class TrainRenderer implements Listener {
                     case "closing-left" -> visible = open[0] && flashing;
                     case "closing-right" -> visible = open[1] && flashing;
                     case "indicator" -> visible = anyOpen;
+                    case "night" -> visible = night;
+                    case "day" -> visible = !night;
                     case "light-front" -> visible = leading;
                     case "light-rear" -> visible = trailing;
                     case "screen" -> {
@@ -680,7 +686,7 @@ public final class TrainRenderer implements Listener {
                     boolean front = part.anchor.startsWith("front");
                     int logical = logical(t, car);
                     boolean logicalFront = front != t.flipped();
-                    double behind = spec.carFront(logical) + (logicalFront ? spec.bogieInset : spec.carLength - spec.bogieInset);
+                    double behind = spec.carFront(logical) + (logicalFront ? spec.bogieInset : spec.lengthOf(logical) - spec.bogieInset);
                     Vec3 point = t.pointBehind(behind).add(new Vec3(0, lift(spec), 0));
                     Vec3 dir = t.directionBehind(behind);
                     if (t.flipped()) {

@@ -66,8 +66,19 @@ public final class TrainSpec {
                 case "middle" -> i > 0 && i < n - 1;
                 case "not-front" -> i > 0;
                 case "not-back" -> i < n - 1;
-                default -> true;
+                case "all" -> true;
+                default -> numbered(i);
             };
+        }
+
+        /** cars: "0" or "1,3": those cars by number (0 = front). */
+        private boolean numbered(int i) {
+            for (String s : cars.split("[,\\s\\[\\]]+")) {
+                if (!s.isEmpty() && s.chars().allMatch(Character::isDigit) && Integer.parseInt(s) == i) {
+                    return true;
+                }
+            }
+            return !cars.matches(".*\\d.*");
         }
 
         public boolean isBlock() {
@@ -79,6 +90,10 @@ public final class TrainSpec {
     public String name;
     public int cars = 4;
     public double carLength = 18;
+    /** Per car (front first) when the cars differ in length, like an articulated tram; null: all carLength. */
+    public double[] carLengths;
+    /** Per car door positions (car frame z) when the cars differ; null: doors on every car. */
+    public List<List<Double>> carDoors;
     /** Gap between two cars (the gangway), in blocks. */
     public double gap = 0.4;
     public double width = 3;
@@ -246,7 +261,36 @@ public final class TrainSpec {
     }
 
     public double totalLength() {
-        return cars * carLength + (cars - 1) * gap;
+        if (carLengths == null) {
+            return cars * carLength + (cars - 1) * gap;
+        }
+        double sum = 0;
+        for (int i = 0; i < cars; i++) {
+            sum += lengthOf(i);
+        }
+        return sum + (cars - 1) * gap;
+    }
+
+    /** The length of car i (front = 0). */
+    public double lengthOf(int i) {
+        return carLengths != null && i >= 0 && i < carLengths.length ? carLengths[i] : carLength;
+    }
+
+    /** The longest car. */
+    public double longestCar() {
+        double m = carLength;
+        if (carLengths != null) {
+            m = 0;
+            for (double d : carLengths) {
+                m = Math.max(m, d);
+            }
+        }
+        return m;
+    }
+
+    /** The door positions of car i (car frame z). */
+    public List<Double> doorsOf(int i) {
+        return carDoors != null && i >= 0 && i < carDoors.size() ? carDoors.get(i) : doors;
     }
 
     // ------------------------------------------------------------ braking curve (flare-out)
@@ -371,7 +415,14 @@ public final class TrainSpec {
 
     /** Distance from the head of the train back to the front of car i. */
     public double carFront(int i) {
-        return i * (carLength + gap);
+        if (carLengths == null) {
+            return i * (carLength + gap);
+        }
+        double s = 0;
+        for (int j = 0; j < i; j++) {
+            s += lengthOf(j) + gap;
+        }
+        return s;
     }
 
     /** A plain metro train drawn with blocks, used until models are set up. */

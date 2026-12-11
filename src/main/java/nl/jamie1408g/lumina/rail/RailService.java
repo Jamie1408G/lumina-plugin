@@ -249,6 +249,29 @@ public final class RailService {
                         s.doors.add(n.doubleValue());
                     }
                 }
+                List<?> lengths = c.getList("car-lengths");
+                if (lengths != null && !lengths.isEmpty()) {
+                    s.carLengths = new double[lengths.size()];
+                    for (int i = 0; i < lengths.size(); i++) {
+                        s.carLengths[i] = lengths.get(i) instanceof Number n ? n.doubleValue() : s.carLength;
+                    }
+                    s.cars = Math.max(s.cars, s.carLengths.length);
+                }
+                List<?> cd = c.getList("car-doors");
+                if (cd != null && !cd.isEmpty()) {
+                    s.carDoors = new ArrayList<>();
+                    for (Object o : cd) {
+                        List<Double> list = new ArrayList<>();
+                        if (o instanceof List<?> l) {
+                            for (Object v : l) {
+                                if (v instanceof Number n) {
+                                    list.add(n.doubleValue());
+                                }
+                            }
+                        }
+                        s.carDoors.add(list);
+                    }
+                }
                 for (Map<?, ?> m : c.getMapList("parts")) {
                     TrainSpec.Part p = part(m);
                     if (p != null) {
