@@ -100,7 +100,7 @@ public final class DatapackTimer {
 
     /** Settings for {@link #adjust}. */
     public record Settings(double slowDownAboveMs, double speedUpBelowMs, double minMs, int maxInterval,
-                           Set<String> neverSlowDown, Set<String> maySlowDown) {
+                           Set<String> neverSlowDown, Set<String> staffProtected) {
     }
 
     /**
@@ -362,10 +362,9 @@ public final class DatapackTimer {
         if (s.neverSlowDown().contains(name)) {
             return true;
         }
-        // Opt-in: only datapacks staff allowed (/lumina lag datapacks allow <name>) are ever slowed
-        // down. Slowing a datapack down slows its timers too (item abilities, charge-ups, armour
-        // effects), so everything else always runs every tick.
-        if (!s.maySlowDown().contains(name)) {
+        // Every datapack may be slowed down while the server lags, except svm (built in) and the
+        // ones staff protected (/lumina lag datapacks protect <name>, kept in datapack-guard.yml).
+        if (s.staffProtected().contains(name)) {
             return true;
         }
         for (String prefix : ALWAYS_EVERY_TICK) {
