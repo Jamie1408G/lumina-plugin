@@ -105,6 +105,8 @@ public final class TrainSpec {
     public double flareSpeedKmh = 9;
     /** How hard it still brakes at the moment it stops (m/s²). */
     public double flareBrake = 0.3;
+    /** Another train kind whose propulsion (top speed, acceleration, braking) this one copies exactly, or null. */
+    public String propulsionFrom;
     /** Door centres measured from the middle of each car, and the width of a door opening. */
     public final List<Double> doors = new ArrayList<>();
     public double doorWidth = 1.6;
