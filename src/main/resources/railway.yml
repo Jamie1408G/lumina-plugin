@@ -8,7 +8,7 @@
 
 # Goes up when this file changes in a new version: an older railway.yml is then put aside as
 # railway-old.yml and replaced by the new one. Leave it as it is.
-config-version: 15
+config-version: 16
 
 enabled: true
 
@@ -200,6 +200,20 @@ trains:
       volume: 1.0
       inside-volume: 0.8
       hearing-distance: 40
+      # Braking (v24.25): the same pieces backwards, from high speed to low, so the whine only goes
+      # down; below braking-end-speed they play forwards for the long final tone, fading in the last 2 km/h.
+      braking: true
+      braking-volume: 0.8
+      braking-end-speed: 8
+    # The air conditioning (v24.25): a soft fan hum, all the time the train is out of its siding.
+    # Riders hear volume x inside-volume, people outside up to hearing-distance blocks away.
+    aircon-sound:
+      enabled: true
+      sound: "lumina:aircon.t251"
+      every-ticks: 90
+      volume: 0.25
+      inside-volume: 1.4
+      hearing-distance: 12
     doors: [-2.5, 2.5]
     door-width: 1.6
     door-slide: 0.8125

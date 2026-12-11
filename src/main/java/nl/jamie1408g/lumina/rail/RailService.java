@@ -222,7 +222,20 @@ public final class RailService {
                     m.volume = Math.max(0, ms.getDouble("volume", 1.0));
                     m.insideVolume = Math.max(0, ms.getDouble("inside-volume", 0.8));
                     m.distance = Math.max(4, ms.getDouble("hearing-distance", 40));
+                    m.brake = ms.getBoolean("braking", true);
+                    m.brakeVolume = Math.max(0, ms.getDouble("braking-volume", 0.8));
+                    m.brakeEnd = Math.max(0, ms.getDouble("braking-end-speed", 8));
                     s.motor = m;
+                }
+                ConfigurationSection as = c.getConfigurationSection("aircon-sound");
+                if (as != null && as.getBoolean("enabled", true) && as.getString("sound") != null) {
+                    TrainSpec.Aircon ac = new TrainSpec.Aircon();
+                    ac.sound = as.getString("sound");
+                    ac.everyTicks = Math.max(10, as.getInt("every-ticks", 90));
+                    ac.volume = Math.max(0, as.getDouble("volume", 0.25));
+                    ac.insideVolume = Math.max(0, as.getDouble("inside-volume", 1.4));
+                    ac.distance = Math.max(2, as.getDouble("hearing-distance", 12));
+                    s.aircon = ac;
                 }
                 s.doorWidth = c.getDouble("door-width", 1.6);
                 s.doorSlide = c.getDouble("door-slide", s.doorWidth / 2);

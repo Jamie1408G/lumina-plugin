@@ -119,6 +119,20 @@ public final class TrainSpec {
         public double volume = 1.0;
         public double insideVolume = 0.8;
         public double distance = 40;
+        public boolean brake = true;
+        public double brakeVolume = 0.8;
+        public double brakeEnd = 8;
+    }
+
+    /** The air conditioning hum, or null for none. */
+    public Aircon aircon;
+
+    public static final class Aircon {
+        public String sound;
+        public int everyTicks = 90;
+        public double volume = 0.25;
+        public double insideVolume = 1.4;
+        public double distance = 12;
     }
     /** Door centres measured from the middle of each car, and the width of a door opening. */
     public final List<Double> doors = new ArrayList<>();
