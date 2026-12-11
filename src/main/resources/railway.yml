@@ -8,7 +8,7 @@
 
 # Goes up when this file changes in a new version: an older railway.yml is then put aside as
 # railway-old.yml and replaced by the new one. Leave it as it is.
-config-version: 11
+config-version: 14
 
 enabled: true
 
@@ -347,9 +347,10 @@ trains:
     wheel-height: -0.031
     interior-light: 12
     bogie-inset: 1.94
-    max-speed: 100
-    acceleration: 1.0
-    deceleration: 1.0
+    # the same driving values as the T251 (each train kind keeps its own controls)
+    max-speed: 80
+    acceleration: 1.1
+    deceleration: 1.2
     brake-blending: 0.8
     flare-speed: 9
     flare-brake: 0.3
@@ -483,9 +484,10 @@ trains:
     wheel-height: -0.031
     interior-light: 12
     bogie-inset: 1.94
-    max-speed: 100
-    acceleration: 1.0
-    deceleration: 1.0
+    # the same driving values as the T251 (each train kind keeps its own controls)
+    max-speed: 80
+    acceleration: 1.1
+    deceleration: 1.2
     brake-blending: 0.8
     flare-speed: 9
     flare-brake: 0.3
