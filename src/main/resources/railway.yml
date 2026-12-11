@@ -8,7 +8,7 @@
 
 # Goes up when this file changes in a new version: an older railway.yml is then put aside as
 # railway-old.yml and replaced by the new one. Leave it as it is.
-config-version: 19
+config-version: 20
 
 enabled: true
 
@@ -625,10 +625,11 @@ trains:
       - {item: structure_void, model: "lumina_wuhan:l11s/back_light_rear_lit", cars: back, role: light-rear, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 194 faces
 
   urbos5:
-    name: "CAF Urbos 3 Futuristic (5-car)"
+    name: "CAF Urbos 3 (5-car, driverless)"
     # CAF Urbos 3 (detailed Blockbench model, converted; Lumissentials v24.28, namespace lumina_urbos)
-    # in its own (Kaohsiung) livery. Modules: cab, door module, bogie module with the pantograph,
-    # door module, cab. Models at a quarter of their size (scale 4, y 1.9).
+    # in its own (Kaohsiung) livery, driverless: no driver and no driver's cab (the partition, desk
+    # and seat are gone, passengers can stand right up to the front window). Modules: cab, door
+    # module, bogie module with the pantograph, door module, cab. Models at a quarter of their size.
     cars: 5
     car-length: 7.04
     # every module its own length (front first) and its own doors (car frame, + = towards the front)
@@ -694,7 +695,6 @@ trains:
       - {item: structure_void, model: "lumina_urbos:fut/cab_lamp_right", cars: 0, scale: 4, y: 1.9, role: lamp-right, brightness: 15}
       - {item: structure_void, model: "lumina_urbos:fut/cab_light_front", cars: 0, scale: 4, y: 1.9, role: light-front, brightness: 15}
       - {item: structure_void, model: "lumina_urbos:fut/cab_light_rear", cars: 0, scale: 4, y: 1.9, role: light-rear, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_driver", cars: 0, scale: 4, y: 1.9, role: light-front}
       - {item: structure_void, model: "lumina_urbos:fut/door_solid", cars: 1, scale: 4, y: 1.9, role: far}
       - {item: structure_void, model: "lumina_urbos:fut/door_solid", cars: 1, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:fut/door_glass", cars: 1, scale: 4, y: 1.9}
@@ -731,14 +731,14 @@ trains:
       - {item: structure_void, model: "lumina_urbos:fut/cab_lamp_right", cars: 4, scale: 4, y: 1.9, role: lamp-left, brightness: 15, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:fut/cab_light_front", cars: 4, scale: 4, y: 1.9, role: light-front, brightness: 15, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:fut/cab_light_rear", cars: 4, scale: 4, y: 1.9, role: light-rear, brightness: 15, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_driver", cars: 4, scale: 4, y: 1.9, role: light-front, yaw: 180}
 
   urbos3xmas:
     name: "CAF Urbos 3 Christmas (3-car)"
     # The same tram dressed for Christmas: red with a forest-green skirt and a gold pinstripe, a snowy
-    # roof with snow along the edges, candy-cane bellows, a garland under the roof edge with fairy lights
-    # (lit) and fairy lights along the roof edge and across the nose, wreaths with berries and bows on
-    # the sides and the front. Modules: cab, bogie module with the pantograph, cab.
+    # roof, candy-cane bellows, a garland, wreaths outside and on the window pillars inside, Christmas
+    # trees with baubles and kerstkransjes inside, and string lights (bulbs on a wire round every window,
+    # along the roof edge and across the nose) that light up from sunset to sunrise (role night; role
+    # day shows the same bulbs unlit). Modules: cab, bogie module with the pantograph, cab.
     cars: 3
     car-length: 7.04
     # every module its own length (front first) and its own doors (car frame, + = towards the front)
@@ -806,15 +806,15 @@ trains:
       - {item: structure_void, model: "lumina_urbos:xmas/cab_light_rear", cars: 0, scale: 4, y: 1.9, role: light-rear, brightness: 15}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_driver", cars: 0, scale: 4, y: 1.9, role: light-front}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_xmas_deco", cars: 0, scale: 4, y: 1.9}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_xmas_lights", cars: 0, scale: 4, y: 1.9, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_xmas_lights", cars: 0, scale: 4, y: 1.9, role: far, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_xmas_lights", cars: 0, scale: 4, y: 1.9, role: night, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_xmas_bulbs", cars: 0, scale: 4, y: 1.9, role: day}
       - {item: structure_void, model: "lumina_urbos:xmas/bogie_solid", cars: 1, scale: 4, y: 1.9, role: far}
       - {item: structure_void, model: "lumina_urbos:xmas/bogie_solid", cars: 1, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:xmas/bogie_glass", cars: 1, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:xmas/bogie_lamps", cars: 1, scale: 4, y: 1.9, brightness: 15}
       - {item: structure_void, model: "lumina_urbos:xmas/bogie_xmas_deco", cars: 1, scale: 4, y: 1.9}
-      - {item: structure_void, model: "lumina_urbos:xmas/bogie_xmas_lights", cars: 1, scale: 4, y: 1.9, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:xmas/bogie_xmas_lights", cars: 1, scale: 4, y: 1.9, role: far, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:xmas/bogie_xmas_lights", cars: 1, scale: 4, y: 1.9, role: night, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:xmas/bogie_xmas_bulbs", cars: 1, scale: 4, y: 1.9, role: day}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_solid", cars: 2, scale: 4, y: 1.9, role: far, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_solid", cars: 2, scale: 4, y: 1.9, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_glass", cars: 2, scale: 4, y: 1.9, yaw: 180}
@@ -829,5 +829,5 @@ trains:
       - {item: structure_void, model: "lumina_urbos:xmas/cab_light_rear", cars: 2, scale: 4, y: 1.9, role: light-rear, brightness: 15, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_driver", cars: 2, scale: 4, y: 1.9, role: light-front, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_xmas_deco", cars: 2, scale: 4, y: 1.9, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_xmas_lights", cars: 2, scale: 4, y: 1.9, brightness: 15, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_xmas_lights", cars: 2, scale: 4, y: 1.9, role: far, brightness: 15, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_xmas_lights", cars: 2, scale: 4, y: 1.9, role: night, brightness: 15, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_xmas_bulbs", cars: 2, scale: 4, y: 1.9, role: day, yaw: 180}

@@ -598,6 +598,10 @@ public final class TrainRenderer implements Listener {
         double outLeft = open[0] ? plug : 0, outRight = open[1] ? -plug : 0;
         boolean anyOpen = phase != DoorPhase.CLOSED && (open[0] || open[1]);
         boolean lampsLit = phase == DoorPhase.OPENING || phase == DoorPhase.OPEN;
+        // parts with role night (e.g. Christmas lights) are on from sunset to sunrise, role day the rest
+        org.bukkit.World tw = t.world() == null ? null : Bukkit.getWorld(t.world());
+        long tod = tw == null ? 6000 : tw.getTime() % 24000;
+        boolean night = tod >= 12542 && tod <= 23460;
         boolean flashing = phase == DoorPhase.WARNING ? (now / 500) % 2 == 0
                 : phase == DoorPhase.CLOSING && (now / 125) % 2 == 0;
         String screen = screenModel(t);
@@ -658,6 +662,8 @@ public final class TrainRenderer implements Listener {
                     case "closing-left" -> visible = open[0] && flashing;
                     case "closing-right" -> visible = open[1] && flashing;
                     case "indicator" -> visible = anyOpen;
+                    case "night" -> visible = night;
+                    case "day" -> visible = !night;
                     case "light-front" -> visible = leading;
                     case "light-rear" -> visible = trailing;
                     case "screen" -> {
