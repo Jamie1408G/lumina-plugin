@@ -54,6 +54,7 @@ public final class RailService {
     private PsdManager psds;
     private PidsManager pids;
     private Announcer announcer;
+    private MotorSound motorSound;
     private RailTool tool;
     private Dashboard dashboard;
 
@@ -152,6 +153,7 @@ public final class RailService {
             psds = new PsdManager(this);
             pids = new PidsManager(this);
             announcer = new Announcer(this);
+            motorSound = new MotorSound(this);
             tool = new RailTool(this);
             dashboard = new Dashboard(this);
             sim.setListener(new Events());
@@ -208,6 +210,20 @@ public final class RailService {
                 s.jerk = Math.max(0.05, c.getDouble("brake-blending", 0.8));
                 s.flareSpeedKmh = Math.max(0, c.getDouble("flare-speed", 9));
                 s.flareBrake = Math.max(0.05, c.getDouble("flare-brake", 0.3));
+                ConfigurationSection ms = c.getConfigurationSection("motor-sound");
+                if (ms != null && ms.getBoolean("enabled", true) && ms.getString("sound") != null) {
+                    TrainSpec.Motor m = new TrainSpec.Motor();
+                    m.sound = ms.getString("sound");
+                    m.rampGrains = Math.max(1, ms.getInt("ramp-grains", 96));
+                    m.loopGrains = Math.max(1, ms.getInt("loop-grains", 5));
+                    m.loopSpeed = Math.max(1, ms.getDouble("loop-speed", 50));
+                    m.topSpeed = Math.max(m.loopSpeed, ms.getDouble("top-speed", 80));
+                    m.topPitch = Math.max(0.5, Math.min(2.0, ms.getDouble("top-pitch", 1.6)));
+                    m.volume = Math.max(0, ms.getDouble("volume", 1.0));
+                    m.insideVolume = Math.max(0, ms.getDouble("inside-volume", 0.8));
+                    m.distance = Math.max(4, ms.getDouble("hearing-distance", 40));
+                    s.motor = m;
+                }
                 s.doorWidth = c.getDouble("door-width", 1.6);
                 s.doorSlide = c.getDouble("door-slide", s.doorWidth / 2);
                 s.doorPlug = Math.max(0, c.getDouble("door-plug", 0));
@@ -609,6 +625,8 @@ public final class RailService {
         t = lap("railway: platform doors", t);
         announcer.update();
         t = lap("railway: announcements", t);
+        motorSound.update();
+        t = lap("railway: motor sound", t);
         if (++ticks % 20 == 0) {
             pids.update();
             t = lap("railway: PIDS", t);

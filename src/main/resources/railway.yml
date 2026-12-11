@@ -8,7 +8,7 @@
 
 # Goes up when this file changes in a new version: an older railway.yml is then put aside as
 # railway-old.yml and replaced by the new one. Leave it as it is.
-config-version: 11
+config-version: 12
 
 enabled: true
 
@@ -185,6 +185,21 @@ trains:
     # stops, so it settles on its mark instead of jolting. 0 = off.
     flare-speed: 9
     flare-brake: 0.3
+    # Motor sound while powering (Lumissentials v24.24, from Jamie's recording): up to loop-speed the
+    # piece of the recording for the train's speed plays (96 pieces from 0 to 50 km/h), above it a
+    # seamless loop from the end of the recording, its pitch rising to top-pitch at top-speed. The
+    # pieces overlap and fade, so they blend into one sound. Silent while coasting or braking.
+    motor-sound:
+      enabled: true
+      sound: "lumina:motor.t251"
+      ramp-grains: 96
+      loop-grains: 5
+      loop-speed: 50
+      top-speed: 80
+      top-pitch: 1.6
+      volume: 1.0
+      inside-volume: 0.8
+      hearing-distance: 40
     doors: [-2.5, 2.5]
     door-width: 1.6
     door-slide: 0.8125
