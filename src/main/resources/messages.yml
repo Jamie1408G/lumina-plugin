@@ -5,7 +5,7 @@
 
 # Goes up when the texts change: an older messages.yml on the server is then put aside as
 # messages-old.yml and replaced by the new texts. Leave it as it is.
-version: 14
+version: 15
 
 prefix: "&8[&bLumina&8] &7"
 
@@ -197,9 +197,9 @@ lag:
   dp-every: " &6(runs every {n} ticks)"
   dp-kept-tag: " &a(always every tick)"
   dp-may-tag: " &e(may be slowed down)"
-  dp-footer-2: " &8Not counted here: functions started with /schedule and advancements tested every tick (spark shows those).\n &8Only datapacks you allow are ever slowed down (their timers and item abilities slow down too).\n &f/lumina lag datapacks allow <name>&8 | &fprotect <name>&8 | &freset&8 | &fguard on|off"
-  dp-allowed: "&aThe guard may now slow down &f{name}&a when the server lags (kept over restarts). Only do this for datapacks without item abilities, charge-ups or timers that players notice. Undo: &f/lumina lag datapacks protect {name}"
-  dp-protected: "&aDatapack &f{name}&a always runs every tick again (kept over restarts)."
+  dp-footer-2: " &8Not counted here: functions started with /schedule and advancements tested every tick (spark shows those).\n &8Every datapack except svm may be slowed down while the server lags (its timers and item abilities slow down too); protect the ones that must stay exact.\n &f/lumina lag datapacks protect <name>&8 | &fallow <name>&8 | &freset&8 | &fguard on|off"
+  dp-allowed: "&aThe guard may slow down &f{name}&a again when the server lags (kept over restarts). Undo: &f/lumina lag datapacks protect {name}"
+  dp-protected: "&aDatapack &f{name}&a always runs every tick now (kept over restarts). Undo: &f/lumina lag datapacks allow {name}"
   dp-usage-2: "Use &f/lumina lag datapacks&7 (what each costs), &fallow <name>&7 (the guard may slow it down), &fprotect <name>&7 (always every tick), &freset&7 or &fguard on|off"
   dp-pack: " &8[{pack}]"
   dp-top: " &8top: {function}"

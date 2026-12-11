@@ -67,8 +67,8 @@ public final class DatapackGuard {
     private Boolean guardOverride; // set with /lumina lag datapacks guard on|off, until restart
     private DatapackTimer.Settings settings =
             new DatapackTimer.Settings(40, 30, 0.5, 5, Set.of(), Set.of());
-    /** Datapacks staff allowed to be slowed down (kept in datapack-guard.yml, set in-game). */
-    private final Set<String> maySlowDown = new java.util.TreeSet<>();
+    /** Datapacks staff protected: they always run every tick (kept in datapack-guard.yml, set in-game). */
+    private final Set<String> alwaysEveryTick = new java.util.TreeSet<>();
 
     // The server's ServerFunctionManager and its list of tick functions.
     private Object functionManager;
@@ -99,7 +99,7 @@ public final class DatapackGuard {
         loadAllowed();
         settings = new DatapackTimer.Settings(above, below,
                 Math.max(0.1, c.getDouble("lag.datapacks.min-ms", 0.5)),
-                Math.max(1, Math.min(20, c.getInt("lag.datapacks.max-interval", 5))), never, Set.copyOf(maySlowDown));
+                Math.max(1, Math.min(20, c.getInt("lag.datapacks.max-interval", 5))), never, Set.copyOf(alwaysEveryTick));
 
         if (watchTask != null) {
             watchTask.cancel();
@@ -454,20 +454,20 @@ public final class DatapackGuard {
     }
 
     private void loadAllowed() {
-        maySlowDown.clear();
+        alwaysEveryTick.clear();
         File f = allowedFile();
         if (f.isFile()) {
-            for (String s : org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(f).getStringList("may-slow-down")) {
-                maySlowDown.add(s.toLowerCase(Locale.ROOT).trim());
+            for (String s : org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(f).getStringList("always-every-tick")) {
+                alwaysEveryTick.add(s.toLowerCase(Locale.ROOT).trim());
             }
         }
     }
 
     private void saveAllowed() {
         org.bukkit.configuration.file.YamlConfiguration y = new org.bukkit.configuration.file.YamlConfiguration();
-        y.options().setHeader(List.of("Datapacks the lag guard may slow down (set in-game with /lumina lag datapacks allow|protect).",
-                "Everything not listed always runs every tick, so item abilities and timers stay exact."));
-        y.set("may-slow-down", new ArrayList<>(maySlowDown));
+        y.options().setHeader(List.of("Datapacks that always run every tick (set in-game with /lumina lag datapacks protect|allow).",
+                "Every other datapack (except svm, which is never slowed down) may be slowed down while the server lags."));
+        y.set("always-every-tick", new ArrayList<>(alwaysEveryTick));
         try {
             y.save(allowedFile());
         } catch (IOException e) {
@@ -477,16 +477,17 @@ public final class DatapackGuard {
 
     private void refreshSettings() {
         settings = new DatapackTimer.Settings(settings.slowDownAboveMs(), settings.speedUpBelowMs(), settings.minMs(),
-                settings.maxInterval(), settings.neverSlowDown(), Set.copyOf(maySlowDown));
+                settings.maxInterval(), settings.neverSlowDown(), Set.copyOf(alwaysEveryTick));
     }
 
-    public Set<String> allowed() {
-        return java.util.Collections.unmodifiableSet(maySlowDown);
+    /** The datapacks staff protected (always every tick). */
+    public Set<String> protectedPacks() {
+        return java.util.Collections.unmodifiableSet(alwaysEveryTick);
     }
 
     /** Lets the guard slow this datapack down when the server lags (kept over restarts). */
     public void allow(String name) {
-        maySlowDown.add(name.toLowerCase(Locale.ROOT).trim());
+        alwaysEveryTick.remove(name.toLowerCase(Locale.ROOT).trim());
         saveAllowed();
         refreshSettings();
         log(name + " may be slowed down when the server lags (staff)");
@@ -495,7 +496,7 @@ public final class DatapackGuard {
     /** This datapack always runs every tick (kept over restarts); back to every tick right away. */
     public boolean protect(String name) {
         String n = name.toLowerCase(Locale.ROOT).trim();
-        boolean was = maySlowDown.remove(n);
+        boolean was = alwaysEveryTick.add(n);
         saveAllowed();
         refreshSettings();
         timer.runNormally(n);
