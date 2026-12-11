@@ -208,6 +208,7 @@ public final class RailService {
                 s.jerk = Math.max(0.05, c.getDouble("brake-blending", 0.8));
                 s.flareSpeedKmh = Math.max(0, c.getDouble("flare-speed", 9));
                 s.flareBrake = Math.max(0.05, c.getDouble("flare-brake", 0.3));
+                s.propulsionFrom = c.getString("propulsion-from", null);
                 s.doorWidth = c.getDouble("door-width", 1.6);
                 s.doorSlide = c.getDouble("door-slide", s.doorWidth / 2);
                 s.doorPlug = Math.max(0, c.getDouble("door-plug", 0));
@@ -785,6 +786,18 @@ public final class RailService {
                 s.jerk = Math.max(0.05, config.getDouble(k + "brake-blending", s.jerk));
                 s.flareSpeedKmh = Math.max(0, config.getDouble(k + "flare-speed", s.flareSpeedKmh));
                 s.liveScreenDistance = Math.max(0, config.getDouble(k + "screens.live.distance", s.liveScreenDistance));
+            }
+        }
+        // train kinds that drive exactly like another (propulsion-from), also after that one is changed in the game
+        for (TrainSpec s : specs.values()) {
+            TrainSpec from = s.propulsionFrom == null ? null : specs.get(s.propulsionFrom.toLowerCase(Locale.ROOT));
+            if (from != null && from != s) {
+                s.maxSpeedKmh = from.maxSpeedKmh;
+                s.acceleration = from.acceleration;
+                s.deceleration = from.deceleration;
+                s.jerk = from.jerk;
+                s.flareSpeedKmh = from.flareSpeedKmh;
+                s.flareBrake = from.flareBrake;
             }
         }
         if (sim != null) {
