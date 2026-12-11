@@ -105,6 +105,21 @@ public final class TrainSpec {
     public double flareSpeedKmh = 9;
     /** How hard it still brakes at the moment it stops (m/s²). */
     public double flareBrake = 0.3;
+    /** The motor sound while powering (from a recording, cut by speed), or null for none. */
+    public Motor motor;
+
+    /** Motor sound settings: sound events {sound}.ramp.N (by speed up to loopSpeed) and {sound}.loop.N. */
+    public static final class Motor {
+        public String sound;
+        public int rampGrains = 96;
+        public int loopGrains = 5;
+        public double loopSpeed = 50;
+        public double topSpeed = 80;
+        public double topPitch = 1.6;
+        public double volume = 1.0;
+        public double insideVolume = 0.8;
+        public double distance = 40;
+    }
     /** Door centres measured from the middle of each car, and the width of a door opening. */
     public final List<Double> doors = new ArrayList<>();
     public double doorWidth = 1.6;
