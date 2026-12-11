@@ -8,7 +8,7 @@
 
 # Goes up when this file changes in a new version: an older railway.yml is then put aside as
 # railway-old.yml and replaced by the new one. Leave it as it is.
-config-version: 9
+config-version: 10
 
 enabled: true
 
@@ -24,7 +24,7 @@ detail-distance: 32
 hide-unseen-trains: true
 
 # The train new depots get. "placeholder" is a plain block train that is always there.
-# Also: e11s (Wuhan E11) and l11s (Wuhan Line 11 driverless), 3 short cars each (Lumissentials v24.18).
+# Also: e11s (Wuhan E11) and l11s (Wuhan Line 11 driverless), 3 short cars each (Lumissentials v24.18, gangways v24.23).
 default-train: t251
 
 rails:
@@ -381,6 +381,11 @@ trains:
       progress-steps: 10
     parts:
       # ---- front car
+      # the gangway bellows (Lumissentials v24.23): half of it at each coupled car end, in the full and the far look
+      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-back, y: 2.125, z: -4.75}
+      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, y: 2.125, z: 4.75}
+      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-back, role: far, y: 2.125, z: -4.75}
+      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, role: far, y: 2.125, z: 4.75}
       - {item: structure_void, model: "lumina_wuhan:e11s/front_far", cars: front, role: far, scale: 4, y: 1.75, z: 0.3846}
       - {item: structure_void, model: "lumina_wuhan:e11s/front_solid", cars: front, scale: 4, y: 1.75, z: 0.3846}  # 37269 faces
       - {item: structure_void, model: "lumina_wuhan:e11s/front_lit", cars: front, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 174 faces
@@ -509,6 +514,11 @@ trains:
       progress-steps: 10
     parts:
       # ---- front car
+      # the gangway bellows (Lumissentials v24.23): half of it at each coupled car end, in the full and the far look
+      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-back, y: 2.125, z: -4.75}
+      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, y: 2.125, z: 4.75}
+      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-back, role: far, y: 2.125, z: -4.75}
+      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, role: far, y: 2.125, z: 4.75}
       - {item: structure_void, model: "lumina_wuhan:l11s/front_far", cars: front, role: far, scale: 4, y: 1.75, z: 0.3846}
       - {item: structure_void, model: "lumina_wuhan:l11s/front_solid", cars: front, scale: 4, y: 1.75, z: 0.3846}  # 16625 faces
       - {item: structure_void, model: "lumina_wuhan:l11s/front_lit", cars: front, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 447 faces
