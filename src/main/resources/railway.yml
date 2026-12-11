@@ -8,7 +8,7 @@
 
 # Goes up when this file changes in a new version: an older railway.yml is then put aside as
 # railway-old.yml and replaced by the new one. Leave it as it is.
-config-version: 18
+config-version: 19
 
 enabled: true
 
@@ -626,23 +626,24 @@ trains:
 
   urbos5:
     name: "CAF Urbos 3 Futuristic (5-car)"
-    # CAF Urbos 3 tram by Lyanna_animation (MTR4 pack, converted; Lumissentials v24.26, namespace
-    # lumina_urbos), in a Lumina Frutiger Aero livery: pearl white, aqua skirt with a lime pinstripe,
-    # an aqua-to-lime window line. Five modules: cab, door module, pantograph module, door module, cab.
-    # The models are at a quarter of their size (scale 4, y 2.68).
+    # CAF Urbos 3 (detailed Blockbench model, converted; Lumissentials v24.28, namespace lumina_urbos)
+    # in a futuristic look: a gunmetal body darkening to a black skirt, a chrome line and roof, carbon
+    # bellows, black glass, and glowing cyan and white light lines (roof edge, window sills, door
+    # frames, underglow, a light brow across the nose and a light chevron on each cab side). Modules: cab, door module, bogie module with the
+    # pantograph, door module, cab. Models at a quarter of their size (scale 4, y 1.9).
     cars: 5
-    car-length: 7.16
+    car-length: 7.04
     # every module its own length (front first) and its own doors (car frame, + = towards the front)
-    car-lengths: [8.84, 7.16, 5.52, 7.16, 8.84]
-    car-doors: [[0.895], [0.0], [], [0.0], [-0.895]]
+    car-lengths: [8.23, 7.04, 5.08, 7.04, 8.23]
+    car-doors: [[0.875], [-0.025], [], [-0.025], [-0.875]]
     gap: 0.0
-    width: 2.96
-    height: 3.9
-    floor-height: 0.55
-    wheel-height: 0.22
+    width: 2.66
+    height: 3.5
+    floor-height: 0.344
+    wheel-height: 0.0
     interior-light: 12
     bogie-inset: 1.5
-    # its own driving controls (/railway settings), starting like the T251 with a tram's top speed
+    # its own driving controls (/railway settings)
     max-speed: 70
     acceleration: 1.1
     deceleration: 1.2
@@ -650,9 +651,9 @@ trains:
     flare-speed: 9
     flare-brake: 0.3
     doors: [0.0]
-    door-width: 1.3
-    door-slide: 0.85
-    door-plug: 0.08
+    door-width: 1.6
+    door-slide: 0.78
+    door-plug: 0.05
     door-plug-at: 0.1
     door-move-seconds: 3
     door-warn-seconds: 5
@@ -683,57 +684,86 @@ trains:
       inside-volume: 1.4
       hearing-distance: 12
     parts:
-      - {item: structure_void, model: "lumina_urbos:fut/cab_solid", cars: 0, scale: 4, y: 2.68, role: far}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_solid", cars: 0, scale: 4, y: 2.68}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_solid_glass", cars: 0, scale: 4, y: 2.68}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_lamps", cars: 0, scale: 4, y: 2.68, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_light_front", cars: 0, scale: 4, y: 2.68, role: light-front, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_light_rear", cars: 0, scale: 4, y: 2.68, role: light-rear, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_door_left", cars: 0, scale: 4, y: 2.68, role: door-left-}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_door_right", cars: 0, scale: 4, y: 2.68, role: door-right-}
-      - {item: structure_void, model: "lumina_urbos:fut/trailer_solid", cars: 1, scale: 4, y: 2.68, role: far}
-      - {item: structure_void, model: "lumina_urbos:fut/trailer_solid", cars: 1, scale: 4, y: 2.68}
-      - {item: structure_void, model: "lumina_urbos:fut/trailer_solid_glass", cars: 1, scale: 4, y: 2.68}
-      - {item: structure_void, model: "lumina_urbos:fut/trailer_door_left_pos", cars: 1, scale: 4, y: 2.68, role: door-left+}
-      - {item: structure_void, model: "lumina_urbos:fut/trailer_door_left_neg", cars: 1, scale: 4, y: 2.68, role: door-left-}
-      - {item: structure_void, model: "lumina_urbos:fut/trailer_door_right_pos", cars: 1, scale: 4, y: 2.68, role: door-right+}
-      - {item: structure_void, model: "lumina_urbos:fut/trailer_door_right_neg", cars: 1, scale: 4, y: 2.68, role: door-right-}
-      - {item: structure_void, model: "lumina_urbos:fut/artic_solid", cars: 2, scale: 4, y: 2.68, role: far}
-      - {item: structure_void, model: "lumina_urbos:fut/artic_solid", cars: 2, scale: 4, y: 2.68}
-      - {item: structure_void, model: "lumina_urbos:fut/artic_lamps", cars: 2, scale: 4, y: 2.68, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:fut/trailer_solid", cars: 3, scale: 4, y: 2.68, role: far}
-      - {item: structure_void, model: "lumina_urbos:fut/trailer_solid", cars: 3, scale: 4, y: 2.68}
-      - {item: structure_void, model: "lumina_urbos:fut/trailer_solid_glass", cars: 3, scale: 4, y: 2.68}
-      - {item: structure_void, model: "lumina_urbos:fut/trailer_door_left_pos", cars: 3, scale: 4, y: 2.68, role: door-left+}
-      - {item: structure_void, model: "lumina_urbos:fut/trailer_door_left_neg", cars: 3, scale: 4, y: 2.68, role: door-left-}
-      - {item: structure_void, model: "lumina_urbos:fut/trailer_door_right_pos", cars: 3, scale: 4, y: 2.68, role: door-right+}
-      - {item: structure_void, model: "lumina_urbos:fut/trailer_door_right_neg", cars: 3, scale: 4, y: 2.68, role: door-right-}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_solid", cars: 4, scale: 4, y: 2.68, role: far, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_solid", cars: 4, scale: 4, y: 2.68, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_solid_glass", cars: 4, scale: 4, y: 2.68, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_lamps", cars: 4, scale: 4, y: 2.68, brightness: 15, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_light_front", cars: 4, scale: 4, y: 2.68, role: light-front, brightness: 15, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_light_rear", cars: 4, scale: 4, y: 2.68, role: light-rear, brightness: 15, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_door_left", cars: 4, scale: 4, y: 2.68, role: door-right+, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_door_right", cars: 4, scale: 4, y: 2.68, role: door-left+, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_solid", cars: 0, scale: 4, y: 1.9, role: far}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_solid", cars: 0, scale: 4, y: 1.9}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_glass", cars: 0, scale: 4, y: 1.9}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_lamps", cars: 0, scale: 4, y: 1.9, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_door_left_pos", cars: 0, scale: 4, y: 1.9, role: door-left+}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_door_left_neg", cars: 0, scale: 4, y: 1.9, role: door-left-}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_lamp_left", cars: 0, scale: 4, y: 1.9, role: lamp-left, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_door_right_pos", cars: 0, scale: 4, y: 1.9, role: door-right+}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_door_right_neg", cars: 0, scale: 4, y: 1.9, role: door-right-}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_lamp_right", cars: 0, scale: 4, y: 1.9, role: lamp-right, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_light_front", cars: 0, scale: 4, y: 1.9, role: light-front, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_light_rear", cars: 0, scale: 4, y: 1.9, role: light-rear, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_driver", cars: 0, scale: 4, y: 1.9, role: light-front}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_fx", cars: 0, scale: 4, y: 1.9, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_fx", cars: 0, scale: 4, y: 1.9, role: far, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:fut/door_solid", cars: 1, scale: 4, y: 1.9, role: far}
+      - {item: structure_void, model: "lumina_urbos:fut/door_solid", cars: 1, scale: 4, y: 1.9}
+      - {item: structure_void, model: "lumina_urbos:fut/door_glass", cars: 1, scale: 4, y: 1.9}
+      - {item: structure_void, model: "lumina_urbos:fut/door_lamps", cars: 1, scale: 4, y: 1.9, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:fut/door_door_left_pos", cars: 1, scale: 4, y: 1.9, role: door-left+}
+      - {item: structure_void, model: "lumina_urbos:fut/door_door_left_neg", cars: 1, scale: 4, y: 1.9, role: door-left-}
+      - {item: structure_void, model: "lumina_urbos:fut/door_lamp_left", cars: 1, scale: 4, y: 1.9, role: lamp-left, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:fut/door_door_right_pos", cars: 1, scale: 4, y: 1.9, role: door-right+}
+      - {item: structure_void, model: "lumina_urbos:fut/door_door_right_neg", cars: 1, scale: 4, y: 1.9, role: door-right-}
+      - {item: structure_void, model: "lumina_urbos:fut/door_lamp_right", cars: 1, scale: 4, y: 1.9, role: lamp-right, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:fut/door_fx", cars: 1, scale: 4, y: 1.9, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:fut/door_fx", cars: 1, scale: 4, y: 1.9, role: far, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:fut/bogie_solid", cars: 2, scale: 4, y: 1.9, role: far}
+      - {item: structure_void, model: "lumina_urbos:fut/bogie_solid", cars: 2, scale: 4, y: 1.9}
+      - {item: structure_void, model: "lumina_urbos:fut/bogie_glass", cars: 2, scale: 4, y: 1.9}
+      - {item: structure_void, model: "lumina_urbos:fut/bogie_lamps", cars: 2, scale: 4, y: 1.9, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:fut/bogie_fx", cars: 2, scale: 4, y: 1.9, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:fut/bogie_fx", cars: 2, scale: 4, y: 1.9, role: far, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:fut/door_solid", cars: 3, scale: 4, y: 1.9, role: far}
+      - {item: structure_void, model: "lumina_urbos:fut/door_solid", cars: 3, scale: 4, y: 1.9}
+      - {item: structure_void, model: "lumina_urbos:fut/door_glass", cars: 3, scale: 4, y: 1.9}
+      - {item: structure_void, model: "lumina_urbos:fut/door_lamps", cars: 3, scale: 4, y: 1.9, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:fut/door_door_left_pos", cars: 3, scale: 4, y: 1.9, role: door-left+}
+      - {item: structure_void, model: "lumina_urbos:fut/door_door_left_neg", cars: 3, scale: 4, y: 1.9, role: door-left-}
+      - {item: structure_void, model: "lumina_urbos:fut/door_lamp_left", cars: 3, scale: 4, y: 1.9, role: lamp-left, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:fut/door_door_right_pos", cars: 3, scale: 4, y: 1.9, role: door-right+}
+      - {item: structure_void, model: "lumina_urbos:fut/door_door_right_neg", cars: 3, scale: 4, y: 1.9, role: door-right-}
+      - {item: structure_void, model: "lumina_urbos:fut/door_lamp_right", cars: 3, scale: 4, y: 1.9, role: lamp-right, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:fut/door_fx", cars: 3, scale: 4, y: 1.9, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:fut/door_fx", cars: 3, scale: 4, y: 1.9, role: far, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_solid", cars: 4, scale: 4, y: 1.9, role: far, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_solid", cars: 4, scale: 4, y: 1.9, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_glass", cars: 4, scale: 4, y: 1.9, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_lamps", cars: 4, scale: 4, y: 1.9, brightness: 15, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_door_left_pos", cars: 4, scale: 4, y: 1.9, role: door-right-, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_door_left_neg", cars: 4, scale: 4, y: 1.9, role: door-right+, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_lamp_left", cars: 4, scale: 4, y: 1.9, role: lamp-right, brightness: 15, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_door_right_pos", cars: 4, scale: 4, y: 1.9, role: door-left-, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_door_right_neg", cars: 4, scale: 4, y: 1.9, role: door-left+, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_lamp_right", cars: 4, scale: 4, y: 1.9, role: lamp-left, brightness: 15, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_light_front", cars: 4, scale: 4, y: 1.9, role: light-front, brightness: 15, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_light_rear", cars: 4, scale: 4, y: 1.9, role: light-rear, brightness: 15, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_driver", cars: 4, scale: 4, y: 1.9, role: light-front, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_fx", cars: 4, scale: 4, y: 1.9, brightness: 15, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_fx", cars: 4, scale: 4, y: 1.9, role: far, brightness: 15, yaw: 180}
 
   urbos3xmas:
     name: "CAF Urbos 3 Christmas (3-car)"
-    # The same tram in a Christmas livery: red, a forest-green skirt with a gold pinstripe, a white
-    # roof band with fairy lights along both roof edges. Three modules: cab, pantograph module, cab.
+    # The same tram dressed for Christmas: red with a forest-green skirt and a gold pinstripe, a snowy
+    # roof with snow along the edges, candy-cane bellows, a garland under the roof edge with fairy lights
+    # (lit) and fairy lights along the roof edge and across the nose, wreaths with berries and bows on
+    # the sides and the front. Modules: cab, bogie module with the pantograph, cab.
     cars: 3
-    car-length: 7.16
+    car-length: 7.04
     # every module its own length (front first) and its own doors (car frame, + = towards the front)
-    car-lengths: [8.84, 5.52, 8.84]
-    car-doors: [[0.895], [], [-0.895]]
+    car-lengths: [8.23, 5.08, 8.23]
+    car-doors: [[0.875], [], [-0.875]]
     gap: 0.0
-    width: 2.96
-    height: 3.9
-    floor-height: 0.55
-    wheel-height: 0.22
+    width: 2.66
+    height: 3.5
+    floor-height: 0.344
+    wheel-height: 0.0
     interior-light: 12
     bogie-inset: 1.5
-    # its own driving controls (/railway settings), starting like the T251 with a tram's top speed
+    # its own driving controls (/railway settings)
     max-speed: 70
     acceleration: 1.1
     deceleration: 1.2
@@ -741,9 +771,9 @@ trains:
     flare-speed: 9
     flare-brake: 0.3
     doors: [0.0]
-    door-width: 1.3
-    door-slide: 0.85
-    door-plug: 0.08
+    door-width: 1.6
+    door-slide: 0.78
+    door-plug: 0.05
     door-plug-at: 0.1
     door-move-seconds: 3
     door-warn-seconds: 5
@@ -774,28 +804,42 @@ trains:
       inside-volume: 1.4
       hearing-distance: 12
     parts:
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_solid", cars: 0, scale: 4, y: 2.68, role: far}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_solid", cars: 0, scale: 4, y: 2.68}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_solid_glass", cars: 0, scale: 4, y: 2.68}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_lamps", cars: 0, scale: 4, y: 2.68, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_light_front", cars: 0, scale: 4, y: 2.68, role: light-front, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_light_rear", cars: 0, scale: 4, y: 2.68, role: light-rear, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_door_left", cars: 0, scale: 4, y: 2.68, role: door-left-}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_door_right", cars: 0, scale: 4, y: 2.68, role: door-right-}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_xmas_lights", cars: 0, scale: 4, y: 2.68, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_xmas_lights", cars: 0, scale: 4, y: 2.68, role: far, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:xmas/artic_solid", cars: 1, scale: 4, y: 2.68, role: far}
-      - {item: structure_void, model: "lumina_urbos:xmas/artic_solid", cars: 1, scale: 4, y: 2.68}
-      - {item: structure_void, model: "lumina_urbos:xmas/artic_lamps", cars: 1, scale: 4, y: 2.68, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:xmas/artic_xmas_lights", cars: 1, scale: 4, y: 2.68, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:xmas/artic_xmas_lights", cars: 1, scale: 4, y: 2.68, role: far, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_solid", cars: 2, scale: 4, y: 2.68, role: far, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_solid", cars: 2, scale: 4, y: 2.68, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_solid_glass", cars: 2, scale: 4, y: 2.68, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_lamps", cars: 2, scale: 4, y: 2.68, brightness: 15, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_light_front", cars: 2, scale: 4, y: 2.68, role: light-front, brightness: 15, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_light_rear", cars: 2, scale: 4, y: 2.68, role: light-rear, brightness: 15, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_door_left", cars: 2, scale: 4, y: 2.68, role: door-right+, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_door_right", cars: 2, scale: 4, y: 2.68, role: door-left+, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_xmas_lights", cars: 2, scale: 4, y: 2.68, brightness: 15, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_xmas_lights", cars: 2, scale: 4, y: 2.68, role: far, brightness: 15, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_solid", cars: 0, scale: 4, y: 1.9, role: far}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_solid", cars: 0, scale: 4, y: 1.9}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_glass", cars: 0, scale: 4, y: 1.9}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_lamps", cars: 0, scale: 4, y: 1.9, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_door_left_pos", cars: 0, scale: 4, y: 1.9, role: door-left+}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_door_left_neg", cars: 0, scale: 4, y: 1.9, role: door-left-}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_lamp_left", cars: 0, scale: 4, y: 1.9, role: lamp-left, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_door_right_pos", cars: 0, scale: 4, y: 1.9, role: door-right+}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_door_right_neg", cars: 0, scale: 4, y: 1.9, role: door-right-}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_lamp_right", cars: 0, scale: 4, y: 1.9, role: lamp-right, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_light_front", cars: 0, scale: 4, y: 1.9, role: light-front, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_light_rear", cars: 0, scale: 4, y: 1.9, role: light-rear, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_driver", cars: 0, scale: 4, y: 1.9, role: light-front}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_xmas_deco", cars: 0, scale: 4, y: 1.9}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_xmas_lights", cars: 0, scale: 4, y: 1.9, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_xmas_lights", cars: 0, scale: 4, y: 1.9, role: far, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:xmas/bogie_solid", cars: 1, scale: 4, y: 1.9, role: far}
+      - {item: structure_void, model: "lumina_urbos:xmas/bogie_solid", cars: 1, scale: 4, y: 1.9}
+      - {item: structure_void, model: "lumina_urbos:xmas/bogie_glass", cars: 1, scale: 4, y: 1.9}
+      - {item: structure_void, model: "lumina_urbos:xmas/bogie_lamps", cars: 1, scale: 4, y: 1.9, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:xmas/bogie_xmas_deco", cars: 1, scale: 4, y: 1.9}
+      - {item: structure_void, model: "lumina_urbos:xmas/bogie_xmas_lights", cars: 1, scale: 4, y: 1.9, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:xmas/bogie_xmas_lights", cars: 1, scale: 4, y: 1.9, role: far, brightness: 15}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_solid", cars: 2, scale: 4, y: 1.9, role: far, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_solid", cars: 2, scale: 4, y: 1.9, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_glass", cars: 2, scale: 4, y: 1.9, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_lamps", cars: 2, scale: 4, y: 1.9, brightness: 15, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_door_left_pos", cars: 2, scale: 4, y: 1.9, role: door-right-, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_door_left_neg", cars: 2, scale: 4, y: 1.9, role: door-right+, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_lamp_left", cars: 2, scale: 4, y: 1.9, role: lamp-right, brightness: 15, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_door_right_pos", cars: 2, scale: 4, y: 1.9, role: door-left-, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_door_right_neg", cars: 2, scale: 4, y: 1.9, role: door-left+, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_lamp_right", cars: 2, scale: 4, y: 1.9, role: lamp-left, brightness: 15, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_light_front", cars: 2, scale: 4, y: 1.9, role: light-front, brightness: 15, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_light_rear", cars: 2, scale: 4, y: 1.9, role: light-rear, brightness: 15, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_driver", cars: 2, scale: 4, y: 1.9, role: light-front, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_xmas_deco", cars: 2, scale: 4, y: 1.9, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_xmas_lights", cars: 2, scale: 4, y: 1.9, brightness: 15, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_xmas_lights", cars: 2, scale: 4, y: 1.9, role: far, brightness: 15, yaw: 180}
