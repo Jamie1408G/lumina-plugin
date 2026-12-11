@@ -210,12 +210,12 @@ public final class RideManager implements Listener {
             double lz = rel.dot(fwd);
             double lx = rel.dot(left);
             double floor = pose.center().y() + spec.floorHeight;
-            if (Math.abs(lz) > spec.carLength / 2 || Math.abs(lx) > spec.width / 2 + 0.1
+            if (Math.abs(lz) > spec.lengthOf(car) / 2 || Math.abs(lx) > spec.width / 2 + 0.1
                     || loc.getY() < floor - 0.7 || loc.getY() > floor + 1.2) {
                 continue;
             }
             boolean side = lx > 0 ? sides[0] : sides[1];
-            if (!side || !inDoorway(spec, lz, 0.2)) {
+            if (!side || !inDoorway(spec, car, lz, 0.2)) {
                 continue;
             }
             board(p, t, car, lx, lz);
@@ -224,8 +224,8 @@ public final class RideManager implements Listener {
         return false;
     }
 
-    private static boolean inDoorway(TrainSpec spec, double z, double extra) {
-        for (double d : spec.doors) {
+    private static boolean inDoorway(TrainSpec spec, int car, double z, double extra) {
+        for (double d : spec.doorsOf(car)) {
             if (Math.abs(z - d) <= spec.doorWidth / 2 + extra) {
                 return true;
             }
@@ -243,7 +243,7 @@ public final class RideManager implements Listener {
         TrainSpec spec = t.spec;
         double hw = halfInside(spec);
         x = Math.max(-hw, Math.min(hw, x));
-        z = Math.max(-spec.carLength / 2 + 0.4, Math.min(spec.carLength / 2 - 0.4, z));
+        z = Math.max(-spec.lengthOf(car) / 2 + 0.4, Math.min(spec.lengthOf(car) / 2 - 0.4, z));
         CarPose pose = TrainRenderer.pose(t, car);
         Vec3 at = pose.at(x, spec.floorHeight + seatHeight, z);
         World world = p.getWorld();
@@ -328,15 +328,15 @@ public final class RideManager implements Listener {
         for (Rider r : new ArrayList<>(riders.values())) {
             if (r.train == t) {
                 int side = sides[0] ? 1 : sides[1] ? -1 : 0;
-                r.z = nearestDoor(t.spec, r.z);
+                r.z = nearestDoor(t.spec, r.car, r.z);
                 alight(r, here(r, side), "rail.ride-terminates");
             }
         }
     }
 
-    private static double nearestDoor(TrainSpec spec, double z) {
+    private static double nearestDoor(TrainSpec spec, int car, double z) {
         double best = z, bestD = Double.MAX_VALUE;
-        for (double d : spec.doors) {
+        for (double d : spec.doorsOf(car)) {
             if (Math.abs(d - z) < bestD) {
                 bestD = Math.abs(d - z);
                 best = d;
@@ -366,7 +366,7 @@ public final class RideManager implements Listener {
             if (r.sneak >= sneakExitSeconds) {
                 if (canLeave) {
                     int side = sides[0] ? 1 : sides[1] ? -1 : (r.x >= 0 ? 1 : -1);
-                    r.z = nearestDoor(spec, r.z);
+                    r.z = nearestDoor(spec, r.car, r.z);
                     alight(r, here(r, side), "rail.ride-alighted");
                     return;
                 }
@@ -395,25 +395,27 @@ public final class RideManager implements Listener {
         if (Math.abs(nx) > hw) {
             boolean[] sides = TrainRenderer.openSides(t);
             boolean open = nx > 0 ? sides[0] : sides[1];
-            if (open && t.doors() > 0.8 && inDoorway(spec, nz, -0.1) && Math.abs(nx) > hw + 0.05) {
+            if (open && t.doors() > 0.8 && inDoorway(spec, r.car, nz, -0.1) && Math.abs(nx) > hw + 0.05) {
                 r.z = nz;
                 alight(r, here(r, nx > 0 ? 1 : -1), "rail.ride-alighted");
                 return;
             }
             nx = Math.max(-hw, Math.min(hw, nx));
-            if (open && t.doors() > 0.8 && inDoorway(spec, nz, -0.1)) {
+            if (open && t.doors() > 0.8 && inDoorway(spec, r.car, nz, -0.1)) {
                 nx = nx > 0 ? hw + 0.06 : -hw - 0.06; // one more step and you're out
             }
         }
         // through the gangway into the next car
-        double end = spec.carLength / 2 - 0.4;
+        double half = spec.lengthOf(r.car) / 2;
+        double end = half - 0.4;
         if (nz > end || nz < -end) {
             int next = nz > 0 ? r.car - 1 : r.car + 1;
             boolean throughGangway = spec.gangways && next >= 0 && next < spec.cars && Math.abs(nx) < 0.6;
-            if (throughGangway && Math.abs(nz) > spec.carLength / 2) {
+            if (throughGangway && Math.abs(nz) > half) {
+                double step = half + spec.gap + spec.lengthOf(next) / 2;
                 r.car = next;
-                nz = nz > 0 ? nz - spec.carLength - spec.gap : nz + spec.carLength + spec.gap;
-            } else if (!throughGangway || Math.abs(nz) > spec.carLength / 2 + spec.gap) {
+                nz = nz > 0 ? nz - step : nz + step;
+            } else if (!throughGangway || Math.abs(nz) > half + spec.gap) {
                 nz = Math.max(-end, Math.min(end, nz));
             }
         }
