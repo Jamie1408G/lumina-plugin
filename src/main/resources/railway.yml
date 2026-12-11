@@ -627,9 +627,9 @@ trains:
   urbos5:
     name: "CAF Urbos 3 Futuristic (5-car)"
     # CAF Urbos 3 (detailed Blockbench model, converted; Lumissentials v24.28, namespace lumina_urbos)
-    # in a futuristic look: a gunmetal body darkening to a black skirt, a chrome line and roof, carbon
-    # bellows, black glass, and glowing cyan and white light lines (roof edge, window sills, door
-    # frames, underglow, a light brow across the nose and a light chevron on each cab side). Modules: cab, door module, bogie module with the
+    # in its own (Kaohsiung) livery with futuristic glowing cyan light lines that follow its shape: along
+    # the roof edges and window sills, round the doors, an underglow, a brow across the nose and a line
+    # tracing the swoosh round each cab window. Modules: cab, door module, bogie module with the
     # pantograph, door module, cab. Models at a quarter of their size (scale 4, y 1.9).
     cars: 5
     car-length: 7.04
