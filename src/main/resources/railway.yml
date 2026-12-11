@@ -627,10 +627,8 @@ trains:
   urbos5:
     name: "CAF Urbos 3 Futuristic (5-car)"
     # CAF Urbos 3 (detailed Blockbench model, converted; Lumissentials v24.28, namespace lumina_urbos)
-    # in its own (Kaohsiung) livery with futuristic glowing cyan light lines that follow its shape: along
-    # the roof edges and window sills, round the doors, an underglow, a brow across the nose and a line
-    # tracing the swoosh round each cab window. Modules: cab, door module, bogie module with the
-    # pantograph, door module, cab. Models at a quarter of their size (scale 4, y 1.9).
+    # in its own (Kaohsiung) livery. Modules: cab, door module, bogie module with the pantograph,
+    # door module, cab. Models at a quarter of their size (scale 4, y 1.9).
     cars: 5
     car-length: 7.04
     # every module its own length (front first) and its own doors (car frame, + = towards the front)
@@ -697,8 +695,6 @@ trains:
       - {item: structure_void, model: "lumina_urbos:fut/cab_light_front", cars: 0, scale: 4, y: 1.9, role: light-front, brightness: 15}
       - {item: structure_void, model: "lumina_urbos:fut/cab_light_rear", cars: 0, scale: 4, y: 1.9, role: light-rear, brightness: 15}
       - {item: structure_void, model: "lumina_urbos:fut/cab_driver", cars: 0, scale: 4, y: 1.9, role: light-front}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_fx", cars: 0, scale: 4, y: 1.9, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_fx", cars: 0, scale: 4, y: 1.9, role: far, brightness: 15}
       - {item: structure_void, model: "lumina_urbos:fut/door_solid", cars: 1, scale: 4, y: 1.9, role: far}
       - {item: structure_void, model: "lumina_urbos:fut/door_solid", cars: 1, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:fut/door_glass", cars: 1, scale: 4, y: 1.9}
@@ -709,14 +705,10 @@ trains:
       - {item: structure_void, model: "lumina_urbos:fut/door_door_right_pos", cars: 1, scale: 4, y: 1.9, role: door-right+}
       - {item: structure_void, model: "lumina_urbos:fut/door_door_right_neg", cars: 1, scale: 4, y: 1.9, role: door-right-}
       - {item: structure_void, model: "lumina_urbos:fut/door_lamp_right", cars: 1, scale: 4, y: 1.9, role: lamp-right, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:fut/door_fx", cars: 1, scale: 4, y: 1.9, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:fut/door_fx", cars: 1, scale: 4, y: 1.9, role: far, brightness: 15}
       - {item: structure_void, model: "lumina_urbos:fut/bogie_solid", cars: 2, scale: 4, y: 1.9, role: far}
       - {item: structure_void, model: "lumina_urbos:fut/bogie_solid", cars: 2, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:fut/bogie_glass", cars: 2, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:fut/bogie_lamps", cars: 2, scale: 4, y: 1.9, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:fut/bogie_fx", cars: 2, scale: 4, y: 1.9, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:fut/bogie_fx", cars: 2, scale: 4, y: 1.9, role: far, brightness: 15}
       - {item: structure_void, model: "lumina_urbos:fut/door_solid", cars: 3, scale: 4, y: 1.9, role: far}
       - {item: structure_void, model: "lumina_urbos:fut/door_solid", cars: 3, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:fut/door_glass", cars: 3, scale: 4, y: 1.9}
@@ -727,8 +719,6 @@ trains:
       - {item: structure_void, model: "lumina_urbos:fut/door_door_right_pos", cars: 3, scale: 4, y: 1.9, role: door-right+}
       - {item: structure_void, model: "lumina_urbos:fut/door_door_right_neg", cars: 3, scale: 4, y: 1.9, role: door-right-}
       - {item: structure_void, model: "lumina_urbos:fut/door_lamp_right", cars: 3, scale: 4, y: 1.9, role: lamp-right, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:fut/door_fx", cars: 3, scale: 4, y: 1.9, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:fut/door_fx", cars: 3, scale: 4, y: 1.9, role: far, brightness: 15}
       - {item: structure_void, model: "lumina_urbos:fut/cab_solid", cars: 4, scale: 4, y: 1.9, role: far, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:fut/cab_solid", cars: 4, scale: 4, y: 1.9, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:fut/cab_glass", cars: 4, scale: 4, y: 1.9, yaw: 180}
@@ -742,8 +732,6 @@ trains:
       - {item: structure_void, model: "lumina_urbos:fut/cab_light_front", cars: 4, scale: 4, y: 1.9, role: light-front, brightness: 15, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:fut/cab_light_rear", cars: 4, scale: 4, y: 1.9, role: light-rear, brightness: 15, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:fut/cab_driver", cars: 4, scale: 4, y: 1.9, role: light-front, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_fx", cars: 4, scale: 4, y: 1.9, brightness: 15, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_fx", cars: 4, scale: 4, y: 1.9, role: far, brightness: 15, yaw: 180}
 
   urbos3xmas:
     name: "CAF Urbos 3 Christmas (3-car)"
