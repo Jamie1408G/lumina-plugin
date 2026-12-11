@@ -214,10 +214,10 @@ public final class Train {
     public Vec3[] car(int i) {
         double front = spec.carFront(i);
         Vec3 f = pointBehind(front + spec.bogieInset);
-        Vec3 b = pointBehind(front + spec.carLength - spec.bogieInset);
+        Vec3 b = pointBehind(front + spec.lengthOf(i) - spec.bogieInset);
         Vec3 dir = f.sub(b);
         if (dir.length() < 1e-6) {
-            dir = directionBehind(front + spec.carLength / 2);
+            dir = directionBehind(front + spec.lengthOf(i) / 2);
         }
         return new Vec3[]{f.lerp(b, 0.5), dir.normalize()};
     }
