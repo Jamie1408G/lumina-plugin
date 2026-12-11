@@ -49,6 +49,8 @@ public final class PsdManager implements Listener {
     private long builtVersion = -1;
     private final Map<String, Map<String, Integer>> models = new HashMap<>();
     private double slide = 0.95;
+    /** The train kind the half-height platform gates (APGs) are laid out for, whatever stops there. */
+    private String apgTrain = "l11s";
     private boolean barriers = true;
     private double viewDistance = 96;
     private double barrierDistance = 48;
@@ -146,6 +148,7 @@ public final class PsdManager implements Listener {
 
     public void loadSettings(YamlConfiguration c) {
         slide = c.getDouble("psd.door-slide", 0.95);
+        apgTrain = c.getString("psd.apg-train", "l11s");
         barriers = c.getBoolean("psd.barriers", true);
         viewDistance = c.getDouble("psd.view-distance", 96);
         barrierDistance = c.getDouble("psd.barrier-distance", 48);
@@ -214,9 +217,11 @@ public final class PsdManager implements Listener {
     }
 
     private Row build(Platform p, Rail r, boolean right) {
-        TrainSpec spec = specFor(p);
         Row row = new Row(p.railId, r.world());
         row.type = models.containsKey(p.psdType) ? p.psdType : "psd";
+        // platform gates (APGs) are as long as the Line 11 trains; PSDs follow the train kind that stops there
+        TrainSpec spec = "apg".equals(row.type) && apgTrain != null && rail.specs().containsKey(apgTrain.toLowerCase(java.util.Locale.ROOT))
+                ? rail.spec(apgTrain) : specFor(p);
         double len = r.length();
         double train = spec.totalLength();
         double head = Math.min(len, (len + train) / 2);
