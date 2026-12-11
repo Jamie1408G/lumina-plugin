@@ -22,7 +22,9 @@ import java.util.Set;
  * the recording plays, its pitch rising to the top speed. Grains are 0.6 s with a soft fade in and
  * out and start every 0.2 s, so they blend into one smooth sound. Riders hear it where they are;
  * people outside hear it from the nearest car, fading with distance. Nothing plays when the train
- * coasts, brakes or stands still.
+ * coasts or stands still. Braking plays the same pieces backwards and from high speed to low (the
+ * whine only goes down); below braking-end-speed the pieces play forwards for the long final tone.
+ * The air conditioning hums all the time a train is out: a 5 s sound started every 4.5 s, overlapping softly.
  */
 public final class MotorSound {
 
@@ -42,14 +44,24 @@ public final class MotorSound {
         Set<Long> seen = new HashSet<>();
         for (Train t : rail.simulator().trains()) {
             TrainSpec.Motor m = t.spec.motor;
-            if (m == null || t.state() != Train.State.RUNNING || t.world() == null) {
+            if (t.state() == Train.State.PARKED || t.world() == null || (m == null && t.spec.aircon == null)) {
                 continue;
             }
             seen.add(t.id);
-            long[] s = state.computeIfAbsent(t.id, k -> new long[]{0, 0});
+            long[] s = state.computeIfAbsent(t.id, k -> new long[]{0, 0, 0});
+            TrainSpec.Aircon ac = t.spec.aircon;
+            if (ac != null && tick >= s[2]) {
+                s[2] = tick + ac.everyTicks;
+                play(t, ac.sound, (float) ac.volume, (float) ac.insideVolume, ac.distance, 1f);
+            }
+            if (m == null || t.state() != Train.State.RUNNING) {
+                s[0] = 0;
+                continue;
+            }
             double kmh = t.speed() * 3.6;
             boolean powering = t.acceleration() > 0.05 && kmh < m.topSpeed + 5;
-            if (!powering) {
+            boolean braking = m.brake && t.acceleration() < -0.05 && kmh > 0.2;
+            if (!powering && !braking) {
                 s[0] = 0;
                 continue;
             }
@@ -59,32 +71,33 @@ public final class MotorSound {
             String sound;
             float pitch;
             if (kmh < m.loopSpeed) {
-                int i = (int) Math.round(Math.max(0, kmh) / m.loopSpeed * (m.rampGrains - 1));
-                sound = m.sound + ".ramp." + Math.min(m.rampGrains - 1, i);
+                int i = Math.min(m.rampGrains - 1, (int) Math.round(Math.max(0, kmh) / m.loopSpeed * (m.rampGrains - 1)));
+                sound = m.sound + (braking && kmh >= m.brakeEnd ? ".brake." : ".ramp.") + i;
                 pitch = 1f;
             } else {
-                sound = m.sound + ".loop." + (s[1]++ % m.loopGrains);
+                sound = m.sound + (braking ? ".brakeloop." : ".loop.") + (s[1]++ % m.loopGrains);
                 double f = Math.min(1, (kmh - m.loopSpeed) / Math.max(1, m.topSpeed - m.loopSpeed));
                 pitch = (float) Math.min(2.0, 1 + (m.topPitch - 1) * f);
             }
             // a higher pitch plays a grain faster: start them closer together, keep the loudness even
             int hop = Math.max(2, (int) Math.round(HOP_TICKS / pitch));
             double overlap = (GRAIN / pitch) / (hop * 0.05);
-            float volume = (float) (m.volume * Math.min(1.3, 1.5 / (overlap / 2)));
+            double level = braking ? m.brakeVolume * Math.min(1, kmh / 2) : 1; // braking fades in the last 2 km/h
+            float volume = (float) (level * m.volume * Math.min(1.3, 1.5 / (overlap / 2)));
             s[0] = tick + hop;
-            play(t, m, sound, volume, pitch);
+            play(t, sound, volume, (float) m.insideVolume, m.distance, pitch);
         }
         state.keySet().retainAll(seen);
     }
 
-    private void play(Train t, TrainSpec.Motor m, String sound, float volume, float pitch) {
+    private void play(Train t, String sound, float volume, float inside, double distance, float pitch) {
         World w = Bukkit.getWorld(t.world());
         if (w == null) {
             return;
         }
         List<Player> riders = rail.rides().ridersOf(t);
         for (Player p : riders) {
-            p.playSound(p.getLocation(), sound, SoundCategory.NEUTRAL, volume * (float) m.insideVolume, pitch);
+            p.playSound(p.getLocation(), sound, SoundCategory.NEUTRAL, volume * inside, pitch);
         }
         double len = t.spec.totalLength();
         for (Player p : w.getPlayers()) {
@@ -102,7 +115,7 @@ public final class MotorSound {
                     best = at;
                 }
             }
-            if (best != null && bestD <= m.distance * m.distance) {
+            if (best != null && bestD <= distance * distance) {
                 p.playSound(new Location(w, best.x(), best.y() + 1, best.z()), sound, SoundCategory.NEUTRAL, volume, pitch);
             }
         }
