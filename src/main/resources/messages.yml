@@ -5,7 +5,7 @@
 
 # Goes up when the texts change: an older messages.yml on the server is then put aside as
 # messages-old.yml and replaced by the new texts. Leave it as it is.
-version: 15
+version: 16
 
 prefix: "&8[&bLumina&8] &7"
 
@@ -1057,6 +1057,8 @@ rail:
   ui-setting-from-file: "&7From railway.yml"
   ui-settings-reset: "&bBack to railway.yml"
   ui-settings-reset-lore: "Forget the changes made here and use\nthe values in railway.yml again."
+  ui-train-pick: "&bTrain type: &f{train}"
+  ui-train-pick-lore: "The buttons in this row change this\ntrain type only ({number} of {count}).\nClick: next train, right-click: previous."
   ui-train-accel: "&bSpeeding up: &f{value} m/s²"
   ui-train-accel-lore: "How fast {train} trains speed up:\n0 to {top} km/h in {seconds} s."
   ui-train-brake: "&bBraking: &f{value} m/s²"
