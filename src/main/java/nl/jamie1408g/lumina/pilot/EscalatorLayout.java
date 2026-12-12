@@ -134,70 +134,161 @@ public final class EscalatorLayout {
 
     // ------------------------------------------------------------ from a built staircase
 
-    /** Why a layout couldn't be made (for the message), or null. */
+    /** Why a layout couldn't be made (for the message), or null; and the block where it went wrong. */
     public static String problem;
+    public static int[] problemAt;
 
     /**
      * The escalator from where a player stood at one end (fx, fy, fz: feet) to the other end, on a
-     * staircase (or flat floor) that's two blocks wide, standing in its middle. Null if it doesn't
-     * work out ({@link #problem} says why: "short", "staircase", "ends").
+     * staircase (or flat floor) that's two blocks wide. Forgiving: the two columns are found next to
+     * where they stood (no need to stand exactly in the middle), the height of each block is found
+     * (standing on the floor or on a step both work), and flat floor just past the ends is taken in
+     * for the landings. Null if it doesn't work out ({@link #problem} says why: "short", "staircase",
+     * "ends"; {@link #problemAt} where).
      */
     public static EscalatorLayout plan(Solid solid, double fx, double fy, double fz, double tx, double ty, double tz) {
         problem = null;
+        problemAt = null;
         double dx = tx - fx, dz = tz - fz;
         if (Math.max(Math.abs(dx), Math.abs(dz)) < 1) {
             problem = "short";
             return null;
         }
-        int travel = Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 2 : 0);
-        boolean alongX = travel == 1 || travel == 3;
-        int yFrom = (int) Math.floor(fy - 0.5), yTo = (int) Math.floor(ty - 0.5);
-        int rise = yTo - yFrom;
+        boolean alongX = Math.abs(dx) >= Math.abs(dz);
         int aFrom = (int) Math.floor(alongX ? fx : fz), aTo = (int) Math.floor(alongX ? tx : tz);
+        int step = aTo >= aFrom ? 1 : -1;
         int n = Math.abs(aTo - aFrom) + 1;
-        boolean up = rise >= 0;
-        int facing = up ? travel : (travel + 2) % 4;
-        int aLow = up ? aFrom : aTo, yLow = up ? yFrom : yTo;
-        double perp = alongX ? fz : fx;
-        int[] r = DIR[(facing + 1) % 4];
-        int rPerp = alongX ? r[1] : r[0];
+        int yStart = (int) Math.floor(fy - 0.01);
+        int pBase = (int) Math.floor(alongX ? fz : fx);
         String why = "staircase";
-        // the seam between the two columns: where they stood, or a block either side of it
-        for (long seam : new long[]{Math.round(perp), (long) Math.floor(perp), (long) Math.ceil(perp)}) {
-            int left = (int) (rPerp > 0 ? seam - 1 : seam);
-            int lx = alongX ? aLow : left, lz = alongX ? left : aLow;
-            int[] levels = trace(solid, facing, lx, yLow, lz, n);
-            if (levels == null || levels[n - 1] != Math.abs(rise)) {
+        // the two columns: where they stand and the one beside it (either side), or one further out
+        double pp = alongX ? fz : fx;
+        Integer[] bases = {pBase - 1, pBase, pBase - 2, pBase + 1};
+        // closest pair first (its middle nearest to where they stood)
+        java.util.Arrays.sort(bases, java.util.Comparator.comparingDouble(b -> Math.abs(b + 1 - pp)));
+        for (int base : bases) {
+            int[] h0 = heights(solid, alongX, aFrom, step, n, base, yStart);
+            int[] h1 = h0 == null ? null : heights(solid, alongX, aFrom, step, n, base + 1, yStart);
+            if (h0 == null || h1 == null) {
                 continue;
             }
-            if (rise != 0 && (n < 4 || levels[1] != 0 || levels[n - 2] != levels[n - 1])) {
+            boolean same = true;
+            for (int i = 0; i < n; i++) {
+                if (h0[i] != h1[i]) {
+                    same = false;
+                    problemAt = alongX ? new int[]{aFrom + step * i, h0[i], base + 1} : new int[]{base + 1, h0[i], aFrom + step * i};
+                    break;
+                }
+            }
+            if (!same) {
+                continue;
+            }
+            // all the way up, or all the way down (or flat)
+            int dir = Integer.signum(h0[n - 1] - h0[0]);
+            boolean mono = true;
+            for (int i = 1; i < n; i++) {
+                int d = h0[i] - h0[i - 1];
+                if (d != 0 && d != dir) {
+                    mono = false;
+                    problemAt = alongX ? new int[]{aFrom + step * i, h0[i], base} : new int[]{base, h0[i], aFrom + step * i};
+                    break;
+                }
+            }
+            if (!mono) {
+                continue;
+            }
+            // past the ends: more steps (if they stood on a step) and flat floor for the landings,
+            // until each end has two flat blocks (at most four blocks more each end)
+            int from = aFrom, count = n;
+            int[] hs = h0;
+            for (int end = 0; end < 2; end++) {
+                for (int k = 0; k < 4; k++) {
+                    int edge = end == 0 ? from : from + step * (count - 1);
+                    int edgeH = end == 0 ? hs[0] : hs[count - 1];
+                    int inner = count > 1 ? (end == 0 ? hs[1] : hs[count - 2]) : Integer.MIN_VALUE;
+                    if (edgeH == inner) {
+                        break;   // two flat blocks here
+                    }
+                    int next = edge + (end == 0 ? -step : step);
+                    // going outwards the stairs keep going the same way: down at the start of an up one
+                    int away = end == 0 ? -dir : dir;
+                    int nextH = Integer.MIN_VALUE;
+                    for (int h : new int[]{edgeH, edgeH + away}) {
+                        if (flatAt(solid, alongX, next, base, h) && flatAt(solid, alongX, next, base + 1, h)) {
+                            nextH = h;
+                            break;
+                        }
+                    }
+                    if (nextH == Integer.MIN_VALUE) {
+                        break;
+                    }
+                    int[] grown = new int[count + 1];
+                    if (end == 0) {
+                        grown[0] = nextH;
+                        System.arraycopy(hs, 0, grown, 1, count);
+                        from = next;
+                    } else {
+                        System.arraycopy(hs, 0, grown, 0, count);
+                        grown[count] = nextH;
+                    }
+                    hs = grown;
+                    count++;
+                }
+            }
+            boolean upward = hs[count - 1] >= hs[0];
+            int lowA = upward ? from : from + step * (count - 1);
+            int travel = alongX ? (step > 0 ? 1 : 3) : (step > 0 ? 2 : 0);
+            int facing = upward ? travel : (travel + 2) % 4;   // uphill (for a flat one: the way it goes)
+            int yLow = Math.min(hs[0], hs[count - 1]);
+            int[] levels = new int[count];
+            for (int i = 0; i < count; i++) {
+                levels[i] = (upward ? hs[i] : hs[count - 1 - i]) - yLow;
+            }
+            int rise = levels[count - 1];
+            if (rise != 0 && (count < 4 || levels[1] != 0 || levels[count - 2] != rise)) {
                 why = "ends";
+                problemAt = null;
                 continue;
             }
-            return new EscalatorLayout(facing, lx, yLow, lz, levels, up);
+            int[] r = DIR[(facing + 1) % 4];
+            int rPerp = alongX ? r[1] : r[0];
+            int left = rPerp > 0 ? base : base + 1;
+            int lx = alongX ? lowA : left, lz = alongX ? left : lowA;
+            problemAt = null;
+            return new EscalatorLayout(facing, lx, yLow, lz, levels, upward);
         }
         problem = why;
         return null;
     }
 
-    /** The levels along it from the lower end, the same in both columns, or null. */
-    static int[] trace(Solid solid, int facing, int x, int y, int z, int n) {
-        int[] f = DIR[facing], r = DIR[(facing + 1) % 4];
-        int[] levels = new int[n];
-        for (int c = 0; c < 2; c++) {
-            int lv = 0;
-            for (int i = 0; i < n; i++) {
-                int bx = x + f[0] * i + r[0] * c, bz = z + f[1] * i + r[1] * c;
-                if (i > 0 && solid.at(bx, y + lv + 1, bz)) {
-                    lv++;
+    /** Solid block at height h with room above it (where you'd stand). */
+    private static boolean flatAt(Solid solid, boolean alongX, int a, int p, int h) {
+        int x = alongX ? a : p, z = alongX ? p : a;
+        return solid.at(x, h, z) && !solid.at(x, h + 1, z);
+    }
+
+    /** The height of the block you'd stand on in one column, block by block along it (each within one of the last), or null. */
+    private static int[] heights(Solid solid, boolean alongX, int a0, int step, int n, int p, int yStart) {
+        int[] out = new int[n];
+        int prev = yStart;
+        for (int i = 0; i < n; i++) {
+            int a = a0 + step * i;
+            int found = Integer.MIN_VALUE;
+            int[] tries = i == 0 ? new int[]{prev, prev - 1, prev + 1} : new int[]{prev, prev + 1, prev - 1};
+            for (int h : tries) {
+                if (flatAt(solid, alongX, a, p, h)) {
+                    found = h;
+                    break;
                 }
-                if (!solid.at(bx, y + lv, bz) || solid.at(bx, y + lv + 1, bz) || (c == 1 && levels[i] != lv)) {
-                    return null;
-                }
-                levels[i] = lv;
             }
+            if (found == Integer.MIN_VALUE) {
+                problemAt = alongX ? new int[]{a, prev, p} : new int[]{p, prev, a};
+                return null;
+            }
+            out[i] = found;
+            prev = found;
         }
-        return levels;
+        return out;
     }
 
     // ------------------------------------------------------------ stored

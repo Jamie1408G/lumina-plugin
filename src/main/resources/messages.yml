@@ -5,7 +5,7 @@
 
 # Goes up when the texts change: an older messages.yml on the server is then put aside as
 # messages-old.yml and replaced by the new texts. Leave it as it is.
-version: 16
+version: 17
 
 prefix: "&8[&bLumina&8] &7"
 
@@ -1512,12 +1512,13 @@ transport:
 
 # Escalators and moving walkways (/lumina walkway), with the MTR mod's models (pack v24.14).
 walkway:
-  usage: "&7Build a normal staircase (or a floor) &f2 blocks wide&7, with at least one flat block at both ends. Stand on the seam in the middle at the start: &f/lumina walkway from&7, then at the end: &f/lumina walkway to <name> [blocks/s] &8| &fwalkway speed <name> <blocks/s> &8| &fwalkway reverse <name> &8| &fwalkway remove <name> &8| &fwalkway list"
-  from-set: "&aStart set. Stand on the seam in the middle at the other end and: &f/lumina walkway to <name> [blocks/s]"
+  usage: "&7Build a normal staircase (or a floor) &f2 blocks wide&7. Stand on it at one end (on the floor or the first step, anywhere across the two blocks): &f/lumina walkway from&7, then at the other end: &f/lumina walkway to <name> [blocks/s] &8| &fwalkway speed <name> <blocks/s> &8| &fwalkway reverse <name> &8| &fwalkway remove <name> &8| &fwalkway list"
+  from-set: "&aStart set. Stand on it at the other end (anywhere across the two blocks) and: &f/lumina walkway to <name> [blocks/s]"
   no-from: "&cSet the start first (in the same world): &f/lumina walkway from"
   no-layout-short: "&cThe end is too close to the start."
-  no-layout-staircase: "&cNo staircase or floor 2 blocks wide from the start to here. Build a normal staircase (stairs or blocks, each one block higher), 2 wide, stand on the seam in the middle at both ends, and keep the space above it clear."
-  no-layout-ends: "&cLeave at least one flat block at both ends: floor before the first stair and after the last one."
+  no-layout-staircase: "&cNo staircase or floor 2 blocks wide from the start to here. Build a normal staircase (stairs or blocks, each one block higher), 2 wide, with air above it, and stand on it at both ends."
+  no-layout-staircase-at: "&cNo staircase or floor 2 blocks wide from the start to here: it goes wrong at &f{x} {y} {z}&c. Each block along it must be as high as the one before or one higher (both blocks side by side the same), with air above it, and nothing else in the way."
+  no-layout-ends: "&cLeave flat floor at both ends: at least 2 blocks before the first stair and 2 after the last one (2 wide)."
   exists: "&cThere's already one called &f{name}&c."
   added: "&a{kind} &f{name}&a: {length} blocks long, {rise} up, {speed} blocks/s. &7The stairs under it are invisible now and the floor at its ends barriers; &f/lumina walkway remove {name}&7 puts your blocks back."
   kind-up: "Escalator up"

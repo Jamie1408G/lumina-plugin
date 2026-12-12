@@ -441,7 +441,12 @@ public final class Walkways implements Listener {
         EscalatorLayout layout = EscalatorLayout.plan((x, y, z) -> !world.getBlockAt(x, y, z).isPassable(),
                 a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ());
         if (layout == null) {
-            plugin.msg().send(sender, "walkway.no-layout-" + EscalatorLayout.problem);
+            int[] at = EscalatorLayout.problemAt;
+            if (at != null) {
+                plugin.msg().send(sender, "walkway.no-layout-" + EscalatorLayout.problem + "-at", "x", at[0], "y", at[1], "z", at[2]);
+            } else {
+                plugin.msg().send(sender, "walkway.no-layout-" + EscalatorLayout.problem);
+            }
             return;
         }
         List<String> before = placeBlocks(world, layout);
