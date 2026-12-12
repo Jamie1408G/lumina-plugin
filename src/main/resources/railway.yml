@@ -8,7 +8,7 @@
 
 # Goes up when this file changes in a new version: an older railway.yml is then put aside as
 # railway-old.yml and replaced by the new one. Leave it as it is.
-config-version: 21
+config-version: 22
 
 enabled: true
 
@@ -683,7 +683,7 @@ trains:
       inside-volume: 1.4
       hearing-distance: 12
     parts:
-      - {item: structure_void, model: "lumina_urbos:fut/cab_solid", cars: 0, scale: 4, y: 1.9, role: far}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_far", cars: 0, scale: 4, y: 1.9, role: far}
       - {item: structure_void, model: "lumina_urbos:fut/cab_solid", cars: 0, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:fut/cab_glass", cars: 0, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:fut/cab_lamps", cars: 0, scale: 4, y: 1.9, brightness: 15}
@@ -696,7 +696,7 @@ trains:
       - {item: structure_void, model: "lumina_urbos:fut/cab_light_front", cars: 0, scale: 4, y: 1.9, role: light-front, brightness: 15}
       - {item: structure_void, model: "lumina_urbos:fut/cab_light_rear", cars: 0, scale: 4, y: 1.9, role: light-rear, brightness: 15}
       - {item: structure_void, model: "lumina_urbos:fut/cab_front", cars: 0, scale: 4, y: 1.9}
-      - {item: structure_void, model: "lumina_urbos:fut/door_solid", cars: 1, scale: 4, y: 1.9, role: far}
+      - {item: structure_void, model: "lumina_urbos:fut/door_far", cars: 1, scale: 4, y: 1.9, role: far}
       - {item: structure_void, model: "lumina_urbos:fut/door_solid", cars: 1, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:fut/door_glass", cars: 1, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:fut/door_lamps", cars: 1, scale: 4, y: 1.9, brightness: 15}
@@ -706,11 +706,11 @@ trains:
       - {item: structure_void, model: "lumina_urbos:fut/door_door_right_pos", cars: 1, scale: 4, y: 1.9, role: door-right+}
       - {item: structure_void, model: "lumina_urbos:fut/door_door_right_neg", cars: 1, scale: 4, y: 1.9, role: door-right-}
       - {item: structure_void, model: "lumina_urbos:fut/door_lamp_right", cars: 1, scale: 4, y: 1.9, role: lamp-right, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:fut/bogie_solid", cars: 2, scale: 4, y: 1.9, role: far}
+      - {item: structure_void, model: "lumina_urbos:fut/bogie_far", cars: 2, scale: 4, y: 1.9, role: far}
       - {item: structure_void, model: "lumina_urbos:fut/bogie_solid", cars: 2, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:fut/bogie_glass", cars: 2, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:fut/bogie_lamps", cars: 2, scale: 4, y: 1.9, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:fut/door_solid", cars: 3, scale: 4, y: 1.9, role: far}
+      - {item: structure_void, model: "lumina_urbos:fut/door_far", cars: 3, scale: 4, y: 1.9, role: far}
       - {item: structure_void, model: "lumina_urbos:fut/door_solid", cars: 3, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:fut/door_glass", cars: 3, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:fut/door_lamps", cars: 3, scale: 4, y: 1.9, brightness: 15}
@@ -720,7 +720,7 @@ trains:
       - {item: structure_void, model: "lumina_urbos:fut/door_door_right_pos", cars: 3, scale: 4, y: 1.9, role: door-right+}
       - {item: structure_void, model: "lumina_urbos:fut/door_door_right_neg", cars: 3, scale: 4, y: 1.9, role: door-right-}
       - {item: structure_void, model: "lumina_urbos:fut/door_lamp_right", cars: 3, scale: 4, y: 1.9, role: lamp-right, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_solid", cars: 4, scale: 4, y: 1.9, role: far, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:fut/cab_far", cars: 4, scale: 4, y: 1.9, role: far, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:fut/cab_solid", cars: 4, scale: 4, y: 1.9, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:fut/cab_glass", cars: 4, scale: 4, y: 1.9, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:fut/cab_lamps", cars: 4, scale: 4, y: 1.9, brightness: 15, yaw: 180}
@@ -794,7 +794,7 @@ trains:
       inside-volume: 1.4
       hearing-distance: 12
     parts:
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_solid", cars: 0, scale: 4, y: 1.9, role: far}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_far", cars: 0, scale: 4, y: 1.9, role: far}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_solid", cars: 0, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_glass", cars: 0, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_lamps", cars: 0, scale: 4, y: 1.9, brightness: 15}
@@ -810,14 +810,14 @@ trains:
       - {item: structure_void, model: "lumina_urbos:xmas/cab_xmas_deco", cars: 0, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_xmas_lights", cars: 0, scale: 4, y: 1.9, role: night, brightness: 15}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_xmas_bulbs", cars: 0, scale: 4, y: 1.9, role: day}
-      - {item: structure_void, model: "lumina_urbos:xmas/bogie_solid", cars: 1, scale: 4, y: 1.9, role: far}
+      - {item: structure_void, model: "lumina_urbos:xmas/bogie_far", cars: 1, scale: 4, y: 1.9, role: far}
       - {item: structure_void, model: "lumina_urbos:xmas/bogie_solid", cars: 1, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:xmas/bogie_glass", cars: 1, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:xmas/bogie_lamps", cars: 1, scale: 4, y: 1.9, brightness: 15}
       - {item: structure_void, model: "lumina_urbos:xmas/bogie_xmas_deco", cars: 1, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:xmas/bogie_xmas_lights", cars: 1, scale: 4, y: 1.9, role: night, brightness: 15}
       - {item: structure_void, model: "lumina_urbos:xmas/bogie_xmas_bulbs", cars: 1, scale: 4, y: 1.9, role: day}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_solid", cars: 2, scale: 4, y: 1.9, role: far, yaw: 180}
+      - {item: structure_void, model: "lumina_urbos:xmas/cab_far", cars: 2, scale: 4, y: 1.9, role: far, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_solid", cars: 2, scale: 4, y: 1.9, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_glass", cars: 2, scale: 4, y: 1.9, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_lamps", cars: 2, scale: 4, y: 1.9, brightness: 15, yaw: 180}

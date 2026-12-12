@@ -573,7 +573,7 @@ public final class TrainRenderer implements Listener {
             double detail = rail.detailDistance();
             boolean hideUnseen = rail.hideUnseenTrains();
             for (Player p : near) {
-                v.show(p, rail.rides().trainOf(p) == t, detail, hideUnseen, tick);
+                v.show(p, rail.rides().trainOf(p) == t, lowDetail(p) ? LOW_DETAIL : detail, hideUnseen, tick);
             }
             v.liveVisibility(near);
             v.flush(online);
@@ -964,10 +964,30 @@ public final class TrainRenderer implements Listener {
         return c == null ? p.station.toLowerCase(Locale.ROOT) : c;
     }
 
-    /** How far a player can see trains: the set distance, but not past their loaded chunks. */
+    /** How far a player can see trains: the set distance, but not past their loaded chunks (and
+     *  not past LOW_RANGE for a player in low detail mode). */
     private double range(Player p) {
         int chunks = Math.min(p.getWorld().getViewDistance(), Math.max(2, p.getClientViewDistance()));
-        return Math.min(rail.viewDistance(), chunks * 16.0 - 8);
+        double r = Math.min(rail.viewDistance(), chunks * 16.0 - 8);
+        return lowDetail(p) ? Math.min(r, LOW_RANGE) : r;
+    }
+
+    /** Low detail mode (/lowdetail, for slow computers): trains are their far look (a box with
+     *  pictures, a few faces) until LOW_DETAIL blocks away or ridden, and aren't drawn past LOW_RANGE. */
+    public static final double LOW_DETAIL = 10, LOW_RANGE = 96;
+    private static final org.bukkit.NamespacedKey LOW_KEY = java.util.Objects.requireNonNull(org.bukkit.NamespacedKey.fromString("lumina:low_detail"));
+
+    public static boolean lowDetail(Player p) {
+        Byte b = p.getPersistentDataContainer().get(LOW_KEY, org.bukkit.persistence.PersistentDataType.BYTE);
+        return b != null && b != 0;
+    }
+
+    public static void setLowDetail(Player p, boolean on) {
+        if (on) {
+            p.getPersistentDataContainer().set(LOW_KEY, org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
+        } else {
+            p.getPersistentDataContainer().remove(LOW_KEY);
+        }
     }
 
     static boolean near(Player p, Vec3 point, double distance) {

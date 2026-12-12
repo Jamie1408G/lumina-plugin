@@ -244,6 +244,7 @@ public final class LuminaPlugin extends JavaPlugin implements Listener {
         register("build", new nl.jamie1408g.lumina.build.BuildCommand(this));
         register("events", new nl.jamie1408g.lumina.command.EventsCommand(this));
         register("gallery", new nl.jamie1408g.lumina.command.GalleryCommand(this));
+        register("lowdetail", new nl.jamie1408g.lumina.command.LowDetailCommand(this));
         register("sports", new nl.jamie1408g.lumina.command.SportsCommand(this));
         register("emote", emotes);
         if (rail != null) {
