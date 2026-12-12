@@ -46,6 +46,8 @@ import java.util.function.Consumer;
 public final class Dashboard implements Listener {
 
     private final RailService rail;
+    /** The train type each player is changing in the settings menu (default: the depots' default). */
+    private final Map<java.util.UUID, String> settingsTrain = new HashMap<>();
 
     public Dashboard(RailService rail) {
         this.rail = rail;
@@ -312,8 +314,21 @@ public final class Dashboard implements Listener {
             settings(p);
         });
         // how the trains drive (the train type the depots use by default)
-        TrainSpec spec = rail.spec(rail.defaultSpecId());
+        List<String> ids = new ArrayList<>(rail.specs().keySet());
+        String chosen = settingsTrain.getOrDefault(p.getUniqueId(), rail.defaultSpecId());
+        if (!ids.contains(chosen)) {
+            chosen = rail.defaultSpecId();
+        }
+        TrainSpec spec = rail.spec(chosen);
         String k = "trains." + spec.id + ".";
+        // which train type the buttons in this row change: every train has its own values
+        int at = Math.max(0, ids.indexOf(spec.id));
+        button(m, 18, icon(Material.NAME_TAG, rail.t("ui-train-pick", "train", spec.name),
+                rail.t("ui-train-pick-lore", "number", at + 1, "count", ids.size())), e -> {
+            int next = Math.floorMod(at + (e.isRightClick() ? -1 : 1), ids.size());
+            settingsTrain.put(p.getUniqueId(), ids.get(next));
+            settings(p);
+        });
         double top = spec.maxSpeedKmh, acc = spec.acceleration, dec = spec.deceleration;
         double topMs = top / 3.6;
         trainSetting(m, p, 19, Material.SUGAR, k + "acceleration", acc, 0.1, 0.5, 0.2, 3.0,
