@@ -40,7 +40,7 @@ import java.util.logging.Level;
  * screens of players nearby.
  *
  * Built on a staircase that's already there (or a flat floor for a moving walkway), two blocks
- * wide: stand on the seam in the middle at one end (/lumina walkway from), then at the other end
+ * wide: stand on it at one end (/lumina walkway from), then at the other end
  * (/lumina walkway to &lt;name&gt; [speed]); it carries from the first towards the second. The
  * stairs under it become invisible stairs (waxed oxidized cut copper stairs, which the pack draws
  * as nothing) and the floor blocks at the ends barriers, so you walk on what the models show;
@@ -48,7 +48,10 @@ import java.util.logging.Level;
  *
  * The push keeps what the player does themselves: each tick a player on the ground on one gets
  * the speed they had (from how far they moved) plus the walkway's, so walking along is faster and
- * standing still rides along. Not in the air, not for spectators, flyers or train riders.
+ * standing still rides along. On an escalator the player glides along a smooth ride height (flat at
+ * the landings, an even slope, rounded bends, never touching a step edge), set every tick from where
+ * their feet will be next, so there are no bumps up or drops down at any speed; and a fall on or
+ * just after one never hurts. Not for spectators, flyers or train riders.
  */
 public final class Walkways implements Listener {
 
@@ -89,6 +92,10 @@ public final class Walkways implements Listener {
     private final Map<UUID, Location> starts = new HashMap<>();
     /** Where each player on one was last tick. */
     private final Map<UUID, Location> last = new HashMap<>();
+    /** When each player was last on or right above one (tick), for no fall damage. */
+    private final Map<UUID, Integer> lastOn = new HashMap<>();
+    /** How long after leaving one a fall doesn't hurt (ticks). */
+    private static final int SAFE_TICKS = 60;
     private BukkitTask task;
     private int ticks;
 
@@ -210,22 +217,39 @@ public final class Walkways implements Listener {
     // ------------------------------------------------------------ every tick
 
     private void tick() {
+        ++ticks;
         if (ways.isEmpty()) {
             last.clear();
             return;
         }
-        if (++ticks % 20 == 0) {
+        if (ticks % 20 == 0) {
             views();
         }
         for (Player p : Bukkit.getOnlinePlayers()) {
             UUID id = p.getUniqueId();
             Location l = p.getLocation();
             Way way = null;
+            double s = 0;
             for (Way w : ways.values()) {
-                if (l.getWorld() != null && l.getWorld().getName().equals(w.world) && w.layout.on(l.getX(), l.getY(), l.getZ())) {
-                    way = w;
-                    break;
+                if (l.getWorld() == null || !l.getWorld().getName().equals(w.world)) {
+                    continue;
                 }
+                EscalatorLayout lay = w.layout;
+                double a = lay.along(l.getX(), l.getZ()), c = lay.across(l.getX(), l.getZ());
+                if (c < -0.1 || c > 2.1 || a < -0.3 || a > lay.length() + 0.3) {
+                    continue;
+                }
+                if (w.escalator()) {
+                    double dy = l.getY() - lay.rideY(a);
+                    if (dy < -0.7 || dy > 2.5) {
+                        continue;
+                    }
+                } else if (!lay.on(l.getX(), l.getY(), l.getZ())) {
+                    continue;
+                }
+                way = w;
+                s = a;
+                break;
             }
             Location before = last.get(id);
             if (way == null) {
@@ -233,6 +257,8 @@ public final class Walkways implements Listener {
                 continue;
             }
             last.put(id, l);
+            lastOn.put(id, ticks);
+            p.setFallDistance(0);
             if (!carries(p)) {
                 continue;
             }
@@ -248,13 +274,41 @@ public final class Walkways implements Listener {
             }
             double[] d = way.layout.push();
             double push = way.speed / 20.0 * (1 - GROUND_KEEP);
-            p.setVelocity(new Vector(mx * GROUND_KEEP + d[0] * push, p.getVelocity().getY(), mz * GROUND_KEEP + d[1] * push));
+            double vx = mx * GROUND_KEEP + d[0] * push, vz = mz * GROUND_KEEP + d[1] * push;
+            if (!way.escalator()) {
+                if (p.isOnGround()) {
+                    p.setVelocity(new Vector(vx, p.getVelocity().getY(), vz));
+                }
+                continue;
+            }
+            // an escalator: glide along the smooth ride height, at any speed. Where the feet will be
+            // next tick decides how far up or down to go, so there are no bumps and no drops.
+            double dy = l.getY() - way.layout.rideY(s);
+            if (dy > 0.35 && !p.isOnGround()) {
+                continue;   // jumped: let them come back down (it doesn't hurt)
+            }
+            int[] f = EscalatorLayout.DIR[way.layout.facing];
+            double next = s + vx * f[0] + vz * f[1];
+            double vy = Math.max(-1.0, Math.min(1.0, way.layout.rideY(next) - l.getY()));
+            p.setVelocity(new Vector(vx, vy, vz));
+        }
+    }
+
+    /** No fall damage on an escalator or walkway, or just after leaving one. */
+    @EventHandler(ignoreCancelled = true)
+    public void onFall(org.bukkit.event.entity.EntityDamageEvent event) {
+        if (event.getCause() != org.bukkit.event.entity.EntityDamageEvent.DamageCause.FALL || !(event.getEntity() instanceof Player p)) {
+            return;
+        }
+        Integer at = lastOn.get(p.getUniqueId());
+        if (at != null && ticks - at <= SAFE_TICKS) {
+            event.setCancelled(true);
         }
     }
 
     @SuppressWarnings("deprecation")
     private boolean carries(Player p) {
-        if (!p.isOnGround() || p.isFlying() || p.isGliding() || p.isInsideVehicle() || p.getGameMode() == GameMode.SPECTATOR) {
+        if (p.isFlying() || p.isGliding() || p.isInsideVehicle() || p.getGameMode() == GameMode.SPECTATOR) {
             return false;
         }
         return plugin.rail() == null || plugin.rail().rides() == null || !plugin.rail().rides().isRiding(p);
@@ -264,6 +318,7 @@ public final class Walkways implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
         last.remove(id);
+        lastOn.remove(id);
         starts.remove(id);
         for (Way w : ways.values()) {
             for (Fake f : w.models) {

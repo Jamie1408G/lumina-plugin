@@ -126,6 +126,146 @@ public final class EscalatorLayout {
         return py >= floor + 0.4 && py <= floor + 1.6;
     }
 
+    /** Blocks along it from the lower end's outer edge (0 to length()), for feet at (px, pz). */
+    public double along(double px, double pz) {
+        int[] f = DIR[facing];
+        double dx = px - x, dz = pz - z;
+        return f[0] != 0 ? (f[0] > 0 ? dx : 1 - dx) : (f[1] > 0 ? dz : 1 - dz);
+    }
+
+    /** Across it from the left column's outer edge (0 to 2), for feet at (px, pz). */
+    public double across(double px, double pz) {
+        int[] r = DIR[(facing + 1) % 4];
+        double dx = px - x, dz = pz - z;
+        return r[0] != 0 ? (r[0] > 0 ? dx : 1 - dx) : (r[1] > 0 ? dz : 1 - dz);
+    }
+
+    // ------------------------------------------------------------ the smooth ride
+
+    /** Samples per block of the ride height, and how far it reaches past the ends. */
+    private static final int PER_BLOCK = 50;
+    private static final double MARGIN = 1.0;
+    /** Half a player's width: the feet must clear every block edge under them. */
+    private static final double HALF_WIDTH = 0.3;
+    private double[] ride;
+
+    /** The top of what you'd stand on at s blocks along it (barriers full blocks, stairs a step). */
+    private double surface(double s) {
+        int n = levels.length;
+        int i = (int) Math.floor(s);
+        if (i < 0) {
+            return y + levels[0] + 1;
+        }
+        if (i >= n) {
+            return y + levels[n - 1] + 1;
+        }
+        double frac = s - i;
+        if (stairs(i)) {
+            return y + levels[i] + (frac >= 0.5 ? 1.0 : 0.5);   // stairs face uphill: high half uphill
+        }
+        return y + levels[i] + 1;
+    }
+
+    /**
+     * The height of the feet while riding at s blocks along it: a smooth curve (flat at the
+     * landings, an even slope between, rounded bends) that never touches a block edge under the
+     * player, so they glide along it instead of bumping up steps or dropping down them.
+     */
+    public double rideY(double s) {
+        if (ride == null) {
+            ride = buildRide();
+        }
+        double t = (s + MARGIN) * PER_BLOCK;
+        int i = (int) Math.floor(t);
+        if (i < 0) {
+            return ride[0];
+        }
+        if (i >= ride.length - 1) {
+            return ride[ride.length - 1];
+        }
+        double f = t - i;
+        return ride[i] * (1 - f) + ride[i + 1] * f;
+    }
+
+    private double[] buildRide() {
+        int m = (int) Math.round((levels.length + 2 * MARGIN) * PER_BLOCK) + 1;
+        double ds = 1.0 / PER_BLOCK;
+        // what the feet could touch: the highest block top under the player's width
+        double[] e = new double[m];
+        int w = (int) Math.round(HALF_WIDTH * PER_BLOCK);
+        double[] raw = new double[m];
+        for (int i = 0; i < m; i++) {
+            raw[i] = surface(i * ds - MARGIN);
+        }
+        for (int i = 0; i < m; i++) {
+            double best = Double.NEGATIVE_INFINITY;
+            for (int k = Math.max(0, i - w); k <= Math.min(m - 1, i + w); k++) {
+                best = Math.max(best, raw[k]);
+            }
+            e[i] = best;
+        }
+        // no steeper than the stairs (one up per block): the line along the step noses
+        double[] c = e.clone();
+        for (int i = 1; i < m; i++) {
+            c[i] = Math.max(c[i], c[i - 1] - ds);
+        }
+        for (int i = m - 2; i >= 0; i--) {
+            c[i] = Math.max(c[i], c[i + 1] - ds);
+        }
+        // round the bends (a gaussian), then lift it where it dips below what's under the feet
+        double sigma = 0.22 * PER_BLOCK;
+        int r = (int) Math.ceil(3 * sigma);
+        double[] kern = new double[2 * r + 1];
+        double sum = 0;
+        for (int k = -r; k <= r; k++) {
+            kern[k + r] = Math.exp(-0.5 * k * k / (sigma * sigma));
+            sum += kern[k + r];
+        }
+        double[] out = new double[m];
+        for (int i = 0; i < m; i++) {
+            double v = 0;
+            for (int k = -r; k <= r; k++) {
+                int j = Math.max(0, Math.min(m - 1, i + k));
+                v += c[j] * kern[k + r];
+            }
+            out[i] = v / sum;
+        }
+        // lift it only where the rounding dipped below what's under the feet (smoothly, with a
+        // little room), so on the landings the feet are right on the floor
+        for (int pass = 0; pass < 4; pass++) {
+            double[] need = new double[m];
+            boolean any = false;
+            for (int i = 0; i < m; i++) {
+                double d = e[i] - out[i];
+                if (d > -0.005) {
+                    need[i] = Math.max(0, d) + 0.03;
+                    any = true;
+                }
+            }
+            if (!any) {
+                break;
+            }
+            int reach = (int) Math.round(0.5 * PER_BLOCK);
+            double[] wide = new double[m];
+            for (int i = 0; i < m; i++) {
+                double best = 0;
+                for (int k = Math.max(0, i - reach); k <= Math.min(m - 1, i + reach); k++) {
+                    best = Math.max(best, need[k]);
+                }
+                wide[i] = best;
+            }
+            for (int i = 0; i < m; i++) {
+                double v = 0;
+                for (int k = -r; k <= r; k++) {
+                    int j = Math.max(0, Math.min(m - 1, i + k));
+                    v += wide[j] * kern[k + r];
+                }
+                out[i] += v / sum;
+            }
+        }
+        return out;
+    }
+
     /** Middle of it (for who's near). */
     public double[] middle() {
         int[] a = block(0, false), b = block(levels.length - 1, true);
