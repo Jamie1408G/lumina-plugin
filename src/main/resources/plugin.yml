@@ -72,6 +72,11 @@ commands:
     usage: /emote [name|stop]
     aliases: [emotes, lemote]
     permission: lumina.use
+  lowdetail:
+    description: Low detail trains for slow computers (trains are simple boxes until you're close)
+    usage: /lowdetail [on|off]
+    aliases: [lowgfx, potato]
+    permission: lumina.use
   gallery:
     description: The community area - fan art and builds (post yours, like others)
     usage: /gallery
