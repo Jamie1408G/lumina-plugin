@@ -8,8 +8,8 @@
 
 # Goes up when this file changes in a new version: an older railway.yml is then put aside as
 # railway-old.yml and replaced by the new one. Leave it as it is.
-config-version: 23
-# Glass parts use item white_stained_glass: the game draws an item in the way its block is drawn, and
+config-version: 24
+# Glass parts and doors (their windows) use item white_stained_glass: the game draws an item in the way its block is drawn, and
 # a structure_void model is drawn cut out (any pixel more than 10% visible is fully solid), so the
 # tinted windows were solid from outside. Stained glass is drawn see-through, so the tint shows as tint.
 
@@ -301,14 +301,14 @@ trains:
       - {item: structure_void, model: "smrt_t251:t251/mtr/lamps_closing_left", cars: front, z: -2.5, yaw: 180, role: closing-right, brightness: 15}  # 24 faces
       - {item: structure_void, model: "smrt_t251:t251/mtr/lamps_lit_left", cars: front, z: -2.5, role: lamp-left, brightness: 15}  # 24 faces
       - {item: structure_void, model: "smrt_t251:t251/mtr/lamps_lit_left", cars: front, z: -2.5, yaw: 180, role: lamp-right, brightness: 15}  # 24 faces
-      - {item: structure_void, model: "smrt_t251:t251/mtr/door_front_left_a", cars: front, role: door-left+}  # 12 faces
-      - {item: structure_void, model: "smrt_t251:t251/mtr/door_front_left_b", cars: front, role: door-left-}  # 10 faces
-      - {item: structure_void, model: "smrt_t251:t251/mtr/door_front_right_a", cars: front, role: door-right+}  # 10 faces
-      - {item: structure_void, model: "smrt_t251:t251/mtr/door_front_right_b", cars: front, role: door-right-}  # 12 faces
-      - {item: structure_void, model: "smrt_t251:t251/mtr/door_rear_left_a", cars: front, role: door-left+}  # 12 faces
-      - {item: structure_void, model: "smrt_t251:t251/mtr/door_rear_left_b", cars: front, role: door-left-}  # 10 faces
-      - {item: structure_void, model: "smrt_t251:t251/mtr/door_rear_right_a", cars: front, role: door-right+}  # 10 faces
-      - {item: structure_void, model: "smrt_t251:t251/mtr/door_rear_right_b", cars: front, role: door-right-}  # 12 faces
+      - {item: white_stained_glass, model: "smrt_t251:t251/mtr/door_front_left_a", cars: front, role: door-left+}  # 12 faces
+      - {item: white_stained_glass, model: "smrt_t251:t251/mtr/door_front_left_b", cars: front, role: door-left-}  # 10 faces
+      - {item: white_stained_glass, model: "smrt_t251:t251/mtr/door_front_right_a", cars: front, role: door-right+}  # 10 faces
+      - {item: white_stained_glass, model: "smrt_t251:t251/mtr/door_front_right_b", cars: front, role: door-right-}  # 12 faces
+      - {item: white_stained_glass, model: "smrt_t251:t251/mtr/door_rear_left_a", cars: front, role: door-left+}  # 12 faces
+      - {item: white_stained_glass, model: "smrt_t251:t251/mtr/door_rear_left_b", cars: front, role: door-left-}  # 10 faces
+      - {item: white_stained_glass, model: "smrt_t251:t251/mtr/door_rear_right_a", cars: front, role: door-right+}  # 10 faces
+      - {item: white_stained_glass, model: "smrt_t251:t251/mtr/door_rear_right_b", cars: front, role: door-right-}  # 12 faces
       - {item: structure_void, model: "smrt_t251:t251/split/bogie_solid", cars: front, anchor: front-bogie}  # bogie_front
       - {item: structure_void, model: "smrt_t251:t251/split/bogie_solid", cars: front, anchor: back-bogie}  # bogie_rear
       - {item: structure_void, model: screen, role: screen, cars: front, brightness: 15}  # drmd screens
@@ -325,14 +325,14 @@ trains:
       - {item: structure_void, model: "smrt_t251:t251/mtr/lamps_closing_left", cars: middle, z: -2.5, yaw: 180, role: closing-right, brightness: 15}  # 24 faces
       - {item: structure_void, model: "smrt_t251:t251/mtr/lamps_lit_left", cars: middle, z: -2.5, role: lamp-left, brightness: 15}  # 24 faces
       - {item: structure_void, model: "smrt_t251:t251/mtr/lamps_lit_left", cars: middle, z: -2.5, yaw: 180, role: lamp-right, brightness: 15}  # 24 faces
-      - {item: structure_void, model: "smrt_t251:t251/mtr/door_front_left_a", cars: middle, role: door-left+}  # 12 faces
-      - {item: structure_void, model: "smrt_t251:t251/mtr/door_front_left_b", cars: middle, role: door-left-}  # 10 faces
-      - {item: structure_void, model: "smrt_t251:t251/mtr/door_front_right_a", cars: middle, role: door-right+}  # 10 faces
-      - {item: structure_void, model: "smrt_t251:t251/mtr/door_front_right_b", cars: middle, role: door-right-}  # 12 faces
-      - {item: structure_void, model: "smrt_t251:t251/mtr/door_rear_left_a", cars: middle, role: door-left+}  # 12 faces
-      - {item: structure_void, model: "smrt_t251:t251/mtr/door_rear_left_b", cars: middle, role: door-left-}  # 10 faces
-      - {item: structure_void, model: "smrt_t251:t251/mtr/door_rear_right_a", cars: middle, role: door-right+}  # 10 faces
-      - {item: structure_void, model: "smrt_t251:t251/mtr/door_rear_right_b", cars: middle, role: door-right-}  # 12 faces
+      - {item: white_stained_glass, model: "smrt_t251:t251/mtr/door_front_left_a", cars: middle, role: door-left+}  # 12 faces
+      - {item: white_stained_glass, model: "smrt_t251:t251/mtr/door_front_left_b", cars: middle, role: door-left-}  # 10 faces
+      - {item: white_stained_glass, model: "smrt_t251:t251/mtr/door_front_right_a", cars: middle, role: door-right+}  # 10 faces
+      - {item: white_stained_glass, model: "smrt_t251:t251/mtr/door_front_right_b", cars: middle, role: door-right-}  # 12 faces
+      - {item: white_stained_glass, model: "smrt_t251:t251/mtr/door_rear_left_a", cars: middle, role: door-left+}  # 12 faces
+      - {item: white_stained_glass, model: "smrt_t251:t251/mtr/door_rear_left_b", cars: middle, role: door-left-}  # 10 faces
+      - {item: white_stained_glass, model: "smrt_t251:t251/mtr/door_rear_right_a", cars: middle, role: door-right+}  # 10 faces
+      - {item: white_stained_glass, model: "smrt_t251:t251/mtr/door_rear_right_b", cars: middle, role: door-right-}  # 12 faces
       - {item: structure_void, model: "smrt_t251:t251/split/bogie_solid", cars: middle, anchor: front-bogie}  # bogie_front
       - {item: structure_void, model: "smrt_t251:t251/split/bogie_solid", cars: middle, anchor: back-bogie}  # bogie_rear
       - {item: structure_void, model: screen, role: screen, cars: middle, brightness: 15}  # drmd screens
@@ -349,14 +349,14 @@ trains:
       - {item: structure_void, model: "smrt_t251:t251/mtr/lamps_closing_left", cars: back, z: -2.5, yaw: 180, role: closing-right, brightness: 15}  # 24 faces
       - {item: structure_void, model: "smrt_t251:t251/mtr/lamps_lit_left", cars: back, z: -2.5, role: lamp-left, brightness: 15}  # 24 faces
       - {item: structure_void, model: "smrt_t251:t251/mtr/lamps_lit_left", cars: back, z: -2.5, yaw: 180, role: lamp-right, brightness: 15}  # 24 faces
-      - {item: structure_void, model: "smrt_t251:t251/mtr/door_front_left_a", cars: back, role: door-left+}  # 12 faces
-      - {item: structure_void, model: "smrt_t251:t251/mtr/door_front_left_b", cars: back, role: door-left-}  # 10 faces
-      - {item: structure_void, model: "smrt_t251:t251/mtr/door_front_right_a", cars: back, role: door-right+}  # 10 faces
-      - {item: structure_void, model: "smrt_t251:t251/mtr/door_front_right_b", cars: back, role: door-right-}  # 12 faces
-      - {item: structure_void, model: "smrt_t251:t251/mtr/door_rear_left_a", cars: back, role: door-left+}  # 12 faces
-      - {item: structure_void, model: "smrt_t251:t251/mtr/door_rear_left_b", cars: back, role: door-left-}  # 10 faces
-      - {item: structure_void, model: "smrt_t251:t251/mtr/door_rear_right_a", cars: back, role: door-right+}  # 10 faces
-      - {item: structure_void, model: "smrt_t251:t251/mtr/door_rear_right_b", cars: back, role: door-right-}  # 12 faces
+      - {item: white_stained_glass, model: "smrt_t251:t251/mtr/door_front_left_a", cars: back, role: door-left+}  # 12 faces
+      - {item: white_stained_glass, model: "smrt_t251:t251/mtr/door_front_left_b", cars: back, role: door-left-}  # 10 faces
+      - {item: white_stained_glass, model: "smrt_t251:t251/mtr/door_front_right_a", cars: back, role: door-right+}  # 10 faces
+      - {item: white_stained_glass, model: "smrt_t251:t251/mtr/door_front_right_b", cars: back, role: door-right-}  # 12 faces
+      - {item: white_stained_glass, model: "smrt_t251:t251/mtr/door_rear_left_a", cars: back, role: door-left+}  # 12 faces
+      - {item: white_stained_glass, model: "smrt_t251:t251/mtr/door_rear_left_b", cars: back, role: door-left-}  # 10 faces
+      - {item: white_stained_glass, model: "smrt_t251:t251/mtr/door_rear_right_a", cars: back, role: door-right+}  # 10 faces
+      - {item: white_stained_glass, model: "smrt_t251:t251/mtr/door_rear_right_b", cars: back, role: door-right-}  # 12 faces
       - {item: structure_void, model: "smrt_t251:t251/split/bogie_solid", cars: back, yaw: 180, anchor: back-bogie}  # bogie_front
       - {item: structure_void, model: "smrt_t251:t251/split/bogie_solid", cars: back, yaw: 180, anchor: front-bogie}  # bogie_rear
       - {item: structure_void, model: screen, role: screen, cars: back, brightness: 15, yaw: 180}  # drmd screens
@@ -426,10 +426,10 @@ trains:
       - {item: structure_void, model: "lumina_wuhan:e11s/front_far", cars: front, role: far, scale: 4, y: 1.75, z: 0.3846}
       - {item: structure_void, model: "lumina_wuhan:e11s/front_solid", cars: front, scale: 4, y: 1.75, z: 0.3846}  # 37269 faces
       - {item: structure_void, model: "lumina_wuhan:e11s/front_lit", cars: front, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 174 faces
-      - {item: structure_void, model: "lumina_wuhan:e11s/front_door_left_pos", cars: front, role: door-left+, scale: 4, y: 1.75, z: 0.3846}  # 792 faces
-      - {item: structure_void, model: "lumina_wuhan:e11s/front_door_left_neg", cars: front, role: door-left-, scale: 4, y: 1.75, z: 0.3846}  # 766 faces
-      - {item: structure_void, model: "lumina_wuhan:e11s/front_door_right_pos", cars: front, role: door-right+, scale: 4, y: 1.75, z: 0.3846}  # 766 faces
-      - {item: structure_void, model: "lumina_wuhan:e11s/front_door_right_neg", cars: front, role: door-right-, scale: 4, y: 1.75, z: 0.3846}  # 792 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:e11s/front_door_left_pos", cars: front, role: door-left+, scale: 4, y: 1.75, z: 0.3846}  # 792 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:e11s/front_door_left_neg", cars: front, role: door-left-, scale: 4, y: 1.75, z: 0.3846}  # 766 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:e11s/front_door_right_pos", cars: front, role: door-right+, scale: 4, y: 1.75, z: 0.3846}  # 766 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:e11s/front_door_right_neg", cars: front, role: door-right-, scale: 4, y: 1.75, z: 0.3846}  # 792 faces
       - {item: white_stained_glass, model: "lumina_wuhan:e11s/front_glass", cars: front, scale: 4, y: 1.75, z: 0.3846}  # 24 faces
       - {item: structure_void, model: "lumina_wuhan:e11s/front_lamp_left", cars: front, role: lamp-left, scale: 4, y: 1.75, z: 0.3846}  # 104 faces
       - {item: structure_void, model: "lumina_wuhan:e11s/front_lamp_left_lit", cars: front, role: lamp-left, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 588 faces
@@ -452,10 +452,10 @@ trains:
       - {item: structure_void, model: "lumina_wuhan:e11s/middle_far", cars: middle, role: far, scale: 4, y: 1.75}
       - {item: structure_void, model: "lumina_wuhan:e11s/middle_solid", cars: middle, scale: 4, y: 1.75}  # 33146 faces
       - {item: structure_void, model: "lumina_wuhan:e11s/middle_lit", cars: middle, brightness: 15, scale: 4, y: 1.75}  # 60 faces
-      - {item: structure_void, model: "lumina_wuhan:e11s/middle_door_left_pos", cars: middle, role: door-left+, scale: 4, y: 1.75}  # 792 faces
-      - {item: structure_void, model: "lumina_wuhan:e11s/middle_door_left_neg", cars: middle, role: door-left-, scale: 4, y: 1.75}  # 766 faces
-      - {item: structure_void, model: "lumina_wuhan:e11s/middle_door_right_pos", cars: middle, role: door-right+, scale: 4, y: 1.75}  # 766 faces
-      - {item: structure_void, model: "lumina_wuhan:e11s/middle_door_right_neg", cars: middle, role: door-right-, scale: 4, y: 1.75}  # 792 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:e11s/middle_door_left_pos", cars: middle, role: door-left+, scale: 4, y: 1.75}  # 792 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:e11s/middle_door_left_neg", cars: middle, role: door-left-, scale: 4, y: 1.75}  # 766 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:e11s/middle_door_right_pos", cars: middle, role: door-right+, scale: 4, y: 1.75}  # 766 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:e11s/middle_door_right_neg", cars: middle, role: door-right-, scale: 4, y: 1.75}  # 792 faces
       - {item: white_stained_glass, model: "lumina_wuhan:e11s/middle_glass", cars: middle, scale: 4, y: 1.75}  # 24 faces
       - {item: structure_void, model: "lumina_wuhan:e11s/middle_lamp_left", cars: middle, role: lamp-left, scale: 4, y: 1.75}  # 104 faces
       - {item: structure_void, model: "lumina_wuhan:e11s/middle_lamp_left_lit", cars: middle, role: lamp-left, brightness: 15, scale: 4, y: 1.75}  # 588 faces
@@ -476,10 +476,10 @@ trains:
       - {item: structure_void, model: "lumina_wuhan:e11s/back_far", cars: back, role: far, scale: 4, y: 1.75, z: -0.3846}
       - {item: structure_void, model: "lumina_wuhan:e11s/back_solid", cars: back, scale: 4, y: 1.75, z: -0.3846}  # 37365 faces
       - {item: structure_void, model: "lumina_wuhan:e11s/back_lit", cars: back, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 174 faces
-      - {item: structure_void, model: "lumina_wuhan:e11s/back_door_left_pos", cars: back, role: door-left+, scale: 4, y: 1.75, z: -0.3846}  # 792 faces
-      - {item: structure_void, model: "lumina_wuhan:e11s/back_door_left_neg", cars: back, role: door-left-, scale: 4, y: 1.75, z: -0.3846}  # 766 faces
-      - {item: structure_void, model: "lumina_wuhan:e11s/back_door_right_pos", cars: back, role: door-right+, scale: 4, y: 1.75, z: -0.3846}  # 766 faces
-      - {item: structure_void, model: "lumina_wuhan:e11s/back_door_right_neg", cars: back, role: door-right-, scale: 4, y: 1.75, z: -0.3846}  # 792 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:e11s/back_door_left_pos", cars: back, role: door-left+, scale: 4, y: 1.75, z: -0.3846}  # 792 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:e11s/back_door_left_neg", cars: back, role: door-left-, scale: 4, y: 1.75, z: -0.3846}  # 766 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:e11s/back_door_right_pos", cars: back, role: door-right+, scale: 4, y: 1.75, z: -0.3846}  # 766 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:e11s/back_door_right_neg", cars: back, role: door-right-, scale: 4, y: 1.75, z: -0.3846}  # 792 faces
       - {item: white_stained_glass, model: "lumina_wuhan:e11s/back_glass", cars: back, scale: 4, y: 1.75, z: -0.3846}  # 24 faces
       - {item: structure_void, model: "lumina_wuhan:e11s/back_lamp_left", cars: back, role: lamp-left, scale: 4, y: 1.75, z: -0.3846}  # 104 faces
       - {item: structure_void, model: "lumina_wuhan:e11s/back_lamp_left_lit", cars: back, role: lamp-left, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 592 faces
@@ -560,10 +560,10 @@ trains:
       - {item: structure_void, model: "lumina_wuhan:l11s/front_far", cars: front, role: far, scale: 4, y: 1.75, z: 0.3846}
       - {item: structure_void, model: "lumina_wuhan:l11s/front_solid", cars: front, scale: 4, y: 1.75, z: 0.3846}  # 16625 faces
       - {item: structure_void, model: "lumina_wuhan:l11s/front_lit", cars: front, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 447 faces
-      - {item: structure_void, model: "lumina_wuhan:l11s/front_door_left_pos", cars: front, role: door-left+, scale: 4, y: 1.75, z: 0.3846}  # 512 faces
-      - {item: structure_void, model: "lumina_wuhan:l11s/front_door_left_neg", cars: front, role: door-left-, scale: 4, y: 1.75, z: 0.3846}  # 520 faces
-      - {item: structure_void, model: "lumina_wuhan:l11s/front_door_right_pos", cars: front, role: door-right+, scale: 4, y: 1.75, z: 0.3846}  # 520 faces
-      - {item: structure_void, model: "lumina_wuhan:l11s/front_door_right_neg", cars: front, role: door-right-, scale: 4, y: 1.75, z: 0.3846}  # 512 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l11s/front_door_left_pos", cars: front, role: door-left+, scale: 4, y: 1.75, z: 0.3846}  # 512 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l11s/front_door_left_neg", cars: front, role: door-left-, scale: 4, y: 1.75, z: 0.3846}  # 520 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l11s/front_door_right_pos", cars: front, role: door-right+, scale: 4, y: 1.75, z: 0.3846}  # 520 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l11s/front_door_right_neg", cars: front, role: door-right-, scale: 4, y: 1.75, z: 0.3846}  # 512 faces
       - {item: white_stained_glass, model: "lumina_wuhan:l11s/front_glass", cars: front, scale: 4, y: 1.75, z: 0.3846}  # 16 faces
       - {item: structure_void, model: "lumina_wuhan:l11s/front_lamp_left_lit", cars: front, role: lamp-left, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 792 faces
       # the T251's door lamps: a green strip along both edges of each door (on the jamb, following
@@ -584,10 +584,10 @@ trains:
       - {item: structure_void, model: "lumina_wuhan:l11s/middle_far", cars: middle, role: far, scale: 4, y: 1.75}
       - {item: structure_void, model: "lumina_wuhan:l11s/middle_solid", cars: middle, scale: 4, y: 1.75}  # 13154 faces
       - {item: structure_void, model: "lumina_wuhan:l11s/middle_lit", cars: middle, brightness: 15, scale: 4, y: 1.75}  # 256 faces
-      - {item: structure_void, model: "lumina_wuhan:l11s/middle_door_left_pos", cars: middle, role: door-left+, scale: 4, y: 1.75}  # 512 faces
-      - {item: structure_void, model: "lumina_wuhan:l11s/middle_door_left_neg", cars: middle, role: door-left-, scale: 4, y: 1.75}  # 520 faces
-      - {item: structure_void, model: "lumina_wuhan:l11s/middle_door_right_pos", cars: middle, role: door-right+, scale: 4, y: 1.75}  # 520 faces
-      - {item: structure_void, model: "lumina_wuhan:l11s/middle_door_right_neg", cars: middle, role: door-right-, scale: 4, y: 1.75}  # 512 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l11s/middle_door_left_pos", cars: middle, role: door-left+, scale: 4, y: 1.75}  # 512 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l11s/middle_door_left_neg", cars: middle, role: door-left-, scale: 4, y: 1.75}  # 520 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l11s/middle_door_right_pos", cars: middle, role: door-right+, scale: 4, y: 1.75}  # 520 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l11s/middle_door_right_neg", cars: middle, role: door-right-, scale: 4, y: 1.75}  # 512 faces
       - {item: white_stained_glass, model: "lumina_wuhan:l11s/middle_glass", cars: middle, scale: 4, y: 1.75}  # 16 faces
       - {item: structure_void, model: "lumina_wuhan:l11s/middle_lamp_left_lit", cars: middle, role: lamp-left, brightness: 15, scale: 4, y: 1.75}  # 792 faces
       # the T251's door lamps: a green strip along both edges of each door (on the jamb, following
@@ -606,10 +606,10 @@ trains:
       - {item: structure_void, model: "lumina_wuhan:l11s/back_far", cars: back, role: far, scale: 4, y: 1.75, z: -0.3846}
       - {item: structure_void, model: "lumina_wuhan:l11s/back_solid", cars: back, scale: 4, y: 1.75, z: -0.3846}  # 16633 faces
       - {item: structure_void, model: "lumina_wuhan:l11s/back_lit", cars: back, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 447 faces
-      - {item: structure_void, model: "lumina_wuhan:l11s/back_door_left_pos", cars: back, role: door-left+, scale: 4, y: 1.75, z: -0.3846}  # 512 faces
-      - {item: structure_void, model: "lumina_wuhan:l11s/back_door_left_neg", cars: back, role: door-left-, scale: 4, y: 1.75, z: -0.3846}  # 520 faces
-      - {item: structure_void, model: "lumina_wuhan:l11s/back_door_right_pos", cars: back, role: door-right+, scale: 4, y: 1.75, z: -0.3846}  # 520 faces
-      - {item: structure_void, model: "lumina_wuhan:l11s/back_door_right_neg", cars: back, role: door-right-, scale: 4, y: 1.75, z: -0.3846}  # 512 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l11s/back_door_left_pos", cars: back, role: door-left+, scale: 4, y: 1.75, z: -0.3846}  # 512 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l11s/back_door_left_neg", cars: back, role: door-left-, scale: 4, y: 1.75, z: -0.3846}  # 520 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l11s/back_door_right_pos", cars: back, role: door-right+, scale: 4, y: 1.75, z: -0.3846}  # 520 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l11s/back_door_right_neg", cars: back, role: door-right-, scale: 4, y: 1.75, z: -0.3846}  # 512 faces
       - {item: white_stained_glass, model: "lumina_wuhan:l11s/back_glass", cars: back, scale: 4, y: 1.75, z: -0.3846}  # 16 faces
       - {item: structure_void, model: "lumina_wuhan:l11s/back_lamp_left_lit", cars: back, role: lamp-left, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 792 faces
       # the T251's door lamps: a green strip along both edges of each door (on the jamb, following
@@ -690,11 +690,11 @@ trains:
       - {item: structure_void, model: "lumina_urbos:fut/cab_solid", cars: 0, scale: 4, y: 1.9}
       - {item: white_stained_glass, model: "lumina_urbos:fut/cab_glass", cars: 0, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:fut/cab_lamps", cars: 0, scale: 4, y: 1.9, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_door_left_pos", cars: 0, scale: 4, y: 1.9, role: door-left+}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_door_left_neg", cars: 0, scale: 4, y: 1.9, role: door-left-}
+      - {item: white_stained_glass, model: "lumina_urbos:fut/cab_door_left_pos", cars: 0, scale: 4, y: 1.9, role: door-left+}
+      - {item: white_stained_glass, model: "lumina_urbos:fut/cab_door_left_neg", cars: 0, scale: 4, y: 1.9, role: door-left-}
       - {item: structure_void, model: "lumina_urbos:fut/cab_lamp_left", cars: 0, scale: 4, y: 1.9, role: lamp-left, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_door_right_pos", cars: 0, scale: 4, y: 1.9, role: door-right+}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_door_right_neg", cars: 0, scale: 4, y: 1.9, role: door-right-}
+      - {item: white_stained_glass, model: "lumina_urbos:fut/cab_door_right_pos", cars: 0, scale: 4, y: 1.9, role: door-right+}
+      - {item: white_stained_glass, model: "lumina_urbos:fut/cab_door_right_neg", cars: 0, scale: 4, y: 1.9, role: door-right-}
       - {item: structure_void, model: "lumina_urbos:fut/cab_lamp_right", cars: 0, scale: 4, y: 1.9, role: lamp-right, brightness: 15}
       - {item: structure_void, model: "lumina_urbos:fut/cab_light_front", cars: 0, scale: 4, y: 1.9, role: light-front, brightness: 15}
       - {item: structure_void, model: "lumina_urbos:fut/cab_light_rear", cars: 0, scale: 4, y: 1.9, role: light-rear, brightness: 15}
@@ -703,11 +703,11 @@ trains:
       - {item: structure_void, model: "lumina_urbos:fut/door_solid", cars: 1, scale: 4, y: 1.9}
       - {item: white_stained_glass, model: "lumina_urbos:fut/door_glass", cars: 1, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:fut/door_lamps", cars: 1, scale: 4, y: 1.9, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:fut/door_door_left_pos", cars: 1, scale: 4, y: 1.9, role: door-left+}
-      - {item: structure_void, model: "lumina_urbos:fut/door_door_left_neg", cars: 1, scale: 4, y: 1.9, role: door-left-}
+      - {item: white_stained_glass, model: "lumina_urbos:fut/door_door_left_pos", cars: 1, scale: 4, y: 1.9, role: door-left+}
+      - {item: white_stained_glass, model: "lumina_urbos:fut/door_door_left_neg", cars: 1, scale: 4, y: 1.9, role: door-left-}
       - {item: structure_void, model: "lumina_urbos:fut/door_lamp_left", cars: 1, scale: 4, y: 1.9, role: lamp-left, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:fut/door_door_right_pos", cars: 1, scale: 4, y: 1.9, role: door-right+}
-      - {item: structure_void, model: "lumina_urbos:fut/door_door_right_neg", cars: 1, scale: 4, y: 1.9, role: door-right-}
+      - {item: white_stained_glass, model: "lumina_urbos:fut/door_door_right_pos", cars: 1, scale: 4, y: 1.9, role: door-right+}
+      - {item: white_stained_glass, model: "lumina_urbos:fut/door_door_right_neg", cars: 1, scale: 4, y: 1.9, role: door-right-}
       - {item: structure_void, model: "lumina_urbos:fut/door_lamp_right", cars: 1, scale: 4, y: 1.9, role: lamp-right, brightness: 15}
       - {item: structure_void, model: "lumina_urbos:fut/bogie_far", cars: 2, scale: 4, y: 1.9, role: far}
       - {item: structure_void, model: "lumina_urbos:fut/bogie_solid", cars: 2, scale: 4, y: 1.9}
@@ -717,21 +717,21 @@ trains:
       - {item: structure_void, model: "lumina_urbos:fut/door_solid", cars: 3, scale: 4, y: 1.9}
       - {item: white_stained_glass, model: "lumina_urbos:fut/door_glass", cars: 3, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:fut/door_lamps", cars: 3, scale: 4, y: 1.9, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:fut/door_door_left_pos", cars: 3, scale: 4, y: 1.9, role: door-left+}
-      - {item: structure_void, model: "lumina_urbos:fut/door_door_left_neg", cars: 3, scale: 4, y: 1.9, role: door-left-}
+      - {item: white_stained_glass, model: "lumina_urbos:fut/door_door_left_pos", cars: 3, scale: 4, y: 1.9, role: door-left+}
+      - {item: white_stained_glass, model: "lumina_urbos:fut/door_door_left_neg", cars: 3, scale: 4, y: 1.9, role: door-left-}
       - {item: structure_void, model: "lumina_urbos:fut/door_lamp_left", cars: 3, scale: 4, y: 1.9, role: lamp-left, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:fut/door_door_right_pos", cars: 3, scale: 4, y: 1.9, role: door-right+}
-      - {item: structure_void, model: "lumina_urbos:fut/door_door_right_neg", cars: 3, scale: 4, y: 1.9, role: door-right-}
+      - {item: white_stained_glass, model: "lumina_urbos:fut/door_door_right_pos", cars: 3, scale: 4, y: 1.9, role: door-right+}
+      - {item: white_stained_glass, model: "lumina_urbos:fut/door_door_right_neg", cars: 3, scale: 4, y: 1.9, role: door-right-}
       - {item: structure_void, model: "lumina_urbos:fut/door_lamp_right", cars: 3, scale: 4, y: 1.9, role: lamp-right, brightness: 15}
       - {item: structure_void, model: "lumina_urbos:fut/cab_far", cars: 4, scale: 4, y: 1.9, role: far, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:fut/cab_solid", cars: 4, scale: 4, y: 1.9, yaw: 180}
       - {item: white_stained_glass, model: "lumina_urbos:fut/cab_glass", cars: 4, scale: 4, y: 1.9, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:fut/cab_lamps", cars: 4, scale: 4, y: 1.9, brightness: 15, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_door_left_pos", cars: 4, scale: 4, y: 1.9, role: door-right-, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_door_left_neg", cars: 4, scale: 4, y: 1.9, role: door-right+, yaw: 180}
+      - {item: white_stained_glass, model: "lumina_urbos:fut/cab_door_left_pos", cars: 4, scale: 4, y: 1.9, role: door-right-, yaw: 180}
+      - {item: white_stained_glass, model: "lumina_urbos:fut/cab_door_left_neg", cars: 4, scale: 4, y: 1.9, role: door-right+, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:fut/cab_lamp_left", cars: 4, scale: 4, y: 1.9, role: lamp-right, brightness: 15, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_door_right_pos", cars: 4, scale: 4, y: 1.9, role: door-left-, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:fut/cab_door_right_neg", cars: 4, scale: 4, y: 1.9, role: door-left+, yaw: 180}
+      - {item: white_stained_glass, model: "lumina_urbos:fut/cab_door_right_pos", cars: 4, scale: 4, y: 1.9, role: door-left-, yaw: 180}
+      - {item: white_stained_glass, model: "lumina_urbos:fut/cab_door_right_neg", cars: 4, scale: 4, y: 1.9, role: door-left+, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:fut/cab_lamp_right", cars: 4, scale: 4, y: 1.9, role: lamp-left, brightness: 15, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:fut/cab_light_front", cars: 4, scale: 4, y: 1.9, role: light-front, brightness: 15, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:fut/cab_light_rear", cars: 4, scale: 4, y: 1.9, role: light-rear, brightness: 15, yaw: 180}
@@ -801,11 +801,11 @@ trains:
       - {item: structure_void, model: "lumina_urbos:xmas/cab_solid", cars: 0, scale: 4, y: 1.9}
       - {item: white_stained_glass, model: "lumina_urbos:xmas/cab_glass", cars: 0, scale: 4, y: 1.9}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_lamps", cars: 0, scale: 4, y: 1.9, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_door_left_pos", cars: 0, scale: 4, y: 1.9, role: door-left+}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_door_left_neg", cars: 0, scale: 4, y: 1.9, role: door-left-}
+      - {item: white_stained_glass, model: "lumina_urbos:xmas/cab_door_left_pos", cars: 0, scale: 4, y: 1.9, role: door-left+}
+      - {item: white_stained_glass, model: "lumina_urbos:xmas/cab_door_left_neg", cars: 0, scale: 4, y: 1.9, role: door-left-}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_lamp_left", cars: 0, scale: 4, y: 1.9, role: lamp-left, brightness: 15}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_door_right_pos", cars: 0, scale: 4, y: 1.9, role: door-right+}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_door_right_neg", cars: 0, scale: 4, y: 1.9, role: door-right-}
+      - {item: white_stained_glass, model: "lumina_urbos:xmas/cab_door_right_pos", cars: 0, scale: 4, y: 1.9, role: door-right+}
+      - {item: white_stained_glass, model: "lumina_urbos:xmas/cab_door_right_neg", cars: 0, scale: 4, y: 1.9, role: door-right-}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_lamp_right", cars: 0, scale: 4, y: 1.9, role: lamp-right, brightness: 15}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_light_front", cars: 0, scale: 4, y: 1.9, role: light-front, brightness: 15}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_light_rear", cars: 0, scale: 4, y: 1.9, role: light-rear, brightness: 15}
@@ -824,11 +824,11 @@ trains:
       - {item: structure_void, model: "lumina_urbos:xmas/cab_solid", cars: 2, scale: 4, y: 1.9, yaw: 180}
       - {item: white_stained_glass, model: "lumina_urbos:xmas/cab_glass", cars: 2, scale: 4, y: 1.9, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_lamps", cars: 2, scale: 4, y: 1.9, brightness: 15, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_door_left_pos", cars: 2, scale: 4, y: 1.9, role: door-right-, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_door_left_neg", cars: 2, scale: 4, y: 1.9, role: door-right+, yaw: 180}
+      - {item: white_stained_glass, model: "lumina_urbos:xmas/cab_door_left_pos", cars: 2, scale: 4, y: 1.9, role: door-right-, yaw: 180}
+      - {item: white_stained_glass, model: "lumina_urbos:xmas/cab_door_left_neg", cars: 2, scale: 4, y: 1.9, role: door-right+, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_lamp_left", cars: 2, scale: 4, y: 1.9, role: lamp-right, brightness: 15, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_door_right_pos", cars: 2, scale: 4, y: 1.9, role: door-left-, yaw: 180}
-      - {item: structure_void, model: "lumina_urbos:xmas/cab_door_right_neg", cars: 2, scale: 4, y: 1.9, role: door-left+, yaw: 180}
+      - {item: white_stained_glass, model: "lumina_urbos:xmas/cab_door_right_pos", cars: 2, scale: 4, y: 1.9, role: door-left-, yaw: 180}
+      - {item: white_stained_glass, model: "lumina_urbos:xmas/cab_door_right_neg", cars: 2, scale: 4, y: 1.9, role: door-left+, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_lamp_right", cars: 2, scale: 4, y: 1.9, role: lamp-left, brightness: 15, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_light_front", cars: 2, scale: 4, y: 1.9, role: light-front, brightness: 15, yaw: 180}
       - {item: structure_void, model: "lumina_urbos:xmas/cab_light_rear", cars: 2, scale: 4, y: 1.9, role: light-rear, brightness: 15, yaw: 180}
