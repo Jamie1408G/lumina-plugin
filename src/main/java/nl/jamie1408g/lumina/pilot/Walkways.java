@@ -420,7 +420,7 @@ public final class Walkways implements Listener {
                     plugin.msg().send(sender, "walkway.unknown", "name", name);
                     return;
                 }
-                w.speed = Math.max(0.1, Math.min(10, speed));
+                w.speed = Math.max(0.1, Math.min(15, speed));
                 save();
                 plugin.msg().send(sender, "walkway.speed-set", "name", w.name, "speed", fmt(w.speed));
             }
@@ -472,7 +472,7 @@ public final class Walkways implements Listener {
         double speed = DEFAULT_SPEED;
         if (words.size() >= 2) {
             try {
-                speed = Math.max(0.1, Math.min(10, Double.parseDouble(words.get(words.size() - 1).replace(',', '.'))));
+                speed = Math.max(0.1, Math.min(15, Double.parseDouble(words.get(words.size() - 1).replace(',', '.'))));
                 words.remove(words.size() - 1);
             } catch (NumberFormatException ignored) {
                 // no speed given: the last word is part of the name
