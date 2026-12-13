@@ -233,7 +233,7 @@ final class PrebuiltSetup {
 
     /** Deco models that light up (screens, lamps, fridges). */
     private static final Set<String> DECO_GLOW = Set.of("tv", "floor_lamp", "pendant_orb", "score_screen", "fridge",
-            "photo_camera", "photo_sign", "pool_lamp", "lighthouse");
+            "photo_camera", "photo_sign", "pool_lamp", "lighthouse", "pendant_warm", "floor_lamp_warm", "lane_masking_neon");
 
     /** Writes a sign as if the player wrote it (so Lumina formats it and checks it, like any [Bowling] sign). */
     private boolean writeSign(Player p, Block b, String[] raw) {
