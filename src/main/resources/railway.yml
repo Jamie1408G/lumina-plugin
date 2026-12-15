@@ -8,7 +8,7 @@
 
 # Goes up when this file changes in a new version: an older railway.yml is then put aside as
 # railway-old.yml and replaced by the new one. Leave it as it is.
-config-version: 24
+config-version: 26
 # Glass parts and doors (their windows) use item white_stained_glass: the game draws an item in the way its block is drawn, and
 # a structure_void model is drawn cut out (any pixel more than 10% visible is fully solid), so the
 # tinted windows were solid from outside. Stained glass is drawn see-through, so the tint shows as tint.
@@ -27,7 +27,8 @@ detail-distance: 32
 hide-unseen-trains: true
 
 # The train new depots get. "placeholder" is a plain block train that is always there.
-# Also: e11s (Wuhan E11) and l11s (Wuhan Line 11 driverless), 3 short cars each (Lumissentials v24.18, gangways v24.23).
+# Also: e11s (Wuhan E11) and l11s (Wuhan Line 11 driverless), 3 short cars each (Lumissentials v24.18, gangways v24.23),
+# and l114 (Wuhan Line 11 driverless, 4 cars with 4 doors a side, Lumissentials v24.35).
 default-train: t251
 
 rails:
@@ -418,11 +419,12 @@ trains:
       progress-steps: 10
     parts:
       # ---- front car
-      # the gangway bellows (Lumissentials v24.23): half of it at each coupled car end, in the full and the far look
+      # the gangway bellows (Lumissentials v24.36): half of it at each coupled car end, in the full and the far look;
+      # each half reaches half a block into the other one (the front-end half is turned round so it reaches outwards)
       - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-back, y: 2.125, z: -4.75}
-      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, y: 2.125, z: 4.75}
+      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, y: 2.125, yaw: 180, z: 4.75}
       - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-back, role: far, y: 2.125, z: -4.75}
-      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, role: far, y: 2.125, z: 4.75}
+      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, role: far, y: 2.125, yaw: 180, z: 4.75}
       - {item: structure_void, model: "lumina_wuhan:e11s/front_far", cars: front, role: far, scale: 4, y: 1.75, z: 0.3846}
       - {item: structure_void, model: "lumina_wuhan:e11s/front_solid", cars: front, scale: 4, y: 1.75, z: 0.3846}  # 37269 faces
       - {item: structure_void, model: "lumina_wuhan:e11s/front_lit", cars: front, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 174 faces
@@ -552,11 +554,12 @@ trains:
       progress-steps: 10
     parts:
       # ---- front car
-      # the gangway bellows (Lumissentials v24.23): half of it at each coupled car end, in the full and the far look
+      # the gangway bellows (Lumissentials v24.36): half of it at each coupled car end, in the full and the far look;
+      # each half reaches half a block into the other one (the front-end half is turned round so it reaches outwards)
       - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-back, y: 2.125, z: -4.75}
-      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, y: 2.125, z: 4.75}
+      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, y: 2.125, yaw: 180, z: 4.75}
       - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-back, role: far, y: 2.125, z: -4.75}
-      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, role: far, y: 2.125, z: 4.75}
+      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, role: far, y: 2.125, yaw: 180, z: 4.75}
       - {item: structure_void, model: "lumina_wuhan:l11s/front_far", cars: front, role: far, scale: 4, y: 1.75, z: 0.3846}
       - {item: structure_void, model: "lumina_wuhan:l11s/front_solid", cars: front, scale: 4, y: 1.75, z: 0.3846}  # 16625 faces
       - {item: structure_void, model: "lumina_wuhan:l11s/front_lit", cars: front, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 447 faces
@@ -626,6 +629,190 @@ trains:
       - {item: structure_void, model: screen, role: screen, cars: back, brightness: 15}  # drmd screens (live)
       - {item: structure_void, model: "lumina_wuhan:l11s/back_light_front_lit", cars: back, role: light-front, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 202 faces
       - {item: structure_void, model: "lumina_wuhan:l11s/back_light_rear_lit", cars: back, role: light-rear, brightness: 15, scale: 4, y: 1.75, z: -0.3846}  # 194 faces
+
+  l114:
+    name: "Wuhan Line 11 driverless (4-door)"
+    # Wuhan Metro Line 11 train, driverless version with the E11 front, 4 cars with 4 doors a side each (one door bay
+    # cut out of the real 5-door car), converted from lanoel's Wuhan Rail Transit add-on (MTR mod), models in
+    # Lumissentials v24.35 (lumina_wuhan:l114). 20 blocks from car to car: 19.5-block cars and a 0.5 gangway,
+    # bogies 12.25 apart, doors at -7.5, -2.5, 2.5 and 7.5 (the middle two where the T251's are), doors slide 0.75 in 3 s.
+    # A car is too long for one model (MC allows 3 blocks, 12 at scale 4), so each look is cut in two or three
+    # models, each with its own z.
+    cars: 4
+    car-length: 19.5
+    gap: 0.5
+    width: 2.94
+    height: 3.75
+    floor-height: 1.0
+    wheel-height: -0.031
+    interior-light: 12
+    bogie-inset: 3.625
+    # the same driving values as the T251 (each train kind keeps its own controls)
+    max-speed: 80
+    acceleration: 1.1
+    deceleration: 1.2
+    brake-blending: 0.8
+    flare-speed: 9
+    flare-brake: 0.3
+    doors: [-7.5, -2.5, 2.5, 7.5]
+    door-width: 1.75
+    door-slide: 0.75
+    door-move-seconds: 3
+    door-warn-seconds: 5
+    gangways: true
+    # The same DRMD screens as the T251 (live: stations, codes and lines from network.yml), on
+    # the small screen above each door (the DRMD is the T251's size, 1.4, over it and its frame); the same "Doors Closing" bars and the T251's door lamps. No pictures: these trains only have the live screens.
+    screens:
+      live:
+        enabled: true
+        distance: 8
+        width: 1.4
+        screens:
+          - {center: [0.9197, 2.9941, -7.5], right: [0, 0, 1], up: [-0.6544, 0.756, 0]}
+          - {center: [-0.9197, 2.9941, -7.5], right: [0, 0, -1], up: [0.6544, 0.756, 0]}
+          - {center: [0.9197, 2.9941, -2.5], right: [0, 0, 1], up: [-0.6544, 0.756, 0]}
+          - {center: [-0.9197, 2.9941, -2.5], right: [0, 0, -1], up: [0.6544, 0.756, 0]}
+          - {center: [0.9197, 2.9941, 2.5], right: [0, 0, 1], up: [-0.6544, 0.756, 0]}
+          - {center: [-0.9197, 2.9941, 2.5], right: [0, 0, -1], up: [0.6544, 0.756, 0]}
+          - {center: [0.9197, 2.9941, 7.5], right: [0, 0, 1], up: [-0.6544, 0.756, 0]}
+          - {center: [-0.9197, 2.9941, 7.5], right: [0, 0, -1], up: [0.6544, 0.756, 0]}
+        line-colors: {LML: "#7B00B5", CTL: "#0095DA"}
+      closing-animation:
+        repeat: 2
+        pause: 1
+        warning-runs: 1
+        flash-ticks: 7
+        travel: 0.60247
+        curve: [0.0, 0.0353, 0.0693, 0.1042, 0.1419, 0.1846, 0.2348, 0.2912, 0.3509, 0.4111, 0.4697, 0.5304, 0.5922, 0.6524, 0.7085, 0.76, 0.8125, 0.8623, 0.9047, 0.9352, 0.9534, 0.9671, 0.9782, 0.9885, 1.0]
+      progress-steps: 10
+    parts:
+      # the gangway bellows: half of it at each coupled car end, in the full and the far look; each half reaches half a
+      # block into the other one (the front-end half is turned round so it reaches outwards)
+      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-back, y: 2.125, z: -9.75}
+      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, y: 2.125, yaw: 180, z: 9.75}
+      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-back, role: far, y: 2.125, z: -9.75}
+      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, role: far, y: 2.125, yaw: 180, z: 9.75}
+      # ---- front car
+      - {item: structure_void, model: "lumina_wuhan:l114/front_far_1", cars: front, role: far, scale: 4, y: 1.75, z: 5.9782}
+      - {item: structure_void, model: "lumina_wuhan:l114/front_far_2", cars: front, role: far, scale: 4, y: 1.75, z: -4.6657}
+      - {item: structure_void, model: "lumina_wuhan:l114/front_solid_1", cars: front, scale: 4, y: 1.75, z: 5.3821}  # 15700 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/front_solid_2", cars: front, scale: 4, y: 1.75, z: -4.375}  # 11637 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/front_lit_1", cars: front, brightness: 15, scale: 4, y: 1.75, z: 4.0787}  # 318 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/front_lit_2", cars: front, brightness: 15, scale: 4, y: 1.75, z: -7.2188}  # 231 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/front_glass_1", cars: front, scale: 4, y: 1.75, z: 0.4626}  # 40 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/front_glass_2", cars: front, scale: 4, y: 1.75, z: -12.4626}  # 8 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/front_door_left_neg_1", cars: front, role: door-left-, scale: 4, y: 1.75, z: 1.5}  # 780 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/front_door_left_neg_2", cars: front, role: door-left-, scale: 4, y: 1.75, z: -13.5}  # 260 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/front_door_left_pos_1", cars: front, role: door-left+, scale: 4, y: 1.75, z: 2.375}  # 768 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/front_door_left_pos_2", cars: front, role: door-left+, scale: 4, y: 1.75, z: -12.625}  # 256 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/front_door_right_neg_1", cars: front, role: door-right-, scale: 4, y: 1.75, z: 1.5}  # 768 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/front_door_right_neg_2", cars: front, role: door-right-, scale: 4, y: 1.75, z: -13.5}  # 256 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/front_door_right_pos_1", cars: front, role: door-right+, scale: 4, y: 1.75, z: 2.375}  # 780 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/front_door_right_pos_2", cars: front, role: door-right+, scale: 4, y: 1.75, z: -12.625}  # 260 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/front_lamp_left_lit_1", cars: front, role: lamp-left, brightness: 15, scale: 4, y: 1.75, z: 0.8126}  # 1188 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/front_lamp_left_lit_2", cars: front, role: lamp-left, brightness: 15, scale: 4, y: 1.75, z: -14.1874}  # 396 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/front_lamp_right_lit_1", cars: front, role: lamp-right, brightness: 15, scale: 4, y: 1.75, z: 2.2251}  # 1188 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/front_lamp_right_lit_2", cars: front, role: lamp-right, brightness: 15, scale: 4, y: 1.75, z: -12.7749}  # 396 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/front_light_front_lit", cars: front, role: light-front, brightness: 15, scale: 4, y: 1.75, z: 4.8923}  # 202 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/front_light_rear_lit", cars: front, role: light-rear, brightness: 15, scale: 4, y: 1.75, z: 4.8923}  # 194 faces
+      # the T251's door lamps: green along both edges of each door while it is open, red and flashing while it closes
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: front, z: -7.5, role: closing-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: front, z: -7.5, yaw: 180, role: closing-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: front, z: -7.5, role: lamp-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: front, z: -7.5, yaw: 180, role: lamp-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: front, z: -2.5, role: closing-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: front, z: -2.5, yaw: 180, role: closing-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: front, z: -2.5, role: lamp-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: front, z: -2.5, yaw: 180, role: lamp-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: front, z: 2.5, role: closing-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: front, z: 2.5, yaw: 180, role: closing-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: front, z: 2.5, role: lamp-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: front, z: 2.5, yaw: 180, role: lamp-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: front, z: 7.5, role: closing-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: front, z: 7.5, yaw: 180, role: closing-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: front, z: 7.5, role: lamp-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: front, z: 7.5, yaw: 180, role: lamp-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: screen, role: screen, cars: front, brightness: 15}  # drmd screens (live)
+      # ---- middle car (both middle cars)
+      - {item: structure_void, model: "lumina_wuhan:l114/middle_far_1", cars: middle, role: far, scale: 4, y: 1.75, z: 4.9971}
+      - {item: structure_void, model: "lumina_wuhan:l114/middle_far_2", cars: middle, role: far, scale: 4, y: 1.75, z: -4.9971}
+      - {item: structure_void, model: "lumina_wuhan:l114/middle_solid_1", cars: middle, scale: 4, y: 1.75, z: 4.3125}  # 13431 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/middle_solid_2", cars: middle, scale: 4, y: 1.75, z: -5.875}  # 10377 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/middle_lit_1", cars: middle, brightness: 15, scale: 4, y: 1.75, z: 3.3125}  # 139 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/middle_lit_2", cars: middle, brightness: 15, scale: 4, y: 1.75, z: -7.2188}  # 219 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/middle_glass_1", cars: middle, scale: 4, y: 1.75, z: 0.4626}  # 40 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/middle_glass_2", cars: middle, scale: 4, y: 1.75, z: -12.4626}  # 8 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/middle_door_left_neg_1", cars: middle, role: door-left-, scale: 4, y: 1.75, z: 1.5}  # 780 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/middle_door_left_neg_2", cars: middle, role: door-left-, scale: 4, y: 1.75, z: -13.5}  # 260 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/middle_door_left_pos_1", cars: middle, role: door-left+, scale: 4, y: 1.75, z: 2.375}  # 768 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/middle_door_left_pos_2", cars: middle, role: door-left+, scale: 4, y: 1.75, z: -12.625}  # 256 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/middle_door_right_neg_1", cars: middle, role: door-right-, scale: 4, y: 1.75, z: 1.5}  # 768 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/middle_door_right_neg_2", cars: middle, role: door-right-, scale: 4, y: 1.75, z: -13.5}  # 256 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/middle_door_right_pos_1", cars: middle, role: door-right+, scale: 4, y: 1.75, z: 2.375}  # 780 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/middle_door_right_pos_2", cars: middle, role: door-right+, scale: 4, y: 1.75, z: -12.625}  # 260 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/middle_lamp_left_lit_1", cars: middle, role: lamp-left, brightness: 15, scale: 4, y: 1.75, z: 0.8126}  # 1188 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/middle_lamp_left_lit_2", cars: middle, role: lamp-left, brightness: 15, scale: 4, y: 1.75, z: -14.1874}  # 396 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/middle_lamp_right_lit_1", cars: middle, role: lamp-right, brightness: 15, scale: 4, y: 1.75, z: 2.2251}  # 1188 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/middle_lamp_right_lit_2", cars: middle, role: lamp-right, brightness: 15, scale: 4, y: 1.75, z: -12.7749}  # 396 faces
+      # the T251's door lamps: green along both edges of each door while it is open, red and flashing while it closes
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: middle, z: -7.5, role: closing-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: middle, z: -7.5, yaw: 180, role: closing-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: middle, z: -7.5, role: lamp-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: middle, z: -7.5, yaw: 180, role: lamp-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: middle, z: -2.5, role: closing-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: middle, z: -2.5, yaw: 180, role: closing-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: middle, z: -2.5, role: lamp-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: middle, z: -2.5, yaw: 180, role: lamp-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: middle, z: 2.5, role: closing-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: middle, z: 2.5, yaw: 180, role: closing-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: middle, z: 2.5, role: lamp-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: middle, z: 2.5, yaw: 180, role: lamp-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: middle, z: 7.5, role: closing-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: middle, z: 7.5, yaw: 180, role: closing-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: middle, z: 7.5, role: lamp-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: middle, z: 7.5, yaw: 180, role: lamp-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: screen, role: screen, cars: middle, brightness: 15}  # drmd screens (live)
+      # ---- back car
+      - {item: structure_void, model: "lumina_wuhan:l114/back_far_1", cars: back, role: far, scale: 4, y: 1.75, z: 4.6657}
+      - {item: structure_void, model: "lumina_wuhan:l114/back_far_2", cars: back, role: far, scale: 4, y: 1.75, z: -5.9782}
+      - {item: structure_void, model: "lumina_wuhan:l114/back_solid_1", cars: back, scale: 4, y: 1.75, z: 4.3125}  # 13184 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/back_solid_2", cars: back, scale: 4, y: 1.75, z: -5.875}  # 14149 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/back_lit_1", cars: back, brightness: 15, scale: 4, y: 1.75, z: 3.21}  # 270 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/back_lit_2", cars: back, brightness: 15, scale: 4, y: 1.75, z: -7.2188}  # 279 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/back_glass_1", cars: back, scale: 4, y: 1.75, z: 0.4626}  # 40 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/back_glass_2", cars: back, scale: 4, y: 1.75, z: -12.4626}  # 8 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/back_door_left_neg_1", cars: back, role: door-left-, scale: 4, y: 1.75, z: 1.5}  # 780 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/back_door_left_neg_2", cars: back, role: door-left-, scale: 4, y: 1.75, z: -13.5}  # 260 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/back_door_left_pos_1", cars: back, role: door-left+, scale: 4, y: 1.75, z: 2.375}  # 768 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/back_door_left_pos_2", cars: back, role: door-left+, scale: 4, y: 1.75, z: -12.625}  # 256 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/back_door_right_neg_1", cars: back, role: door-right-, scale: 4, y: 1.75, z: 1.5}  # 768 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/back_door_right_neg_2", cars: back, role: door-right-, scale: 4, y: 1.75, z: -13.5}  # 256 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/back_door_right_pos_1", cars: back, role: door-right+, scale: 4, y: 1.75, z: 2.375}  # 780 faces
+      - {item: white_stained_glass, model: "lumina_wuhan:l114/back_door_right_pos_2", cars: back, role: door-right+, scale: 4, y: 1.75, z: -12.625}  # 260 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/back_lamp_left_lit_1", cars: back, role: lamp-left, brightness: 15, scale: 4, y: 1.75, z: 0.8126}  # 1188 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/back_lamp_left_lit_2", cars: back, role: lamp-left, brightness: 15, scale: 4, y: 1.75, z: -14.1874}  # 396 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/back_lamp_right_lit_1", cars: back, role: lamp-right, brightness: 15, scale: 4, y: 1.75, z: 2.2251}  # 1188 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/back_lamp_right_lit_2", cars: back, role: lamp-right, brightness: 15, scale: 4, y: 1.75, z: -12.7749}  # 396 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/back_light_front_lit", cars: back, role: light-front, brightness: 15, scale: 4, y: 1.75, z: -16.5002}  # 202 faces
+      - {item: structure_void, model: "lumina_wuhan:l114/back_light_rear_lit", cars: back, role: light-rear, brightness: 15, scale: 4, y: 1.75, z: -16.5002}  # 194 faces
+      # the T251's door lamps: green along both edges of each door while it is open, red and flashing while it closes
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: back, z: -7.5, role: closing-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: back, z: -7.5, yaw: 180, role: closing-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: back, z: -7.5, role: lamp-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: back, z: -7.5, yaw: 180, role: lamp-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: back, z: -2.5, role: closing-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: back, z: -2.5, yaw: 180, role: closing-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: back, z: -2.5, role: lamp-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: back, z: -2.5, yaw: 180, role: lamp-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: back, z: 2.5, role: closing-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: back, z: 2.5, yaw: 180, role: closing-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: back, z: 2.5, role: lamp-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: back, z: 2.5, yaw: 180, role: lamp-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: back, z: 7.5, role: closing-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_closing", cars: back, z: 7.5, yaw: 180, role: closing-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: back, z: 7.5, role: lamp-left, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: "lumina_wuhan:l11s/door_lamps_lit", cars: back, z: 7.5, yaw: 180, role: lamp-right, brightness: 15, scale: 4, y: 1.75}
+      - {item: structure_void, model: screen, role: screen, cars: back, brightness: 15}  # drmd screens (live)
 
   urbos5:
     name: "CAF Urbos 3 (5-car, driverless)"
