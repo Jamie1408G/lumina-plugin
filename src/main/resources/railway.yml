@@ -8,7 +8,7 @@
 
 # Goes up when this file changes in a new version: an older railway.yml is then put aside as
 # railway-old.yml and replaced by the new one. Leave it as it is.
-config-version: 25
+config-version: 26
 # Glass parts and doors (their windows) use item white_stained_glass: the game draws an item in the way its block is drawn, and
 # a structure_void model is drawn cut out (any pixel more than 10% visible is fully solid), so the
 # tinted windows were solid from outside. Stained glass is drawn see-through, so the tint shows as tint.
@@ -419,11 +419,12 @@ trains:
       progress-steps: 10
     parts:
       # ---- front car
-      # the gangway bellows (Lumissentials v24.23): half of it at each coupled car end, in the full and the far look
+      # the gangway bellows (Lumissentials v24.36): half of it at each coupled car end, in the full and the far look;
+      # each half reaches half a block into the other one (the front-end half is turned round so it reaches outwards)
       - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-back, y: 2.125, z: -4.75}
-      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, y: 2.125, z: 4.75}
+      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, y: 2.125, yaw: 180, z: 4.75}
       - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-back, role: far, y: 2.125, z: -4.75}
-      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, role: far, y: 2.125, z: 4.75}
+      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, role: far, y: 2.125, yaw: 180, z: 4.75}
       - {item: structure_void, model: "lumina_wuhan:e11s/front_far", cars: front, role: far, scale: 4, y: 1.75, z: 0.3846}
       - {item: structure_void, model: "lumina_wuhan:e11s/front_solid", cars: front, scale: 4, y: 1.75, z: 0.3846}  # 37269 faces
       - {item: structure_void, model: "lumina_wuhan:e11s/front_lit", cars: front, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 174 faces
@@ -553,11 +554,12 @@ trains:
       progress-steps: 10
     parts:
       # ---- front car
-      # the gangway bellows (Lumissentials v24.23): half of it at each coupled car end, in the full and the far look
+      # the gangway bellows (Lumissentials v24.36): half of it at each coupled car end, in the full and the far look;
+      # each half reaches half a block into the other one (the front-end half is turned round so it reaches outwards)
       - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-back, y: 2.125, z: -4.75}
-      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, y: 2.125, z: 4.75}
+      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, y: 2.125, yaw: 180, z: 4.75}
       - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-back, role: far, y: 2.125, z: -4.75}
-      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, role: far, y: 2.125, z: 4.75}
+      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, role: far, y: 2.125, yaw: 180, z: 4.75}
       - {item: structure_void, model: "lumina_wuhan:l11s/front_far", cars: front, role: far, scale: 4, y: 1.75, z: 0.3846}
       - {item: structure_void, model: "lumina_wuhan:l11s/front_solid", cars: front, scale: 4, y: 1.75, z: 0.3846}  # 16625 faces
       - {item: structure_void, model: "lumina_wuhan:l11s/front_lit", cars: front, brightness: 15, scale: 4, y: 1.75, z: 0.3846}  # 447 faces
@@ -684,11 +686,12 @@ trains:
         curve: [0.0, 0.0353, 0.0693, 0.1042, 0.1419, 0.1846, 0.2348, 0.2912, 0.3509, 0.4111, 0.4697, 0.5304, 0.5922, 0.6524, 0.7085, 0.76, 0.8125, 0.8623, 0.9047, 0.9352, 0.9534, 0.9671, 0.9782, 0.9885, 1.0]
       progress-steps: 10
     parts:
-      # the gangway bellows: half of it at each coupled car end (each half reaches a bit over the other), in the full and the far look
+      # the gangway bellows: half of it at each coupled car end, in the full and the far look; each half reaches half a
+      # block into the other one (the front-end half is turned round so it reaches outwards)
       - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-back, y: 2.125, z: -9.75}
-      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, y: 2.125, z: 9.75}
+      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, y: 2.125, yaw: 180, z: 9.75}
       - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-back, role: far, y: 2.125, z: -9.75}
-      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, role: far, y: 2.125, z: 9.75}
+      - {item: structure_void, model: "lumina_wuhan:gangway", cars: not-front, role: far, y: 2.125, yaw: 180, z: 9.75}
       # ---- front car
       - {item: structure_void, model: "lumina_wuhan:l114/front_far_1", cars: front, role: far, scale: 4, y: 1.75, z: 5.9782}
       - {item: structure_void, model: "lumina_wuhan:l114/front_far_2", cars: front, role: far, scale: 4, y: 1.75, z: -4.6657}
